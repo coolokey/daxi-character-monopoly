@@ -1,0 +1,138 @@
+import './style.css';
+import {ZONES,ZONE_MAP,ROUTE,AVATARS,TILE_LABELS,TRACK_START,TRACK_END} from './data.js';
+import {createGame,roll,advance,resolveEvent,endTurn,buy,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
+import {play} from './audio.js';
+import {createScene} from './scene.js';
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function getStored(key){try{return localStorage.getItem(key);}catch{return null;}}
+function putStored(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
+let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.45,current:0};
+try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),current:0};}catch{}
+let game=null,scene=null,animating=false,runId=0,lockedModal=false,toastTimer;
+const storedRaw=getStored(SAVE_KEY);let saved=restore(storedRaw);const modal=$('modal');
+const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
+function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4200);}
+function save(){if(game&&!putStored(SAVE_KEY,JSON.stringify(game)))notify('本機儲存空間無法使用，這次遊戲仍可繼續；離開頁面前請匯出紀錄。');}
+function saveSettings(){putStored('daxi-settings',JSON.stringify({muted:settings.muted,reduced:settings.reduced,volume:settings.volume}));document.body.classList.toggle('reduce-motion',settings.reduced);$('sound-btn').textContent=`音效：${settings.muted?'關':'開'}`;}
+function portrait(i){return `<span class="portrait ${AVATARS[i].hat}" style="--avatar:${AVATARS[i].color}"><span class="portrait-face"></span></span>`;}
+function dicePips(value){const spots={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};return spots[value].map(n=>`<i class="pip" style="left:${22+n%3*24}%;top:${22+Math.floor(n/3)*24}%"></i>`).join('');}
+function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true}={}){
+ lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
+ if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=()=>modal.close();
+}
+modal.addEventListener('cancel',e=>{if(lockedModal)e.preventDefault();});
+modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();}});
+
+try{scene=createScene($('board'),showZone,settings);}catch(error){$('board').hidden=true;$('fallback').hidden=false;console.warn('3D unavailable; accessible route view enabled.',error.message);}
+function updateFallback(){
+ if($('fallback').hidden)return;const p=game?.players[game.current];$('route-list').innerHTML=ZONES.map(z=>`<button data-zone="${z.id}" class="${p&&ROUTE[p.position].zone===z.id?'here':''}"><b>${z.theme}</b><br>${z.name}<br>${p?.visited.includes(z.id)?'已到訪':'等待探索'}</button>`).join('');$('route-list').querySelectorAll('button').forEach(b=>b.onclick=()=>showZone(b.dataset.zone));
+}
+function render(){
+ const view=game||createGame(4),p=view.players[view.current],zone=ZONE_MAP[ROUTE[p.position].zone];settings.current=view.current;scene?.update(view);updateFallback();saveSettings();
+ $('turn-number').textContent=game?`第 ${game.turn} 回合`:'邀請夥伴，一起出發';
+ $('phase-label').textContent=game?({roll:'準備擲骰',moving:'沿路線前進',event:'友善行動時間',end:'回合完成',finished:'共同完成旅程'}[game.phase]):'2～4 人・同機輪流';
+ $('active-player').innerHTML=`${portrait(view.current)}<div><h2>${game?p.name:'準備好冒險了嗎？'}</h2><p>${game?`金幣 ${p.coins}　・　行動星 ${p.stars}`:'揪夥伴擲骰，讓好事發生。'}</p></div>`;
+ $('current-zone').innerHTML=`<small>${game?'目前所在區域':'這趟旅程，你將遇見'}</small><b>${game?zone.theme:'11 座主題校舍與操場'}</b><p>${game?`${zone.name} · 第 ${p.position}／${ROUTE.length-1} 格`:'機會、命運、金幣，還有滿滿笑點。'}</p>`;
+ $('dice').innerHTML=dicePips(view.dice);
+ $('roll-label').textContent=!game?'開始冒險':({roll:'擲骰出發',moving:'正在走格',event:'繼續事件',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
+ $('roll-hint').textContent=!game?'選擇 2～4 位夥伴':({roll:`輪到 ${p.name}`,moving:`還有 ${game.remaining} 格`,event:'完成互動，再交棒給夥伴',end:'一位完成，換一位精彩',finished:'我們一起點亮了校園'}[game.phase]);
+ $('roll-btn').disabled=animating||game?.phase==='moving';$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
+ const canBuild=game?.phase==='end'&&zone.building&&!Object.hasOwn(game.facilities,zone.id);$('build-btn').hidden=!canBuild;$('build-btn').disabled=!!canBuild&&p.coins<40;
+ $('build-btn').textContent=canBuild&&p.coins<40?'金幣不足 40 枚，下次再一起建設':'40 金幣 · 建設共用補給站';
+ const built=Object.keys(view.facilities).length;$('shared-count').textContent=`${built}／11`;$('shared-meter').style.width=`${built/11*100}%`;
+ $('recent-log').innerHTML=game?.history.length?game.history.slice(-3).reverse().map(h=>`<p>${esc(h.text)}</p>`).join(''):'<p>擲一顆骰子，開始一場有笑有暖的校園旅程。</p><p>經過每棟校舍，最後完整繞行操場。</p>';
+ $('players-bar').innerHTML=view.players.map((player,i)=>`<div class="player-card ${i===view.current&&game?'active':''}" style="--avatar:${AVATARS[i].color}">${portrait(i)}<div class="player-content"><div class="player-name">${player.name}</div><div class="player-stats"><span><span class="coin-mark">●</span> ${player.coins}</span><span>✦ ${player.stars}</span><span>${player.visited.filter(id=>ZONE_MAP[id].building).length}／11 棟</span></div><div class="tiny-progress"><i style="width:${Math.max(2,player.position/(ROUTE.length-1)*100)}%"></i></div></div>${game&&i===view.current?'<span class="turn-chip">本回合</span>':''}</div>`).join('');
+}
+
+function setup(){
+ let count=2;panel('擲出你的<br>第一個好故事。',`<span class="intro-emblem">✦</span><span class="intro-badge">大溪國中・校園大富翁</span><p class="hero-description">穿過冰雪城堡、糖果工坊與太空基地，<br>揪夥伴一起，讓校園發生好玩的好事。</p><div class="feature-pills"><span>多人輪流擲骰</span><span>機會 × 命運</span><span>金幣 × 公共建設</span><span>操場完整一圈</span></div><label>這次有幾位夥伴？</label><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">一起啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:12px">繼續上次的校園旅程</button>':''}<p class="fineprint">每人初始 300 金幣；金幣是遊戲資源，不代表品德高低。<br>進度僅存此瀏覽器，不需姓名、學號或登入。${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:!!game,locked:!game});
+ document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
+ $('start-game').onclick=()=>{runId++;scene?.home();game=createGame(count);saved=null;modal.close();save();render();notify('每回合擲骰，沿路經過全部校舍，再完整繞行操場。');};
+ if($('resume-game'))$('resume-game').onclick=()=>{runId++;game=saved;modal.close();render();if(game.phase==='moving')continueMove(runId);else if(game.phase==='event')presentEvent();else if(game.phase==='finished')showConclusion();};
+}
+
+async function takeTurn(){
+ if(!game){setup();return;}if(animating)return;
+ if(game.phase==='finished'){showConclusion();return;}
+ if(game.phase==='event'){presentEvent();return;}
+ if(game.phase==='end'){endTurn(game);save();render();if(game.phase==='finished'){play('success',settings);showConclusion();}else{play('click',settings);notify(`換 ${game.players[game.current].name} 擲骰。`);}return;}
+ if(game.phase!=='roll')return;
+ animating=true;$('dice').classList.add('rolling');play('roll',settings);$('roll-btn').disabled=true;
+ const token=runId;for(let i=0;i<(settings.reduced?1:8);i++){$('dice').innerHTML=dicePips(1+randomInt(6));await pause(70);}
+ if(token!==runId)return;$('dice').classList.remove('rolling');roll(game);save();play('land',settings);render();notify(`${game.players[game.current].name} 擲出 ${game.dice} 點！`);await continueMove(token);
+}
+async function continueMove(token){
+ animating=true;render();while(game?.phase==='moving'&&token===runId){await pause(300);if(token!==runId)return;const tile=advance(game);play('step',settings);save();render();if(tile.checkpoint)notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！`);}
+ animating=false;render();if(game?.phase==='event')setTimeout(presentEvent,settings.reduced?0:350);else notify('這回合完成了，可以建設補給站，或換下一位。');
+}
+function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
+function presentEvent(){
+ if(!game||game.phase!=='event')return;play('card',settings);const e=game.queue[0];
+ if(e.kind!=='quest'){presentCard(e);return;}
+ const event=EVENTS[e.zone][e.eventIndex],zone=ZONE_MAP[e.zone];
+ panel(esc(event.title),`<span class="intro-badge">${zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false});
+ const success=feedback=>{
+  play('success',settings);$('answer-feedback').className='feedback success';$('answer-feedback').textContent=feedback;
+  $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward"><span>✦ 行動星 ＋1</span><span>● 金幣 ＋30</span></div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
+  $('collect-reward').onclick=()=>{log(game,`練習「${event.title}」：${feedback}`);resolveEvent(game);save();render();if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();notify('謝謝你的行動！準備好就換下一位。');}};
+ };
+ if(e.zone==='admin'&&e.eventIndex===0){
+  $('interaction').innerHTML='<div class="story"><label for="door-force">幫蕉蕉調整關門力道</label><div class="settings-row"><span>輕柔</span><input id="door-force" type="range" min="0" max="100" value="70" aria-label="關門力道，向左調整更輕柔"><span>用力</span></div><button id="close-door" class="secondary" style="width:100%">試著關門</button></div>';
+  $('close-door').onclick=()=>{if(Number($('door-force').value)<=30){$('close-door').disabled=true;$('door-force').disabled=true;success('你放輕力道，讓門慢慢關上，也照顧了正在辦公的人。');}else{$('answer-feedback').className='feedback';$('answer-feedback').textContent='咚！裝飾香蕉又搖晃了。試著把力道滑桿往「輕柔」調整，再試一次。';}};
+ }else if(e.zone==='tech'&&e.eventIndex===0){
+  let step=0;const steps=['先停止使用並提醒周圍的人','告知老師，說明發生什麼事','依老師指導處理與追蹤'];
+  $('interaction').innerHTML=`<div class="intro-badge" id="repair-progress">安全處理：0／3 步</div><div class="options" style="margin-top:12px">${[2,0,1].map(i=>`<button class="option" data-step="${i}">${steps[i]}</button>`).join('')}</div>`;
+  document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{if(Number(b.dataset.step)===step){b.disabled=true;b.classList.add('correct');step++;play('click',settings);$('repair-progress').textContent=`安全處理：${step}／3 步`;$('answer-feedback').className='';$('answer-feedback').textContent='';if(step===3)success('你依序保護現場、告知老師，再依指導處理，讓大家都更安全。');}else{$('answer-feedback').className='feedback';$('answer-feedback').textContent=`再想一下：現在先做「${steps[step]}」，就能更安全地處理。`;}});
+ }else{
+  const choices=[...event.options];for(let i=choices.length-1;i>0;i--){const j=randomInt(i+1);[choices[i],choices[j]]=[choices[j],choices[i]];}
+  $('interaction').innerHTML=`<div class="options">${choices.map((o,i)=>`<button class="option" data-choice="${i}"><span class="option-number">${i+1}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`;
+  document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{const o=choices[Number(b.dataset.choice)];if(o.good){b.classList.add('correct');document.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true);success(o.feedback);}else{b.classList.add('wrong');$('answer-feedback').className='feedback';$('answer-feedback').textContent=o.feedback;play('click',settings);}});
+ }
+}
+function presentCard(e){
+ const cards=e.kind==='chance'?CHANCE:DESTINY;let card=cards.find(c=>c.id===e.cardId);if(!card){card=nextCard(game,e.kind,cards);e.cardId=card.id;save();}
+ const isChance=e.kind==='chance';panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}">${isChance?'?':'!'}</div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p><p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${game.players[game.current].name} 抽到一張卡`,locked:true,close:false});
+ $('accept-card').onclick=()=>{drawCard(game,card);resolveEvent(game);play('click',settings);save();render();if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
+}
+
+function showZone(id){
+ if(animating||lockedModal&&modal.open)return;const z=ZONE_MAP[id],p=game?.players[game.current];
+ panel(esc(z.theme),`<span class="intro-badge">${z.name}</span><p class="story">${z.intro}</p><p><b>友善主題：</b>${z.tag}</p><p>${z.building?'首次經過入口時，會登錄到訪並展開品德事件。':'從操場入口沿橢圓路線完整繞一圈，經過四個不同造景的加油區。'}</p><p class="fineprint">${p?(p.visited.includes(id)?'這位玩家已到訪這個區域。':'這個區域正在等你沿路線抵達。'):'啟程後會依序經過全部區域。'}<br>校舍名稱參考原校園導覽；主題外觀與路線為原創遊戲化設計。</p><div class="button-row"><button id="see-zone" class="primary">看看這個布景</button><button id="back-board" class="secondary">回到棋盤</button></div>`);
+ $('see-zone').onclick=()=>{scene?.focus(id);modal.close();};$('back-board').onclick=()=>modal.close();
+}
+function showAtlas(){
+ if(animating)return;panel('每一站，都有自己的故事。',`<p>沿固定路線探索全部校舍，最後繞操場一圈。點選區域可以欣賞主題布景。</p><div class="atlas-grid">${ZONES.map(z=>`<button class="atlas-item" data-atlas="${z.id}" style="border-top:4px solid ${z.color}"><b>${z.theme}</b>${z.name}<small>${z.tag}</small></button>`).join('')}</div>`);
+ document.querySelectorAll('[data-atlas]').forEach(b=>b.onclick=()=>showZone(b.dataset.atlas));
+}
+function showGuide(){
+ if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 300 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，按「擲骰出發」，獲得 15 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口，就會登錄到訪並觸發任務。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>在校舍區可用 40 金幣建設公共補給站；之後經過入口的夥伴獲得 10 金幣。</li><li>按「換下一位」。全部玩家走完 11 棟校舍與操場完整一圈，再一起慶祝。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">拖曳棋盤可旋轉視角，雙指或滾輪縮放；這些只改變鏡頭，角色仍沿固定路線走格。手機也可用下方的縮放與全景按鈕。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
+}
+function showSettings(){
+ if(animating)return;panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器。關閉分頁後，可在首頁繼續旅程；無跨裝置同步。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label><button id="restart-btn" class="secondary">開始新旅程</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。</p>`);
+ $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();};
+ $('export-save').onclick=()=>{if(!game){notify('開始遊戲後就能匯出備份。');return;}download('大溪品德奇旅_遊戲備份.json',JSON.stringify(game,null,2),'application/json');};
+ $('import-save').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>1e6){$('import-status').textContent='檔案過大，請使用本遊戲匯出的 JSON 備份。';return;}const candidate=restore(await file.text());if(!candidate){$('import-status').textContent='這份備份格式不正確，原本的遊戲已保留。';return;}runId++;game=candidate;save();modal.close();render();if(game.phase==='moving')continueMove(runId);else if(game.phase==='event')presentEvent();else if(game.phase==='finished')showConclusion();};
+ $('restart-btn').onclick=()=>{saved=game;setup();};
+}
+function download(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+function showHistory(){
+ if(animating)return;panel('好事發生的證據。',`<p>這是這一局的遊戲行動紀錄，可帶回課堂討論；不代表真實品德評量。</p><div class="history-list">${game?.history.length?game.history.slice().reverse().map(h=>`<div class="history-item"><small>第 ${h.turn} 回合 · ${esc(h.player)}</small>${esc(h.text)}</div>`).join(''):'<p>開始旅程後，紀錄會出現在這裡。</p>'}</div><button id="export-learning" class="primary" style="margin-top:20px">匯出本局學習紀錄</button>`);
+ $('export-learning').onclick=exportLearning;
+}
+function exportLearning(){if(!game){notify('開始遊戲後才會有紀錄。');return;}const text=['# 大溪品德奇旅・本局學習紀錄','','此為遊戲紀錄，非學生品德評分；未記錄姓名學號。','',...game.players.map(p=>`${p.name}：到訪 ${p.visited.filter(id=>ZONE_MAP[id].building).length}／11 棟；操場${p.trackComplete?'已完整繞行':'尚未完成'}；參與行動 ${p.stars} 次。`),'','## 行動紀錄',...game.history.map(h=>`- 第 ${h.turn} 回合｜${h.player}｜${h.text}`),'','## 課後反思',...REFLECTIONS.map((q,i)=>`${i+1}. ${q}`)].join('\n');download('大溪品德奇旅_學習紀錄.md',text,'text/markdown;charset=utf-8');}
+function showLearning(){
+ if(animating)return;panel('把好玩的事，帶回真實生活。',`<span class="intro-badge">課綱導向・原創情境・授權可查</span><p>遊戲以校園日常事件練習判斷、表達、合作與補救。以下是設計對應，並非教育部認證，也尚無實際教學成效數據。</p><div class="source-section"><h3>十二年國教核心素養</h3><ul><li><b>C1 道德實踐與公民意識：</b>透過失物招領、愛護公物、公共建設，討論行動對他人的影響。</li><li><b>C2 人際關係與團隊合作：</b>透過輪流、分工、聆聽與合作，練習尊重不同需要。</li></ul><a href="https://life.edu.tw/policy/5/detail/25" target="_blank" rel="noopener">教育部生命教育全球資訊網・十二年國教總綱</a><p>建議一節課使用：玩法說明 5 分鐘、分組遊玩 25 分鐘、行動反思 10 分鐘。此為建議安排，實際時長依人數與討論調整；可存檔下次繼續。</p></div><div class="source-section"><h3>校方內容依據</h3><p>取材互助、服務、拾物不昧、運動精神、肯定進步與改過自新的教育目的。情境、人物與台詞為原創改編。</p><a href="https://www.dsjh.tyc.edu.tw/uploads/tad_blocks/file/rules/大溪國中學生獎懲實施計畫.pdf" target="_blank" rel="noopener">學生獎懲實施計畫（PDF，115 年修正）</a><br><a href="https://www.dsjh.tyc.edu.tw/uploads/tad_blocks/file/rules/學生改過銷過實施原則.pdf" target="_blank" rel="noopener">學生改過銷過實施原則（PDF，109 年）</a><p class="fineprint">兩份文件版本不同；未將實際處分或銷過門檻做成遊戲規則。遊戲獎勵不等於真實嘉獎或銷過。</p></div><div class="source-section"><h3>素材與校園清單</h3><p>場景、角色由程式原創建模；沒有使用商業《大富翁》的圖片、角色或音效。校舍清單參考原校園導覽現行資料，11 項均納入必經路線；位置、大小與主題是遊戲化示意。</p><a href="https://github.com/coolokey/daxi-campus-3d-explorer/blob/main/public/campus-explorer/campus-data.js" target="_blank" rel="noopener">原校園導覽校舍資料</a><br><a href="https://kenney.nl/assets/casino-audio" target="_blank" rel="noopener">Kenney Casino Audio・CC0 桌遊音效</a><br><a href="${import.meta.env.BASE_URL}audio/License.txt" target="_blank" rel="noopener">原始音效授權檔</a><p class="fineprint">原始音效依 CC0 使用；成功提示為程式原創合成。字體 Noto Sans TC／Noto Serif TC 使用 Google Fonts 服務、SIL Open Font License。Three.js 為 MIT 授權，詳見專案授權紀錄。</p></div><div class="source-section"><h3>參賽說明</h3><p>本作品為可玩的初步原型。可觀察輪流、說明原因、提出補救與遊後反思；正式參賽前仍需實際教學驗證、校方內容審核，以及依競賽辦法補齊文件。未宣稱已獲官方認證或量測學習成效。</p></div>`);
+}
+function showConclusion(){
+ if(!game)return;lockedModal=false;panel('這座校園，因為你們更溫暖。',`<div class="summary-star">✦ ✦ ✦</div><p>每位夥伴都走過了全部校舍，也完整繞行操場。最值得帶走的，是你願意試著做出的那些行動。</p><div class="conclusion-grid">${game.players.map(p=>`<div><b>${p.name}</b><br>11 棟校舍・操場一圈<br>${p.stars} 次行動練習</div>`).join('')}</div><p>一起聊聊：${esc(REFLECTIONS[0])}</p><p class="fineprint">每個人的步調與機會不同，這裡不依金幣或行動星評比品德。</p><div class="button-row"><button id="finish-export" class="primary">帶走這次的學習紀錄</button><button id="finish-map" class="secondary">欣賞慶典棋盤</button></div>`);$('finish-export').onclick=exportLearning;$('finish-map').onclick=()=>modal.close();
+}
+
+$('roll-btn').onclick=takeTurn;$('build-btn').onclick=()=>{if(!game||animating)return;try{buy(game,ROUTE[game.players[game.current].position].zone);save();render();play('success',settings);notify('補給站建好了！經過入口的夥伴都能得到補給。');}catch(e){notify(e.message);}};
+$('guide-btn').onclick=showGuide;$('atlas-btn').onclick=showAtlas;$('settings-btn').onclick=showSettings;$('learning-btn').onclick=showLearning;$('history-btn').onclick=showHistory;
+$('sound-btn').onclick=()=>{settings.muted=!settings.muted;saveSettings();if(!settings.muted)play('click',settings);};
+$('zoom-in').onclick=()=>scene?.zoom(.2);$('zoom-out').onclick=()=>scene?.zoom(-.2);$('home-view').onclick=()=>scene?.home();$('focus-btn').onclick=()=>{if(game)scene?.focus(ROUTE[game.players[game.current].position].zone);else notify('開始旅程後，就能跟上本回合角色。');};
+window.addEventListener('pagehide',()=>{save();});
+render();setup();

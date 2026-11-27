@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#164c48"><meta name="description" content="大溪品德奇旅：2～4 人擲骰走格、機會與命運、特色校舍與操場嘉年華。用幽默與合作，點亮友善校園。"><title>大溪品德奇旅｜校園大富翁</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23164c48'/%3E%3Cpath d='m32 9 6 15 16 1-12 11 4 17-14-9-14 9 4-17L10 25l16-1z' fill='%23ffda78'/%3E%3C/svg%3E"></head>
+<body>
+ <div id="app">
+  <header class="topbar">
+   <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園大富翁 · KINDNESS ADVENTURE</small></span></a>
+   <div class="edition"><span class="spark">✦</span> 一起玩，把友善變成日常。</div>
+   <nav aria-label="遊戲工具"><button id="guide-btn" class="tool">玩法</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="sound-btn" class="tool" aria-label="音效設定">音效：開</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
+  </header>
+  <main class="game-layout">
+   <section class="board-area" aria-label="校園立體棋盤">
+    <div class="map-heading"><span class="eyebrow">DAXI CAMPUS WONDERLAND</span><h1>每一步，<br>都有好事發生<span>。</span></h1><p>11 座特色校舍 × 操場環遊 × 友善行動</p></div>
+    <canvas id="board" aria-label="可拖曳旋轉、縮放的立體校園棋盤；角色沿固定路線移動"></canvas>
+    <div id="fallback" class="fallback" hidden><p>這台裝置無法顯示立體場景，已切換成可玩的路線版。</p><div id="route-list"></div></div>
+    <div class="map-legend"><span><i class="legend-dot chance"></i>機會</span><span><i class="legend-dot destiny"></i>命運</span><span><i class="legend-dot action"></i>行動</span><span><i class="legend-dot gold"></i>金幣</span></div>
+    <div class="map-controls"><button id="zoom-in" aria-label="放大棋盤">＋</button><button id="zoom-out" aria-label="縮小棋盤">－</button><button id="home-view" aria-label="恢復全景">全景</button><button id="focus-btn">跟上角色</button></div>
+    <div class="map-footnote">原創校園主題棋盤・配置為遊戲化示意</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+   </section>
+   <aside class="control-panel" aria-label="回合控制">
+    <div class="panel-title"><span class="eyebrow">LET’S MAKE A LITTLE DIFFERENCE</span><span class="version-pill">初版體驗</span></div>
+    <div class="turn-header"><span id="turn-number">準備啟程</span><span id="phase-label">同機多人桌遊</span></div>
+    <div id="active-player" class="active-player"></div>
+    <div id="current-zone" class="current-zone"></div>
+    <button id="roll-btn" class="roll-button"><span id="dice" class="dice" aria-hidden="true"><i></i></span><span><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small></span><span class="roll-spark">✦</span></button>
+    <button id="build-btn" class="build-button" hidden>40 金幣 · 建設共用補給站</button>
+    <div class="shared-goal"><div><span>友善校園共同建設</span><b id="shared-count">0／11</b></div><div class="meter"><i id="shared-meter"></i></div><p>每一座補給站，都能照顧經過的夥伴。</p></div>
+    <div class="journal-heading"><h2>冒險小記</h2><button id="history-btn">查看紀錄</button></div><div id="recent-log" class="recent-log"></div>
+    <div class="panel-footer"><span>不比誰最乖，一起練習更好的行動。</span><button id="learning-btn">教學與素材來源</button></div>
+   </aside>
+  </main>
+  <footer class="players-bar" id="players-bar" aria-label="玩家狀態"></footer>
+ </div>
+ <dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>
+ <script type="module" src="/src/app.js"></script>
+</body></html>

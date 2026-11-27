@@ -1,0 +1,39 @@
+{
+  "creator": "Kenney",
+  "source": "https://kenney.nl/assets/casino-audio",
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "archive_sha256": "f36250766ac5bc378c13708ddf12a23a8e54a3251f8d482c7536e51b5dbafa18",
+  "files": [
+    {
+      "file": "dice-shake-1.ogg",
+      "use": "擲骰前搖骰",
+      "sha256": "ba603441c857204dbe3ff3345902c7e1c3f523bf1bd314acf088609bc6c1e4e5",
+      "modified": false
+    },
+    {
+      "file": "dice-throw-1.ogg",
+      "use": "骰子落下",
+      "sha256": "4e6581c73465cdd7ec32e86a709b4ea5c682e819c9bdb7989d1df1880ba67886",
+      "modified": false
+    },
+    {
+      "file": "card-slide-1.ogg",
+      "use": "事件卡展開",
+      "sha256": "006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690",
+      "modified": false
+    },
+    {
+      "file": "card-place-1.ogg",
+      "use": "選擇事件卡／確認操作",
+      "sha256": "d8f26c33a665dcbdcc6f632f6050bc9dd548feb0d4942d4547615926d3926810",
+      "modified": false
+    },
+    {
+      "file": "chip-lay-1.ogg",
+      "use": "棋子走格或取得成長星",
+      "sha256": "4b2111252ccb64eed67f171e061053849cfbb29873536c03948646f244a3905c",
+      "modified": false
+    }
+  ]
+}

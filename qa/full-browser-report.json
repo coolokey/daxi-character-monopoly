@@ -1,0 +1,57 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "errors": [],
+  "fallbackErrors": [],
+  "wrongTested": true,
+  "closeTested": true,
+  "sequenceTested": true,
+  "cards": 10,
+  "quests": 26,
+  "builds": 10,
+  "reloads": 1,
+  "players": [
+    {
+      "name": "勇氣小狐",
+      "position": 121,
+      "visited": [
+        "admin",
+        "grade8front",
+        "grade8mid",
+        "grade9",
+        "new7",
+        "health",
+        "tech",
+        "art",
+        "multi",
+        "recycle",
+        "gym",
+        "track"
+      ],
+      "trackComplete": true
+    },
+    {
+      "name": "合作小熊",
+      "position": 121,
+      "visited": [
+        "admin",
+        "grade8front",
+        "grade8mid",
+        "grade9",
+        "new7",
+        "health",
+        "tech",
+        "art",
+        "multi",
+        "recycle",
+        "gym",
+        "track"
+      ],
+      "trackComplete": true
+    }
+  ],
+  "mobileOverflow": false,
+  "zeroVolumePreserved": true,
+  "backupImport": true,
+  "fourPlayerStart": true,
+  "webglFallback": true
+}

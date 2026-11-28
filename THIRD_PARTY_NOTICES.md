@@ -17,7 +17,7 @@
 - 選用：dice-shake-1.ogg、dice-throw-1.ogg、card-slide-1.ogg、card-place-1.ogg、chip-lay-1.ogg。
 - 本專案保留原始檔案，未以變速、移調或微調規避著作權。使用權來自原作者的 CC0 釋出。
 - `public/audio/License.txt` 為下載包原始授權；`manifest.json` 保留 SHA-256；`SOURCES.md` 記載官方下載路徑與用途。
-- 成功提示等旋律由 `src/audio.js` 使用 Web Audio 合成，沒有採樣商業遊戲配樂。
+- v3 的成功提示改用下列 Casper 音效；原創背景音樂仍由程式合成，沒有採樣商業遊戲配樂。
 
 ## 程式依賴
 
@@ -39,3 +39,12 @@
 資料連結與版本見 README.md。遊戲情境為摘要精神後的原創教學改編，沒有整份重製校方文件。校舍名稱為事實資料，遊戲幾何模型與主題外觀為原創。
 
 使用者提供的商業遊戲截圖僅作討論參考，未納入網站或公開儲存庫。微調受保護音效不會自動取得重製、改作或公開傳輸授權；參考經濟部智慧財產局說明：https://www.tipo.gov.tw/tw/copyright/692-15936.html 。
+
+## 音效：Casper’s Sidekick
+
+- 官方音效庫：https://www.casper.tw/sound-effects/zh-tw/
+- 授權：https://www.casper.tw/sound-effects/zh-tw/license/ ，允許遊戲、App、商業及教學使用，非 CC0。
+- 9 段音效作為遊戲互動使用，非重新包裝的音效庫；不登記 Content ID、不供生成式 AI 訓練。
+- 取得日、原始 ID、來源連結、MP3 雜湊與時長見 `public/audio/casper/manifest.json`；保留英文原聲明於 `public/audio/casper/NOTICE.md`，用音量控制混音，未更改原檔。
+- Powered by Stability AI
+- This Stability AI Model is licensed under the [Stability AI Community License](https://stability.ai/community-license-agreement), Copyright © Stability AI Ltd. All Rights Reserved.

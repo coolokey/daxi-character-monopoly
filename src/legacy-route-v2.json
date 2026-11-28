@@ -1,0 +1,1852 @@
+[
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "admin-reception-1f",
+    "zone": "admin",
+    "checkpoint": "admin"
+  },
+  {
+    "roomId": "student-affairs",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "coach-room",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "admin-g89-staff",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "admin-g89-staff-east",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "principal",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "academic",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "reception",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "accounting",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "personnel-accounting",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "general",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "lang-lab",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "spec-staff-back",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "spec-staff-3",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": "teacher-study",
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "admin",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "kindergarten",
+    "zone": "grade8front",
+    "checkpoint": "grade8front"
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "803",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "802",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "801",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "807",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "woodwork-front",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "806",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "808",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": "boardgame",
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8front",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "mid-315",
+    "zone": "grade8mid",
+    "checkpoint": "grade8mid"
+  },
+  {
+    "roomId": "wood-craft-206",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "909",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "woodwork-1",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "mid-311",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "804",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "805",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "math-research",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "mid-324",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "mid-325",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "native-lang",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "drama-room",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "inter-disc",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": "809",
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade8mid",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "906",
+    "zone": "grade9",
+    "checkpoint": "grade9"
+  },
+  {
+    "roomId": "907",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "908",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "905",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "904",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "g9-clubs",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "901",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "902",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": "903",
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "grade9",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": "health",
+    "zone": "health",
+    "checkpoint": "health"
+  },
+  {
+    "roomId": "coop",
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": "pe-storage",
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": "pe-office",
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "health",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "audiovisual-1f",
+    "zone": "tech",
+    "checkpoint": "tech"
+  },
+  {
+    "roomId": "life-tech-1",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "tech-sw-1",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "life-tech-2",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "computer-lab-1",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "computer-lab-2",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "tech-smart",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "maker-lab",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "physics-lab",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": "tech-nw-2",
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "tech",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": "broadwood",
+    "zone": "art",
+    "checkpoint": "art"
+  },
+  {
+    "roomId": "music-2f",
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": "music-3f",
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": "art-4f",
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "art",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "history-room",
+    "zone": "multi",
+    "checkpoint": "multi"
+  },
+  {
+    "roomId": "food-classroom",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "sped-614",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "sped-office",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "sped-612",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "library",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "it-server",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "multi-622",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "large-computer",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": "collab-conf",
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "multi",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "new7-meeting",
+    "zone": "new7",
+    "checkpoint": "new7"
+  },
+  {
+    "roomId": "709",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "701",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "resource-room",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "sped-leader",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "705",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "704",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "703",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "702",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "math-lab",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "sped-classroom",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "706",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "707",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "708",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": "new7-staff",
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "new7",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": "gym",
+    "zone": "gym",
+    "checkpoint": "gym"
+  },
+  {
+    "roomId": "weight-room",
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": "fire-room",
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": "gym-balcony",
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "gym",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": "recycling",
+    "zone": "recycle",
+    "checkpoint": "recycle"
+  },
+  {
+    "roomId": null,
+    "zone": "recycle",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": "track"
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  },
+  {
+    "roomId": null,
+    "zone": "track",
+    "checkpoint": null
+  }
+]

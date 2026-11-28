@@ -1,15 +1,22 @@
 import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS} from './data.js';
-export const SAVE_KEY='daxi-kindness-v2';
+export const SAVE_KEY='daxi-kindness-v3';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
- return {version:2,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false})),current:0,phase:'roll',dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]}};
+ return {version:3,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]}};
 }
 function requirePhase(g,phase){if(g.phase!==phase)throw Error('目前不能進行這個動作');}
 export function log(g,text){g.history.push({turn:g.turn,player:g.players[g.current].name,text});if(g.history.length>1500)g.history.shift();}
-export function roll(g,value=1+randomInt(6)){
- requirePhase(g,'roll');if(!Number.isInteger(value)||value<1||value>6)throw Error('骰子點數錯誤');g.dice=value;g.remaining=value;g.phase='moving';g.permit=null;g.players[g.current].coins+=20;log(g,`擲出 ${value} 點，獲得 20 枚補給。`);return value;
+export function setDiceCount(g,count){
+ requirePhase(g,'roll');if(![1,2].includes(count)||g.queue.length)throw Error('僅能在沒有待辦事件的擲骰前，選擇 1 顆或 2 顆骰子。');
+ g.diceCount=count;g.diceValues=Array(count).fill(1);g.dice=count;g.remaining=0;return count;
+}
+export function roll(g,value){
+ requirePhase(g,'roll');if(![1,2].includes(g.diceCount)||g.queue.length)throw Error('目前骰子設定無法擲骰');
+ const values=value===undefined?Array.from({length:g.diceCount},()=>1+randomInt(6)):Array.isArray(value)?[...value]:g.diceCount===1?[value]:[];
+ if(values.length!==g.diceCount||values.some(v=>!Number.isInteger(v)||v<1||v>6))throw Error('每顆骰子必須是 1～6 點，且顆數符合目前設定。');
+ const total=values.reduce((sum,v)=>sum+v,0);g.diceValues=values;g.dice=total;g.remaining=total;g.phase='moving';g.permit=null;g.players[g.current].coins+=20;log(g,`擲出 ${values.join('＋')} 點${values.length===2?`，合計 ${total} 點`:''}，獲得 20 枚補給。`);return total;
 }
 export function advance(g){
  requirePhase(g,'moving');const p=g.players[g.current];p.position=Math.min(p.position+1,ROUTE.length-1);g.remaining--;
@@ -35,8 +42,11 @@ export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length)
 export function endTurn(g){requirePhase(g,'end');g.permit=null;if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);g.turn++;g.phase='roll';}
 export function restore(raw){
  try{
-  const g=JSON.parse(raw);if(!g||g.version!==2||!Array.isArray(g.players)||g.players.length<2||g.players.length>4)return null;
-  if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.dice)||g.dice<1||g.dice>6||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>6)return null;
+  const g=JSON.parse(raw);if(!g||g.version!==3||!Array.isArray(g.players)||g.players.length<2||g.players.length>4)return null;
+  const hasCount=Object.hasOwn(g,'diceCount'),hasValues=Object.hasOwn(g,'diceValues');
+  if(!hasCount&&!hasValues){g.diceCount=1;g.diceValues=[g.dice];}else if(!hasCount||!hasValues)return null;
+  if(![1,2].includes(g.diceCount)||!Array.isArray(g.diceValues)||g.diceValues.length!==g.diceCount||g.diceValues.some(v=>!Number.isInteger(v)||v<1||v>6)||!Number.isInteger(g.dice)||g.dice!==g.diceValues.reduce((sum,v)=>sum+v,0))return null;
+  if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>g.dice)return null;
   for(const [i,p]of g.players.entries())if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>300||p.completed.some(id=>typeof id!=='string'))return null;
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
   if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;

@@ -1,6 +1,7 @@
 const audioNames = {
-  roll: 'dice-shake-1', land: 'dice-throw-1', card: 'card-slide-1',
-  click: 'card-place-1', step: 'chip-lay-1',
+  roll: 'dice-shake-1.ogg', click: 'card-place-1.ogg', step: 'chip-lay-1.ogg',
+  ...Object.fromEntries(['purchase','correct','retry','build','upgrade','card','turn','victory','land'].map(name=>[name,`casper/${name}.mp3`])),
+  success: 'casper/correct.mp3',
 };
 const base = import.meta.env?.BASE_URL ?? './';
 const pool = new Map();
@@ -96,7 +97,7 @@ export function play(name, settings = {}) {
     if (audioNames[name]) {
       let audio = pool.get(name);
       if (!audio) {
-        audio = new Audio(`${base}audio/${audioNames[name]}.ogg`);
+        audio = new Audio(`${base}audio/${audioNames[name]}`);
         audio.addEventListener('ended', () => activeEffects.delete(audio));
         pool.set(name, audio);
       }

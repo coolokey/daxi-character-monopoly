@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {ROOMS,ROOM_MAP,ROUTE,ZONES,TRACK_START,TRACK_END} from '../src/data.js';
 import {createGame,roll,advance,answerRoom,buyRoom,decorateRoom,endTurn,resolveEvent,restore,SAVE_KEY} from '../src/engine.js';
+import * as engine from '../src/engine.js';
 function land(g,id){const index=ROUTE.findIndex(t=>t.roomId===id);g.players[g.current].position=index-1;roll(g,1);while(g.phase==='moving')advance(g);return index;}
 test('all 95 source spaces become distinct purchasable classroom tiles',()=>{
  assert.equal(ROOMS.length,95);assert.equal(new Set(ROOMS.map(r=>r.id)).size,95);
@@ -30,7 +31,7 @@ test('only the owner can decorate, charging once per tier with a cap',()=>{
 });
 test('ownership and decoration survive versioned save, old saves stay separate',()=>{
  const g=createGame(2);land(g,ROOMS[0].id);answerRoom(g,true);buyRoom(g,ROOMS[0].id);decorateRoom(g,ROOMS[0].id,'garden');
- assert.equal(SAVE_KEY,'daxi-kindness-v2');assert.deepEqual(restore(JSON.stringify(g)),g);assert.equal(restore(JSON.stringify({...g,version:1})),null);
+ assert.equal(SAVE_KEY,'daxi-kindness-v3');assert.deepEqual(restore(JSON.stringify(g)),g);assert.equal(restore(JSON.stringify({...g,version:2})),null);assert.equal(restore(JSON.stringify({...g,version:1})),null);
  g.properties.constructor={owner:0,level:1,style:'garden'};assert.equal(restore(JSON.stringify(g)),null);
 });
 test('visitor fee is capped to available coins and never creates debt',()=>{
@@ -40,4 +41,11 @@ test('visitor fee is capped to available coins and never creates debt',()=>{
 test('all players finish after every district and full track lap',()=>{
  const g=createGame(2);let turn=0;while(g.phase!=='finished'&&turn++<700){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
  assert.equal(g.phase,'finished');for(const p of g.players){assert.equal(p.position,ROUTE.length-1);assert.equal(p.visited.length,12);assert.equal(p.trackComplete,true);}
+});
+
+test('double dice preserve correct-answer purchasing and expiring turn permits',()=>{
+ const g=createGame(2),id=ROOMS[0].id,index=ROUTE.findIndex(t=>t.roomId===id);g.players[0].position=index-2;
+ engine.setDiceCount(g,2);roll(g,[1,1]);while(g.phase==='moving')advance(g);assert.equal(g.phase,'room');assert.throws(()=>buyRoom(g,id));
+ answerRoom(g,true);assert.ok(engine.canBuy(g,id));assert.deepEqual(restore(JSON.stringify(g)),g);endTurn(g);assert.equal(g.permit,null);assert.equal(engine.canBuy(g,id),false);
+ engine.setDiceCount(g,1);assert.equal(g.diceCount,1);assert.equal(g.current,1);
 });

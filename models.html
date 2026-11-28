@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0789ad"><meta name="description" content="大溪品德奇旅原創 3D 校園建築展示。同場比較七、八、九年級模型，並欣賞不同用途建築的造型與尺寸。"><title>校園模型工坊｜大溪品德奇旅</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230789ad'/%3E%3Cpath d='m32 9 6 15 16 1-12 11 4 17-14-9-14 9 4-17L10 25l16-1z' fill='%23ffda78'/%3E%3C/svg%3E"></head>
+<body>
+ <header class="gallery-header"><a class="gallery-brand" href="./"><span>溪</span><div><b>大溪品德奇旅</b><small>CAMPUS MINIATURE ATELIER</small></div></a><a href="./" class="return-game">回到遊戲</a></header>
+ <main class="gallery-main">
+  <div class="gallery-intro"><div><span class="kicker">ORIGINAL 3D · ONE WORLD SCALE</span><h1>一座校園，<br class="mobile-break">好多種想像<span>。</span></h1><p>把生活中的教室，變成值得停下腳步的風景。</p></div><div class="scale-seal"><b>1：1</b><span>同場景比例比較</span><small>模型單位，非現地公尺</small></div></div>
+  <nav class="comparison-tabs" aria-label="模型比較主題"><button data-preset="grades" class="selected" aria-pressed="true">七・八・九年級</button><button data-preset="offices" aria-pressed="false">處室有自己的個性</button><button data-preset="special" aria-pressed="false">大書本與實驗館</button><button data-preset="service" aria-pressed="false">一起照顧校園</button></nav>
+  <section class="viewer-shell" aria-label="可旋轉縮放的模型展示舞臺">
+   <div class="viewer-top"><span id="view-title">三個年級，三種成長風景。</span><span class="live-badge"><i></i> 實體 3D 模型</span></div>
+   <div id="model-stage" class="model-stage"><canvas id="models-canvas" aria-label="同一舞臺上的三座 3D 校園模型，可拖曳旋轉、滾輪或雙指縮放"></canvas><div id="webgl-fallback" class="webgl-fallback" hidden><b>這台裝置暫時無法顯示 3D。</b><p>下方仍可查看各模型的用途、特色與尺寸。可換用支援 WebGL 的瀏覽器欣賞立體模型。</p></div><div class="stage-hint">拖曳旋轉・雙指或滾輪縮放</div><div class="viewer-controls"><button id="gallery-zoom-in" aria-label="放大模型">＋</button><button id="gallery-zoom-out" aria-label="縮小模型">－</button><button id="gallery-reset">正面全景</button><button id="gallery-spin" aria-pressed="false">自動旋轉</button></div></div>
+   <div id="comparison-cards" class="comparison-cards" aria-live="polite"></div>
+  </section>
+  <section class="browse-section" aria-labelledby="browse-title"><div class="browse-heading"><span class="kicker">A SMALL BUILDING, A BIG PERSONALITY</span><h2 id="browse-title">想再看看哪一座？</h2><p>每個用途都有自己的外觀。選一座，仔細看看屋頂、門廊與小裝飾。</p></div><div class="browse-toolbar"><label for="theme-select">選擇建築模型</label><select id="theme-select"></select><button id="show-single">單看這座模型</button><button id="restore-three">回到年級比較</button></div><div id="model-details" class="model-details"></div></section>
+  <section class="gallery-note"><b>大小，也是一種特色。</b><p>所有模型使用同一世界比例，切換主題不會把每座建築各自放大成一樣大。圖書館的開闊書頁、處室的精巧門廊，保留原創模型各自的尺寸；舞臺尺寸與鏡頭基準一致。你仍可自行縮放，欣賞更多細節。</p><p>模型為原創遊戲美術，尺寸是模型單位，不代表真實校舍測量。這裡沒有使用商業大富翁的角色、建築模型或截圖素材。</p></section>
+ </main>
+ <footer class="gallery-footer"><span>大溪國中・品德奇旅・原創模型工坊</span><a href="./">準備好了？回校園擲骰。</a></footer>
+ <script type="module" src="/src/model-gallery.js"></script>
+</body>
+</html>

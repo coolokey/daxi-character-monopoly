@@ -1,0 +1,1434 @@
+{
+  "metadata": {
+    "title": "記功獎懲標準表・正向情境改編題庫",
+    "sourceDocument": "school-standard-20261128",
+    "sourceFile": "記功獎懲標準表.pdf",
+    "sourcePage": 1,
+    "sourceRevisionDate": null,
+    "preparedDate": "2026-11-28",
+    "questionCount": 43,
+    "totalRoomQuestionCount": 56,
+    "notice": "來源文件未標示修訂日期，正式適用版本仍需校方核對。本檔為代表性條款的原創教育改編，非 74 款各一題，非全部校規；不重現真實處分，不承諾嘉獎或銷過，錯選可重試。"
+  },
+  "questions": [
+    {
+      "id": "room-library-quiet",
+      "title": "魔法書的超大嗓門",
+      "speaker": "書架精靈・頁頁",
+      "story": "頁頁唸故事唸到書架都在震動，連字典都翻到「小聲」那一頁提醒牠。",
+      "action": "圖書館有人專心閱讀，想和夥伴分享發現時，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "敲書桌提醒別人聽你說。",
+          "good": false,
+          "feedback": "敲桌也會打擾他人。可以靠近夥伴輕聲說，或暫時記下想法。"
+        },
+        {
+          "text": "放低音量，簡短分享；需要討論時詢問適合的位置。",
+          "good": true,
+          "feedback": "你兼顧分享與他人的閱讀需要，讓大家都能安心使用圖書館。"
+        },
+        {
+          "text": "提高音量，讓全館一起聽。",
+          "good": false,
+          "feedback": "別人可能正在閱讀。先調低音量，再找適合討論的空間。"
+        }
+      ],
+      "reflection": "你可以怎麼分享興奮的發現，同時尊重安靜需求？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "library"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 10 款"
+    },
+    {
+      "id": "room-library-borrow",
+      "title": "借書卡穿了隱形衣",
+      "speaker": "書架精靈・頁頁",
+      "story": "頁頁把借書卡夾在披風裡，宣布「書已隱形歸還」，可是書仍在牠的背包裡。",
+      "action": "借的書找不到或受損時，怎麼處理？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "主動向館員說明，一起依借閱規定找補救方法。",
+          "good": true,
+          "feedback": "你誠實說明狀況，讓館員能協助處理，也維護共用書籍。"
+        },
+        {
+          "text": "悄悄放回書架，不必辦理歸還或說明損壞。",
+          "good": false,
+          "feedback": "未完成借還或未說明損壞，可能讓紀錄不清楚。先找館員協助吧。"
+        },
+        {
+          "text": "用別人的借書資料代替自己的。",
+          "good": false,
+          "feedback": "借閱資料需要尊重隱私，不能冒用。用自己的資料說明情況即可。"
+        }
+      ],
+      "reflection": "借閱紀錄和他人隱私，為什麼都值得保護？",
+      "source": "school-growth",
+      "competency": "C1",
+      "tags": [
+        "library"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 11 款"
+    },
+    {
+      "id": "room-science-glass",
+      "title": "破玻璃的反光秀",
+      "speaker": "實驗助手・泡泡",
+      "story": "泡泡看著地上的碎玻璃說：「這場閃亮表演，好像不適合用手接住。」",
+      "action": "實驗器材不小心破裂，怎麼補救？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "用腳踢到桌下，等活動結束再說。",
+          "good": false,
+          "feedback": "隱藏碎片可能讓人受傷。現在告知老師，能更早降低風險。"
+        },
+        {
+          "text": "先停止操作、提醒附近的人，向老師說明經過。",
+          "good": true,
+          "feedback": "你主動說明並避免他人接近，讓老師能安排安全處理。"
+        },
+        {
+          "text": "用手撿乾淨，表示自己很負責。",
+          "good": false,
+          "feedback": "負責也包含保護自己。碎玻璃請由老師指示適當處理，不直接用手撿。"
+        }
+      ],
+      "reflection": "誠實說明小失誤，可以防止哪些後續問題？",
+      "source": "school-growth",
+      "competency": "C1",
+      "tags": [
+        "science"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 11 款"
+    },
+    {
+      "id": "room-music-volume",
+      "title": "喇叭的獅吼練習",
+      "speaker": "音符熊・拍點",
+      "story": "拍點把喇叭調得太大，音符一個個戴上耳罩：「我們是來唱歌，不是來吹颱風！」",
+      "action": "合奏時覺得音量太大，如何表達？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "禮貌說出感受，請老師協助調整音量與位置。",
+          "good": true,
+          "feedback": "你清楚表達需要，也照顧大家聆聽與練習的舒適程度。"
+        },
+        {
+          "text": "把自己的樂器吹得更大聲，壓過喇叭。",
+          "good": false,
+          "feedback": "聲音越疊越大會更不舒服。先溝通，請老師一起協調。"
+        },
+        {
+          "text": "直接拔掉別人正在使用的設備。",
+          "good": false,
+          "feedback": "設備先由老師協助處理。可以先舉手說明，不突然操作他人的器材。"
+        }
+      ],
+      "reflection": "團隊裡怎麼表達「我需要小聲一點」？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "music"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 10 款"
+    },
+    {
+      "id": "room-music-ensemble",
+      "title": "指揮棒在跳舞",
+      "speaker": "音符熊・拍點",
+      "story": "拍點拿著指揮棒卻跟著自己的節奏跳舞，樂團已經演成三首不同的曲子。",
+      "action": "合奏有人跟不上，怎麼一起練習？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "只照自己的速度演奏到底。",
+          "good": false,
+          "feedback": "合奏需要互相聆聽。試著找到大家能一起開始的節奏。"
+        },
+        {
+          "text": "先聽彼此需要，放慢片段並約定共同起拍。",
+          "good": true,
+          "feedback": "你用具體方法支持夥伴，讓合奏成為大家一起完成的作品。"
+        },
+        {
+          "text": "叫跟不上的角色不要參加。",
+          "good": false,
+          "feedback": "先了解困難並調整練習，才能讓每個人有參與機會。"
+        }
+      ],
+      "reflection": "聆聽夥伴，和把自己的部分做好同樣重要嗎？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "music"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 5 款"
+    },
+    {
+      "id": "room-art-tools",
+      "title": "彩筆的占位大會",
+      "speaker": "顏料精靈・點點",
+      "story": "點點替每枝彩筆掛上「我還要用」的旗子，自己卻只畫了一顆小點。",
+      "action": "共用畫具有限，怎麼讓大家都能創作？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "直接從別人手上搶走正在用的畫筆。",
+          "good": false,
+          "feedback": "先詢問與約定交接，比搶取更尊重對方，也更容易合作。"
+        },
+        {
+          "text": "協調使用順序與時間，用完歸位讓夥伴接著用。",
+          "good": true,
+          "feedback": "你讓材料被有效共享，也尊重了每位創作者的參與需要。"
+        },
+        {
+          "text": "先拿到就全部留到下課。",
+          "good": false,
+          "feedback": "先拿到不代表其他人不需要。一起約定輪流，可以讓每個人都完成創作。"
+        }
+      ],
+      "reflection": "共用材料時，什麼約定能減少等待與爭執？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "art"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 9 款"
+    },
+    {
+      "id": "room-art-cleanup",
+      "title": "洗筆筒長出鬍子",
+      "speaker": "顏料精靈・點點",
+      "story": "點點把沾顏料的刷子插得到處都是，洗筆筒看起來像留了彩虹鬍子。",
+      "action": "創作結束時，如何照顧共用空間？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "把所有顏料直接倒進任何水槽。",
+          "good": false,
+          "feedback": "不同材料的處理方式可能不同。依老師指導處理，不自行亂倒。"
+        },
+        {
+          "text": "把自己的桌面清乾淨，垃圾推到別桌。",
+          "good": false,
+          "feedback": "把問題移給別人並未完成整理。一起依分工收妥材料吧。"
+        },
+        {
+          "text": "依老師指導清理畫具、桌面與剩餘材料，再歸位。",
+          "good": true,
+          "feedback": "你讓下一位也有乾淨可用的空間，完成了創作後的責任。"
+        }
+      ],
+      "reflection": "作品完成後，還有哪些工作也是創作的一部分？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "art"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 11 款"
+    },
+    {
+      "id": "room-woodworking-damage",
+      "title": "鬆動的木椅在點頭",
+      "speaker": "木作助手・木木",
+      "story": "木木發現椅腳晃動，開心說：「它一直同意我的想法！」老師提醒先別坐上去。",
+      "action": "發現作品或工具異常，怎麼負責任地處理？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "停止使用、提醒夥伴，主動告知老師後依指示處理。",
+          "good": true,
+          "feedback": "你把安全放在前面，也讓問題能由適當的人協助修復。"
+        },
+        {
+          "text": "自己找工具拆開，修好了再說。",
+          "good": false,
+          "feedback": "未確認問題就拆修可能增加危險。先停止使用並告知老師。"
+        },
+        {
+          "text": "拿給別人試坐，看看是不是真的壞了。",
+          "good": false,
+          "feedback": "不讓別人冒險測試，是重要的體貼。先通報並避免使用。"
+        }
+      ],
+      "reflection": "發現異常時，哪個行動最能保護後面使用的人？",
+      "source": "school-growth",
+      "competency": "C1",
+      "tags": [
+        "woodworking"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 11 款"
+    },
+    {
+      "id": "room-culinary-hygiene",
+      "title": "麵粉熊的鬍子",
+      "speaker": "料理熊・麵麵",
+      "story": "麵麵打完噴嚏，麵粉變成一圈白鬍子：「我是不是提早當上了麵包爺爺？」",
+      "action": "準備處理食材前，怎麼照顧大家的衛生？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "看起來乾淨就好，直接開始。",
+          "good": false,
+          "feedback": "外觀看不出所有衛生狀況。先完成清潔與現場指導的準備。"
+        },
+        {
+          "text": "用同一把用具處理所有食材，不必詢問。",
+          "good": false,
+          "feedback": "不同食材可能需要分開處理。先依老師說明使用器具，避免交叉污染。"
+        },
+        {
+          "text": "依老師指導清潔雙手與工作區，確認適合的用具再操作。",
+          "good": true,
+          "feedback": "你先把清潔做好，讓同組夥伴與享用成果的人都受到照顧。"
+        }
+      ],
+      "reflection": "料理前的準備，為什麼也是對別人的關心？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "culinary"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾壹第 5 款"
+    },
+    {
+      "id": "room-culinary-roles",
+      "title": "主廚帽搶工作",
+      "speaker": "料理熊・麵麵",
+      "story": "麵麵戴上三頂主廚帽，宣布三份工作都歸自己，結果切菜板和洗碗槽一起排隊。",
+      "action": "小組料理時，有人工作太多、有人不知道做什麼，怎麼辦？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "讓最快的人全部做完，比較省事。",
+          "good": false,
+          "feedback": "合作也包含學習機會。合理分工與互相協助，能讓大家一起進步。"
+        },
+        {
+          "text": "一起確認能力與需要，依老師指導分工並保留清潔時間。",
+          "good": true,
+          "feedback": "你讓工作量更合理，也把收尾納入合作，讓每個人都能貢獻。"
+        },
+        {
+          "text": "只有拿主廚帽的人決定，其他人等著吃。",
+          "good": false,
+          "feedback": "料理需要不同工作共同完成。先讓大家說出能做的事，再協調分工。"
+        }
+      ],
+      "reflection": "分工時，怎麼兼顧效率、能力與參與機會？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "culinary"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 5 款"
+    },
+    {
+      "id": "room-office-knock",
+      "title": "門房企鵝的回音秀",
+      "speaker": "辦公企鵝・文文",
+      "story": "文文在門口大喊自己的名字，回音喊得比牠還久：「我只是來交文件，不是來開演唱會！」",
+      "action": "到處室或辦公室找老師，怎麼開始溝通？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "一直敲門，直到所有人都停下來。",
+          "good": false,
+          "feedback": "連續打斷可能增加困擾。先示意並等候，急事則清楚說明需要協助。"
+        },
+        {
+          "text": "先敲門或依現場方式示意，等候回應並禮貌說明來意。",
+          "good": true,
+          "feedback": "你讓對方能準備回應，也清楚表達需要，減少工作被突然打斷。"
+        },
+        {
+          "text": "直接拿起桌上任何文件翻看。",
+          "good": false,
+          "feedback": "辦公文件可能涉及他人資訊。先詢問，不隨意碰觸或翻閱。"
+        }
+      ],
+      "reflection": "禮貌等候與清楚表達，如何讓求助更順利？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "office"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 1 款"
+    },
+    {
+      "id": "room-office-honest",
+      "title": "文件夾的飛行課",
+      "speaker": "辦公企鵝・文文",
+      "story": "文文把文件夾當翅膀，結果資料灑落地板：「本次飛行失敗，但整理任務已經起飛！」",
+      "action": "協助送件卻發現資料可能有錯，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "保持資料完整，向承辦老師說明疑問並請他確認。",
+          "good": true,
+          "feedback": "你誠實回報並尊重權責，讓正確的人能處理資料與後續安排。"
+        },
+        {
+          "text": "自己猜正確內容，直接修改簽名或紀錄。",
+          "good": false,
+          "feedback": "正式資料不能擅自修改或代簽。把疑問交給承辦老師確認。"
+        },
+        {
+          "text": "先拍下所有資料傳給朋友討論。",
+          "good": false,
+          "feedback": "文件可能包含個人資訊。保護資料並找承辦人員說明更合適。"
+        }
+      ],
+      "reflection": "協助辦公時，哪些事情需要尊重承辦人的權責？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "office"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾壹第 6、7 款"
+    },
+    {
+      "id": "room-classroom-turn",
+      "title": "班長的三張嘴",
+      "speaker": "課桌精靈・桌桌",
+      "story": "桌桌想同時說完三個點子，畫了三張嘴，結果自己也聽不懂自己。",
+      "action": "班級討論時，你想到補充，怎麼加入？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "一直插話，免得忘記點子。",
+          "good": false,
+          "feedback": "可以先記下關鍵字，再輪到自己時分享，兼顧想法與尊重。"
+        },
+        {
+          "text": "只讓最熟的朋友發言。",
+          "good": false,
+          "feedback": "每位同學都值得有表達機會。一起依順序輪流吧。"
+        },
+        {
+          "text": "先聽完，依約定示意，再說出自己的想法。",
+          "good": true,
+          "feedback": "你讓前一位有完整表達空間，也讓自己的補充比較容易被聽懂。"
+        }
+      ],
+      "reflection": "你可以怎麼幫較安靜的夥伴也有發言機會？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "classroom"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 4 款"
+    },
+    {
+      "id": "room-classroom-repair",
+      "title": "對不起橡皮擦",
+      "speaker": "課桌精靈・桌桌",
+      "story": "桌桌拿出巨型橡皮擦，想把不小心弄亂的桌面「擦回昨天」，結果只擦出一堆橡皮屑。",
+      "action": "不小心弄亂夥伴的用品，怎麼補救？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "說明並道歉，詢問需要，協助整理或依老師指導處理。",
+          "good": true,
+          "feedback": "你把道歉變成具體行動，也尊重對方希望怎麼被協助。"
+        },
+        {
+          "text": "只說「又不是故意的」，就離開。",
+          "good": false,
+          "feedback": "不是故意仍可能造成影響。了解對方需要，再採取補救行動。"
+        },
+        {
+          "text": "把東西移到別人桌上。",
+          "good": false,
+          "feedback": "轉移問題可能造成更多誤會。主動說明並協助恢復更負責任。"
+        }
+      ],
+      "reflection": "道歉之外，哪個行動能讓對方重新安心？",
+      "source": "school-growth",
+      "competency": "C2",
+      "tags": [
+        "classroom"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 11 款"
+    },
+    {
+      "id": "room-sports-fair",
+      "title": "裁判先跑了",
+      "speaker": "兔子教練・哨哨",
+      "story": "哨哨喊完預備就衝出去，回頭才想起今天自己拿的是裁判哨。",
+      "action": "活動開始前，大家對規則理解不同，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "誰先搶到器材就由誰說了算。",
+          "good": false,
+          "feedback": "搶快不能決定共同規則。先確認，大家才有相同參與條件。"
+        },
+        {
+          "text": "趁其他人討論先完成挑戰。",
+          "good": false,
+          "feedback": "共同活動需要一致的起點。等規則確認後再開始，才有公平體驗。"
+        },
+        {
+          "text": "先請老師協助確認共同規則，再公平開始。",
+          "good": true,
+          "feedback": "你讓每位參與者知道怎麼行動，維護了公平與安全。"
+        }
+      ],
+      "reflection": "公平參與需要大家共同做哪些準備？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "sports"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 9 款"
+    },
+    {
+      "id": "room-sports-encourage",
+      "title": "加油旗打瞌睡",
+      "speaker": "兔子教練・哨哨",
+      "story": "加油旗被風吹得垂下來，哨哨替它蓋小毯子：「旗子也需要有人鼓勵嗎？」",
+      "action": "夥伴努力練習卻還沒成功，怎麼支持？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "肯定具體努力，詢問是否需要一起練習。",
+          "good": true,
+          "feedback": "你看見了過程，也尊重他的需要，讓支持更有力量。"
+        },
+        {
+          "text": "拿他和最快的人比較，催他追上。",
+          "good": false,
+          "feedback": "比較可能增加壓力。具體肯定與陪伴練習，更能支持進步。"
+        },
+        {
+          "text": "直接把他換掉，不必問原因。",
+          "good": false,
+          "feedback": "先了解困難，再和老師討論適合的參與方式，讓大家都有機會。"
+        }
+      ],
+      "reflection": "運動精神除了勝負，還包含什麼？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "sports"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 8、9 款"
+    },
+    {
+      "id": "room-recycle-sort",
+      "title": "垃圾桶想換工作",
+      "speaker": "回收樹精・葉葉",
+      "story": "葉葉替每個桶子戴上不同帽子，桶子卻說：「我的分類不是看帽子決定的！」",
+      "action": "不確定物品要如何分類，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "選最好看的桶子放進去。",
+          "good": false,
+          "feedback": "分類需要依物品與現場規範判斷，不能只看外觀。"
+        },
+        {
+          "text": "偷偷放在桶旁邊，讓別人猜。",
+          "good": false,
+          "feedback": "這會把工作留給他人。先詢問並妥善收好，可以真正幫上忙。"
+        },
+        {
+          "text": "看校方分類標示，不確定就詢問老師或負責人員。",
+          "good": true,
+          "feedback": "你確認再行動，能減少錯誤分類，也尊重後續處理的人。"
+        }
+      ],
+      "reflection": "分類正確，會讓後續工作的人少哪些困擾？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "recycle"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 7 款"
+    },
+    {
+      "id": "room-recycle-service",
+      "title": "落葉國王搬家",
+      "speaker": "回收樹精・葉葉",
+      "story": "落葉國王宣布搬家，風一吹，整座王冠就先去操場散步了。",
+      "action": "公共服務整理時間，怎麼與夥伴分工？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "只把落葉吹到隔壁組的範圍。",
+          "good": false,
+          "feedback": "把工作推給別人並沒有完成服務。一起收集處理才有效。"
+        },
+        {
+          "text": "有人拍照才拿掃把，拍完就放下。",
+          "good": false,
+          "feedback": "服務的價值在於實際幫助。選一件可以完成的工作做到結束吧。"
+        },
+        {
+          "text": "確認範圍與安全方式，分工收集並依指導處理。",
+          "good": true,
+          "feedback": "你用合作維護公共空間，也照顧服務時的安全與品質。"
+        }
+      ],
+      "reflection": "沒有被拍照的服務，仍帶來哪些改變？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "recycle"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 7 款"
+    },
+    {
+      "id": "room-meeting-listen",
+      "title": "會議桌的回音麥克風",
+      "speaker": "議事貓頭鷹・圓圓",
+      "story": "圓圓打開麥克風，回音把同一句話重複三次，牠說：「不用同意三次，我們先聽別人！」",
+      "action": "開會有不同意見，怎麼討論？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "聽完理由，針對事情提出建議，依共同約定決定。",
+          "good": true,
+          "feedback": "你尊重人也討論事情，讓差異能成為改善方案的線索。"
+        },
+        {
+          "text": "不同意的人就不准繼續說話。",
+          "good": false,
+          "feedback": "先聽懂理由，才能找到照顧不同需要的方法。不要剝奪別人的表達機會。"
+        },
+        {
+          "text": "只評論對方很笨，不討論內容。",
+          "good": false,
+          "feedback": "針對人貼標籤會傷害合作。可以具體說明哪個做法需要調整。"
+        }
+      ],
+      "reflection": "怎麼表達不同意，又讓對方感到被尊重？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "meeting"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 5 款"
+    },
+    {
+      "id": "room-meeting-followup",
+      "title": "紀錄紙想放假",
+      "speaker": "議事貓頭鷹・圓圓",
+      "story": "紀錄紙摺成紙鶴想飛走，圓圓提醒：「先留下分工，不然大家會一起不知道要做什麼！」",
+      "action": "討論決定後，怎麼讓合作真的發生？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "遇到困難就消失，等別人完成。",
+          "good": false,
+          "feedback": "主動說出困難能讓團隊重新安排，不必獨自硬撐或悄悄離開。"
+        },
+        {
+          "text": "確認誰負責什麼、何時回報，有困難就主動協調。",
+          "good": true,
+          "feedback": "你把想法變成清楚分工，也保留了遇到困難時溝通的空間。"
+        },
+        {
+          "text": "每個人都以為別人會做，不必確認。",
+          "good": false,
+          "feedback": "分工不清容易漏掉工作。說明責任與回報方式，可以減少誤會。"
+        }
+      ],
+      "reflection": "主動說明困難，為什麼也是負責任？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "meeting"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 6 款"
+    },
+    {
+      "id": "room-language-accent",
+      "title": "翻譯鸚鵡卡帶了",
+      "speaker": "語言鸚鵡・語語",
+      "story": "語語練習新語言，重複同一句直到自己笑出聲：「我的嘴巴還在下載更新！」",
+      "action": "夥伴練習語言時發音不熟悉，怎麼回應？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "耐心聽懂意思，鼓勵練習，需要時友善提供協助。",
+          "good": true,
+          "feedback": "你尊重練習者的勇氣，讓不同語言都能被安心說出來。"
+        },
+        {
+          "text": "故意學他的口音逗全班笑。",
+          "good": false,
+          "feedback": "模仿取笑可能讓人不敢表達。把注意力放在理解與支持吧。"
+        },
+        {
+          "text": "直接禁止他繼續說，免得講錯。",
+          "good": false,
+          "feedback": "練習需要嘗試。給時間與支持，才有機會越來越清楚。"
+        }
+      ],
+      "reflection": "學習不熟悉的語言時，你希望別人怎麼對待你？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "language"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 1 款"
+    },
+    {
+      "id": "room-inclusive-participate",
+      "title": "彩虹橋高度不同",
+      "speaker": "彩虹精靈・同同",
+      "story": "同同造的橋一邊太高、一邊太窄，牠拿出工具說：「我要調整橋，不是叫大家變成同一個樣子！」",
+      "action": "活動中夥伴需要不同協助，怎麼一起參與？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "直接替夥伴完成，完全不讓他嘗試。",
+          "good": false,
+          "feedback": "先詢問再協助，能保留自主與練習機會，不必替對方決定一切。"
+        },
+        {
+          "text": "先問需要，和老師討論調整方式，尊重每個人的步調。",
+          "good": true,
+          "feedback": "你把參與機會放在心上，也尊重當事人的聲音與選擇。"
+        },
+        {
+          "text": "要求每個人都用同一種方式，不准調整。",
+          "good": false,
+          "feedback": "需要可能不同。適當調整可以讓大家更公平地參與。"
+        }
+      ],
+      "reflection": "公平是否一定等於每個人得到完全相同的安排？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "inclusive"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 5 款"
+    },
+    {
+      "id": "room-inclusive-respect",
+      "title": "名字貼紙戴錯帽",
+      "speaker": "彩虹精靈・同同",
+      "story": "同同把名字貼在帽子上，帽子換人後才發現：「帽子可以交換，別人的名字不能亂叫！」",
+      "action": "和不同學習需要的夥伴相處，怎麼表達尊重？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "用對方不喜歡的綽號，說只是開玩笑。",
+          "good": false,
+          "feedback": "對方不舒服時就應停止。笑點不需要建立在別人的特質上。"
+        },
+        {
+          "text": "公開討論他的個人資料，讓大家認識他。",
+          "good": false,
+          "feedback": "認識彼此不需要公開私人資訊。先尊重意願與隱私。"
+        },
+        {
+          "text": "使用對方願意被稱呼的名字，不拿個人特質開玩笑。",
+          "good": true,
+          "feedback": "你尊重夥伴的身分與感受，讓相處更安心。"
+        }
+      ],
+      "reflection": "當別人說不喜歡某個稱呼時，你可以怎麼做？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "inclusive"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 12 款"
+    },
+    {
+      "id": "room-store-queue",
+      "title": "合作社小龍排錯隊",
+      "speaker": "補給小龍・袋袋",
+      "story": "袋袋排隊排到自己的尾巴後面，納悶地問：「這條隊伍為什麼一直跟著我？」",
+      "action": "購物時人很多，怎麼照顧彼此？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "替朋友占滿整條走道。",
+          "good": false,
+          "feedback": "等候也要讓別人能通行。依現場安排站好，不占用通道。"
+        },
+        {
+          "text": "依現場動線排隊，保留通道並輪到自己時清楚表達。",
+          "good": true,
+          "feedback": "你尊重等候順序，也讓通道安全、服務更順暢。"
+        },
+        {
+          "text": "從空隙擠進去，買完就不算插隊。",
+          "good": false,
+          "feedback": "擠入會影響等候的人，也可能造成碰撞。一起依順序等候。"
+        }
+      ],
+      "reflection": "輪流等候能讓哪些人更方便？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "store"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 1 款"
+    },
+    {
+      "id": "room-store-change",
+      "title": "找零錢包打噴嚏",
+      "speaker": "補給小龍・袋袋",
+      "story": "袋袋的錢包打了個噴嚏，多掉出一枚遊戲代幣，牠說：「這不是錢包會生寶寶吧？」",
+      "action": "發現店員可能找錯或漏給物品，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "禮貌請對方一起確認，不責罵，也不把多出的部分據為己有。",
+          "good": true,
+          "feedback": "你誠實又有禮貌地核對，讓雙方都有機會把事情處理清楚。"
+        },
+        {
+          "text": "多拿到就馬上藏起來離開。",
+          "good": false,
+          "feedback": "發現錯誤可以主動說明。誠實核對能維護信任。"
+        },
+        {
+          "text": "還沒確認就大聲責怪店員。",
+          "good": false,
+          "feedback": "對方也可能一時忙亂。先平靜說明疑問並一起確認。"
+        }
+      ],
+      "reflection": "誠實表達疑問，可以怎麼兼顧對方的感受？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "store"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，陸第 2 款"
+    },
+    {
+      "id": "room-equipment-borrow",
+      "title": "器材室的長尾球",
+      "speaker": "器材守衛・球球",
+      "story": "球球替球綁上長尾巴想防止遺失，結果自己先被尾巴絆住：「歸還方式應該還有別種！」",
+      "action": "需要借用器材，怎麼使用與歸還？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "先詢問並完成借用，依指導使用，清點後歸還。",
+          "good": true,
+          "feedback": "你讓器材去向清楚，也照顧下一位使用者的需要。"
+        },
+        {
+          "text": "門沒鎖就直接拿，表示大家都能用。",
+          "good": false,
+          "feedback": "可進入不等於能任意取用。先確認借用方式與安全規範。"
+        },
+        {
+          "text": "用完放在走道，讓下一個人撿。",
+          "good": false,
+          "feedback": "走道放置可能妨礙通行。依借用約定歸還，才能讓器材安全可用。"
+        }
+      ],
+      "reflection": "借用紀錄能幫助誰？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "equipment"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 11 款"
+    },
+    {
+      "id": "room-makerspace-plan",
+      "title": "發明家只畫火箭",
+      "speaker": "創客機器人・螺螺",
+      "story": "螺螺把每個設計都畫成火箭，連收納盒也有噴射口：「這樣整理速度會比較快嗎？」",
+      "action": "小組創作時，想法很多但材料有限，怎麼決定？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "誰先拿到材料就只做他的點子。",
+          "good": false,
+          "feedback": "材料屬於共同資源。先討論用途，才能照顧大家的學習與創作。"
+        },
+        {
+          "text": "把不同意的草圖全部丟掉。",
+          "good": false,
+          "feedback": "保留並理解不同想法，可能找到更好的方案，不必用否定人來做決定。"
+        },
+        {
+          "text": "先聽大家的用途與理由，共同選擇可安全完成的方案。",
+          "good": true,
+          "feedback": "你把創意、需要與安全一起討論，讓每位組員都能參與決定。"
+        }
+      ],
+      "reflection": "團隊創作中，怎麼讓每個點子都有被理解的機會？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "makerspace"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 5 款"
+    },
+    {
+      "id": "room-makerspace-report",
+      "title": "原型機的冒煙假髮",
+      "speaker": "創客機器人・螺螺",
+      "story": "螺螺替原型機裝上棉花假髮，突然分不清是裝飾還是真的異常，牠立刻停下展示。",
+      "action": "作品運作出現異常時，怎麼處理？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "停止操作並告知老師，依指導確認安全後再調整。",
+          "good": true,
+          "feedback": "你願意暫停、說明並改進，讓試作失誤成為安全學習的機會。"
+        },
+        {
+          "text": "假裝正常，讓下一組繼續測試。",
+          "good": false,
+          "feedback": "隱藏異常可能影響他人安全。現在告知老師，才能一起處理。"
+        },
+        {
+          "text": "不問老師就拆開所有零件排查。",
+          "good": false,
+          "feedback": "未知異常先由老師協助判斷，不自行拆修可能有風險的部分。"
+        }
+      ],
+      "reflection": "創新為什麼也需要勇於說明問題？",
+      "source": "school-growth",
+      "competency": "C1",
+      "tags": [
+        "makerspace"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 11 款"
+    },
+    {
+      "id": "room-archive-return",
+      "title": "校史照片坐錯位置",
+      "speaker": "檔案貓頭鷹・卷卷",
+      "story": "卷卷把校史照片放反，大家看起來都在倒立：「原來以前的體育活動這麼厲害？」",
+      "action": "發現展示或資料位置可能放錯，怎麼協助？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "向管理老師說明，依指導恢復正確位置與紀錄。",
+          "good": true,
+          "feedback": "你尊重資料與管理流程，也讓校園記憶被妥善保存。"
+        },
+        {
+          "text": "直接修改照片內容，讓它符合自己的猜測。",
+          "good": false,
+          "feedback": "保存資料需要尊重原貌。先詢問管理老師，不擅自改寫。"
+        },
+        {
+          "text": "覺得好笑就把照片拿走當道具。",
+          "good": false,
+          "feedback": "共用資料也需要被愛護。拍攝或借用前先確認許可。"
+        }
+      ],
+      "reflection": "愛護公物，也包含保存校園的故事嗎？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "archive"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 11 款"
+    },
+    {
+      "id": "room-performance-audience",
+      "title": "舞臺布幕愛搶戲",
+      "speaker": "戲劇狐狸・幕幕",
+      "story": "幕幕的布幕突然卡在半空，像穿了一件巨大裙子，牠說：「今天的主角不是布幕，請看表演！」",
+      "action": "觀看同學演出時，怎麼表達尊重？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "把失誤剪成取笑影片公開傳播。",
+          "good": false,
+          "feedback": "這可能傷害演出者與隱私。記錄或分享前應確認許可，別以失誤取笑。"
+        },
+        {
+          "text": "專心聆聽觀看，依現場引導鼓勵，不干擾或嘲笑失誤。",
+          "good": true,
+          "feedback": "你讓演出者安心表達，也照顧其他觀眾的欣賞體驗。"
+        },
+        {
+          "text": "只要不是自己的朋友，就大聲聊天。",
+          "good": false,
+          "feedback": "每位演出者都值得被尊重。先專心欣賞，聊天留到適合的時間。"
+        }
+      ],
+      "reflection": "站在舞臺上的人，會希望觀眾提供什麼支持？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "performance"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 1 款"
+    },
+    {
+      "id": "room-performance-backstage",
+      "title": "道具龍把王冠借走",
+      "speaker": "戲劇狐狸・幕幕",
+      "story": "道具龍戴著王冠去倒垃圾，幕幕找不到道具：「國王可以服務，但王冠還需要準時上臺！」",
+      "action": "表演小組有道具與工作分工，怎麼負責？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "確認自己的工作與道具去向，有變動時及時告知夥伴。",
+          "good": true,
+          "feedback": "你讓大家掌握準備情況，也減少臨場找不到人或道具的困擾。"
+        },
+        {
+          "text": "想換工作就直接離開，不必告訴別人。",
+          "good": false,
+          "feedback": "變動需要溝通。先說明並確認有人接手，團隊才好安排。"
+        },
+        {
+          "text": "道具好看就先帶走，表演時再想辦法。",
+          "good": false,
+          "feedback": "共用道具需要依安排使用。先確認借用與歸還時間，不影響團隊。"
+        }
+      ],
+      "reflection": "團隊需要怎樣的回報，才能安心合作？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "performance"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 6 款"
+    },
+    {
+      "id": "room-boardgame-retry",
+      "title": "輸贏杯子打翻了",
+      "speaker": "桌遊浣熊・輪輪",
+      "story": "輪輪替獎杯裝了把手，卻發現它只能裝空氣：「也許今天能帶走的是新策略！」",
+      "action": "遊戲失利或選錯時，怎麼繼續參與？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "認定輸的人沒有價值，取笑自己或別人。",
+          "good": false,
+          "feedback": "勝負不決定人的價值。看看學到了什麼，給彼此再嘗試的機會。"
+        },
+        {
+          "text": "說出感受，接受提示重試，尊重夥伴並想下一步。",
+          "good": true,
+          "feedback": "你容許自己有失誤，也把挫折變成學習與合作的機會。"
+        },
+        {
+          "text": "把棋子全部推掉，讓大家都不能玩。",
+          "good": false,
+          "feedback": "有情緒時可以先停一下、說明需要。保護共用物品與夥伴，才能再一起玩。"
+        }
+      ],
+      "reflection": "你可以用哪句話支持正在重試的自己？",
+      "source": "school-growth",
+      "competency": "C2",
+      "tags": [
+        "boardgame"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 12 款"
+    },
+    {
+      "id": "room-visitor-welcome",
+      "title": "會客椅的迎賓舞",
+      "speaker": "迎賓兔・招招",
+      "story": "招招替椅子排迎賓舞，椅子排得太密，結果誰也走不進來：「歡迎需要先留一條路！」",
+      "action": "遇到需要協助的來賓，怎麼提供指引？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "直接把來賓帶進任何教室找人。",
+          "good": false,
+          "feedback": "校園接待需要依安排，避免打擾教學。先找負責接待的老師協助。"
+        },
+        {
+          "text": "不確定也隨便說一個方向。",
+          "good": false,
+          "feedback": "可以坦白說明不確定，再請老師協助，會比亂指更有幫助。"
+        },
+        {
+          "text": "禮貌詢問需要，請承辦老師或依校方接待安排協助。",
+          "good": true,
+          "feedback": "你友善又尊重接待流程，讓來賓得到可靠的協助。"
+        }
+      ],
+      "reflection": "可靠的幫忙，是否也包含承認自己不確定？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "visitor"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，伍第 1 款"
+    },
+    {
+      "id": "room-community-helping",
+      "title": "志工小熊的超長清單",
+      "speaker": "服務熊・助助",
+      "story": "助助的服務清單長到可以當圍巾，牠說：「我先選能做好的事，不把大家一起纏住！」",
+      "action": "參與校園服務時，怎麼選擇工作？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "所有工作都答應，再悄悄不出現。",
+          "good": false,
+          "feedback": "先評估能力，若有變動主動說明，團隊才好調整。"
+        },
+        {
+          "text": "只挑最容易被拍照的工作。",
+          "good": false,
+          "feedback": "服務重點是實際需要。選一件能完成的事，讓幫助真的發生。"
+        },
+        {
+          "text": "先了解現場需要與安全範圍，選擇自己能完成的部分。",
+          "good": true,
+          "feedback": "你提供符合需要的協助，也尊重管理安排與自己的能力。"
+        }
+      ],
+      "reflection": "服務前先了解需要，為什麼比自己猜更有用？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "community"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，陸第 4 款"
+    },
+    {
+      "id": "room-community-different-age",
+      "title": "小龍的超大積木",
+      "speaker": "服務熊・助助",
+      "story": "助助想陪小龍玩積木，拿來一塊比門還大的模型，自己先被擋在門外。",
+      "action": "與不同年齡的夥伴活動時，怎麼照顧彼此？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "覺得對方年紀小，就直接替他做所有決定。",
+          "good": false,
+          "feedback": "年齡不同也值得被聆聽。依安排提供適合的協助，保留參與機會。"
+        },
+        {
+          "text": "為了好玩，突然嚇他或拿走用品。",
+          "good": false,
+          "feedback": "互動需要讓對方安心。先詢問、尊重感受，不用驚嚇或搶奪製造笑點。"
+        },
+        {
+          "text": "依老師或照顧者安排，詢問需要並選擇合適的互動方式。",
+          "good": true,
+          "feedback": "你尊重對方的年齡、意願與安全需要，也知道何時找成人協助。"
+        }
+      ],
+      "reflection": "照顧不同年齡的夥伴，需要留意哪些感受？",
+      "source": "school-reward",
+      "competency": "C2",
+      "tags": [
+        "community"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，陸第 6 款"
+    },
+    {
+      "id": "room-classroom-exam-honesty",
+      "title": "貓頭鷹的透明披風",
+      "speaker": "學習貓頭鷹・咚咚",
+      "story": "咚咚戴上透明披風，以為耳朵也會隱形，結果兩隻大耳朵仍然在空中晃。",
+      "action": "獨立作答時遇到不會的內容，你會怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "遵守老師說明的作答規則，先自己試，活動後再請教。",
+          "good": true,
+          "feedback": "你誠實呈現學習狀況，也保留了發現問題與改進的機會。"
+        },
+        {
+          "text": "偷偷看別人的答案，再當成自己的。",
+          "good": false,
+          "feedback": "這樣無法知道自己哪裡需要協助。先自己嘗試，之後再請教。"
+        },
+        {
+          "text": "替別人寫答案，說是幫忙。",
+          "good": false,
+          "feedback": "需要獨立完成時，幫忙應留在允許的範圍。活動後一起學習更合適。"
+        }
+      ],
+      "reflection": "誠實說「我還不會」，能帶來什麼學習機會？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "classroom"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾壹第 3 款；拾貳第 4 款"
+    },
+    {
+      "id": "room-community-service-commitment",
+      "title": "服務披風先下班",
+      "speaker": "服務熊・助助",
+      "story": "助助的披風被風吹走，牠說：「披風下班了，我答應的工作可還沒有！」",
+      "action": "已答應公共服務，臨時遇到無法完成的情況，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "主動向負責老師說明，協調調整或交接，不把工作悄悄留給別人。",
+          "good": true,
+          "feedback": "你尊重承諾，也讓團隊能及時安排，服務品質才有機會被維持。"
+        },
+        {
+          "text": "不出現也不說，反正總會有人做。",
+          "good": false,
+          "feedback": "突然缺席會影響其他人。先說明困難並協調，是負責任的補救。"
+        },
+        {
+          "text": "請朋友假裝你已經完成。",
+          "good": false,
+          "feedback": "不實回報會破壞信任。誠實說明並安排補救，才能解決問題。"
+        }
+      ],
+      "reflection": "服務中的可靠表現，需要哪些看不見的準備？",
+      "source": "school-growth",
+      "competency": "C2",
+      "tags": [
+        "community"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，柒第 3 款；拾貳第 6 款"
+    },
+    {
+      "id": "room-office-report-concern",
+      "title": "通報信箱戴耳罩",
+      "speaker": "辦公企鵝・文文",
+      "story": "文文替信箱戴耳罩怕它太吵，信箱提醒：「我需要的是事實，不是八卦廣播！」",
+      "action": "發現可能影響同學權益的事情，怎麼反映？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "自己跟蹤對方蒐集證據。",
+          "good": false,
+          "feedback": "不要讓自己冒險。說明已知事實並找成人協助即可。"
+        },
+        {
+          "text": "把自己知道的事實告訴可信任的老師，由適當人員查明處理。",
+          "good": true,
+          "feedback": "你重視同學權益，也把事實與猜測分開，讓事情有機會被妥善了解。"
+        },
+        {
+          "text": "先在網路公開姓名，請大家一起責罵。",
+          "good": false,
+          "feedback": "公開指責可能傷害隱私與權益。先向可信任的老師說明，由適當人員查證。"
+        }
+      ],
+      "reflection": "通報與散播傳聞，有哪些重要差別？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "office"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，陸第 7 款；柒第 4 款"
+    },
+    {
+      "id": "room-store-lost-valuables",
+      "title": "失物龍的保管箱",
+      "speaker": "補給小龍・袋袋",
+      "story": "袋袋把撿到的貴重物品放進空便當盒，盒子說：「今天這份午餐不能吃，也不能自己留著！」",
+      "action": "撿到貴重物品時，怎麼協助尋主？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "自行翻找並公開證件，讓大家認人。",
+          "good": false,
+          "feedback": "尋主也要保護隱私。交由老師協助確認，不公開私人資料。"
+        },
+        {
+          "text": "保持物品完整，交由老師或指定招領管道處理，不任意公開資料。",
+          "good": true,
+          "feedback": "你尊重物品主人的權益，也讓尋主與確認身分有可靠的協助。"
+        },
+        {
+          "text": "價值越高，就越應該先自己收藏。",
+          "good": false,
+          "feedback": "物品仍屬於失主。完整交給招領管道，才是真正幫它回家。"
+        }
+      ],
+      "reflection": "物品價值不同，誠實保管的原則會改變嗎？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "store"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，陸第 8 款；柒第 5 款"
+    },
+    {
+      "id": "room-sports-unknown-items",
+      "title": "煙霧帽的錯誤邀請",
+      "speaker": "兔子教練・哨哨",
+      "story": "哨哨戴的舞臺煙霧帽故障，牠趕快請工作人員關閉：「帥氣不需要靠不明的東西證明！」",
+      "action": "有人邀你嘗試來歷不明、可能危害身體的物品，怎麼回應？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "為了不掃興，先接受再說。",
+          "good": false,
+          "feedback": "拒絕危險邀約是你的權利。可以離開並找可信任的成人協助。"
+        },
+        {
+          "text": "自己留下來質問或爭吵，證明比較勇敢。",
+          "good": false,
+          "feedback": "安全比逞強重要。不必對抗，先離開並向成人求助。"
+        },
+        {
+          "text": "明確拒絕、離開現場，找可信任的成人協助。",
+          "good": true,
+          "feedback": "你保護自己的身體與安全，也知道可以尋求支持，不必為了合群勉強接受。"
+        }
+      ],
+      "reflection": "面對不舒服的邀請，你能說出哪句明確拒絕？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "sports"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾壹第 13 款；拾貳第 8 款"
+    },
+    {
+      "id": "room-visitor-threat-help",
+      "title": "盾牌兔的紙盾牌",
+      "speaker": "迎賓兔・招招",
+      "story": "招招拿出紙做的巨大盾牌，風一吹就折起來：「我的可靠防護，應該是先找對幫手！」",
+      "action": "遇到威脅、強迫交出物品或讓你害怕的情況，怎麼做？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "約其他人回去對抗。",
+          "good": false,
+          "feedback": "回去衝突可能增加危險。先離開並讓成人協助處理。"
+        },
+        {
+          "text": "以安全為先，盡可能離開並立即找可信任的成人協助。",
+          "good": true,
+          "feedback": "你把安全放在第一位，也讓有能力保護你的人知道情況。"
+        },
+        {
+          "text": "答應永遠不告訴任何人，自己承擔。",
+          "good": false,
+          "feedback": "受到威脅不需要獨自面對。找可信任的成人，是保護自己的重要行動。"
+        }
+      ],
+      "reflection": "當自己或朋友害怕時，可以向哪些可信任的大人求助？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "visitor"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾貳第 14 款"
+    },
+    {
+      "id": "room-community-unsafe-invitation",
+      "title": "集合哨吹到自己耳朵",
+      "speaker": "服務熊・助助",
+      "story": "助助拿著集合哨，本來想召集整理隊，卻先把自己嚇一跳：「集合前，先確認要做的是安全的事！」",
+      "action": "有人邀你召集人去找別人麻煩，怎麼回應？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "只因對方屬於某種身分，就認定他一定不好。",
+          "good": false,
+          "feedback": "應依具體行為與風險判斷，不替人的身分貼標籤。遇到危險邀約就拒絕求助。"
+        },
+        {
+          "text": "拒絕參與衝突、保持安全距離，告知可信任的成人。",
+          "good": true,
+          "feedback": "你依行為風險做決定，不靠衝突解決問題，也讓成人能提供保護。"
+        },
+        {
+          "text": "跟著去壯聲勢，沒有動手就沒關係。",
+          "good": false,
+          "feedback": "聚集施壓也可能讓事情升高。拒絕並離開，找成人協助。"
+        }
+      ],
+      "reflection": "拒絕危險行為，和對人貼標籤有什麼不同？",
+      "source": "school-reward",
+      "competency": "C1",
+      "tags": [
+        "community"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾貳第 1、13 款"
+    },
+    {
+      "id": "room-classroom-conflict-pause",
+      "title": "橡皮擦的決鬥書",
+      "speaker": "課桌精靈・桌桌",
+      "story": "桌桌收到一封「決鬥書」，拆開才發現是兩塊橡皮擦在爭誰留下的屑比較少。",
+      "action": "和夥伴起爭執，感覺快要失控時，怎麼處理？",
+      "kind": "choice",
+      "options": [
+        {
+          "text": "把對方的物品拿走當作報復。",
+          "good": false,
+          "feedback": "報復會製造更多問題。保護物品與彼此安全，再找成人協助溝通。"
+        },
+        {
+          "text": "先暫停、保持安全距離，找老師協助說明事情與需要。",
+          "good": true,
+          "feedback": "你選擇降低衝突，讓情緒與事情都有機會被安全處理。"
+        },
+        {
+          "text": "用威脅逼對方承認自己全錯。",
+          "good": false,
+          "feedback": "威脅會增加傷害。先停止衝突，讓老師協助雙方表達。"
+        }
+      ],
+      "reflection": "暫停爭執，為什麼是一種需要練習的能力？",
+      "source": "school-growth",
+      "competency": "C2",
+      "tags": [
+        "classroom"
+      ],
+      "sourceDocument": "school-standard-20261128",
+      "sourceRef": "記功獎懲標準表.pdf，第 1 頁，拾第 2 款；拾壹第 15 款"
+    }
+  ]
+}

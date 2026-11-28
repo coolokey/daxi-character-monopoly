@@ -152,14 +152,14 @@ export const EVENTS = {
 };
 
 export const CHANCE = [
-  { id: 'chance-map', title: '校園地圖小幫手', story: '你協助新夥伴找到地圖。嚮導龍送來探索補給金，順便問地圖能不能折成紙飛機。', coins: 60 },
-  { id: 'chance-team', title: '合作接力成功', story: '大家分工搬好活動用品。搬運機器人終於停止轉圈，撥出補給金感謝團隊。', coins: 70 },
+  { id: 'chance-map', title: '校園地圖小幫手', story: '你協助新夥伴找到地圖。嚮導龍送來探索補給金，順便問地圖能不能折成紙飛機。', coins: 60, bonusItem: true },
+  { id: 'chance-team', title: '合作接力成功', story: '大家分工搬好活動用品。搬運機器人終於停止轉圈，撥出補給金感謝團隊。', coins: 70, bonusItem: true },
   { id: 'chance-clean', title: '落葉王國整潔日', story: '你和夥伴完成整理，落葉國王宣布退位，服務站提供活動補給。', coins: 50 },
-  { id: 'chance-return', title: '失物回家了', story: '失物由老師協助找到主人。企鵝郵差高興地發放遊戲補給券，錢包終於不用圍圍巾。', coins: 40 },
+  { id: 'chance-return', title: '失物回家了', story: '失物由老師協助找到主人。企鵝郵差高興地發放遊戲補給券，錢包終於不用圍圍巾。', coins: 40, bonusItem: true },
   { id: 'chance-cheer', title: '全場友善加油', story: '大家一起替努力的角色加油，加油機也學會了說「一起完成」。主辦站追加補給。', coins: 60 },
   { id: 'chance-fix', title: '安全通報小尖兵', story: '你及早回報鬆動的道具，工作人員完成修整。工坊回贈補給金，蝴蝶結只拿來裝飾。', coins: 50 },
   { id: 'chance-share', title: '彩虹輪流登場', story: '你協調大家輪流使用彩筆，彩虹龍終於願意鬆開八盒彩筆。創作站贈送補給。', coins: 40 },
-  { id: 'chance-grow', title: '看見自己的進步', story: '你願意重試並說出新的做法。成長郵差送來鼓勵補給，郵票這次不是吐司了。', coins: 80 },
+  { id: 'chance-grow', title: '看見自己的進步', story: '你願意重試並說出新的做法。成長郵差送來鼓勵補給，郵票這次不是吐司了。', coins: 80, bonusItem: true },
 ];
 
 export const DESTINY = [

@@ -3,9 +3,11 @@ import './revamp.css';
 import './festival.css';
 import './carnival.css';
 import './dice-stage.css';
+import './items.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM} from './data.js';
-import {createGame,roll,setDiceCount,advance,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,getItemPrice} from './items.js';
+import {createGame,roll,setDiceCount,advance,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,buyItem,useItem,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {createScene} from './scene.js';
@@ -48,17 +50,20 @@ function render(){
  const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);renderMinimap(view);
  $('turn-number').textContent=game?`第 ${game.turn} 回合`:'邀請夥伴，一起出發';
  $('phase-label').textContent=game?({roll:'準備擲骰',moving:'沿路線前進',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]):'2～4 人・同機輪流';
- $('active-player').innerHTML=`${portrait(view.current)}<div><h2>${game?heroFor(view.current).name:'準備好冒險了嗎？'}</h2><p>${game?`${p.name}・金幣 ${p.coins}・行動星 ${p.stars}`:'選擇社團英雄，打造你的校園。'}</p></div>`;
+ $('active-player').innerHTML=`${portrait(view.current)}<div><h2>${game?heroFor(view.current).name:'準備好冒險了嗎？'}</h2><p>${game?`${p.name}・金幣 ${p.coins}・行動星 ${p.stars}`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
  $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  document.querySelectorAll('[data-dice-count]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.diceCount)===view.diceCount);b.setAttribute('aria-pressed',String(Number(b.dataset.diceCount)===view.diceCount));b.disabled=animating||!!game&&game.phase!=='roll';});
+ $('bag-count').textContent=`${p.items?.length||0}／${MAX_BAG_SIZE}`;
+ $('bag-btn').disabled=!game||animating||game.phase==='moving'||game.phase==='finished';
+ $('bag-btn').classList.toggle('has-buff',Boolean(game&&(p.effects?.shield||p.effects?.doubleReward)));
  $('roll-label').textContent=!game?'開始冒險':({roll:'擲骰出發',moving:'正在走格',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
  $('roll-hint').textContent=!game?'選擇 2～4 位社團英雄':({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,event:'完成互動，再交棒給夥伴',room:'答對後，可以購買這一格',end:'可先購地或布置，再換人',finished:'我們一起點亮了校園'}[game.phase]);
  $('roll-btn').disabled=animating||game?.phase==='moving';$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
  const canBuild=game?.phase==='end'&&room&&(canBuy(game,room.id)||game.properties[room.id]?.owner===game.current);$('build-btn').hidden=!canBuild;$('build-btn').disabled=false;$('build-btn').textContent=canBuild?(game.properties[room.id]?'布置我的教室土地':`${room.price} 金幣 · 購買這格土地`):'';
  const built=Object.keys(view.properties).length;$('shared-count').textContent=`${built}／95`;$('shared-meter').style.width=`${built/95*100}%`;
  $('recent-log').innerHTML=game?.history.length?game.history.slice(-3).reverse().map(h=>`<p>${esc(h.text)}</p>`).join(''):'<p>選一顆或兩顆骰子，開始一場有笑有暖的校園旅程。</p><p>經過每棟校舍，最後完整繞行操場。</p>';
- $('players-bar').innerHTML=view.players.map((player,i)=>`<div class="player-card ${i===view.current&&game?'active':''}" style="--avatar:${heroFor(i).color}">${portrait(i)}<div class="player-content"><div class="player-name">${player.name}・${heroFor(i).name}</div><div class="player-stats"><span><span class="coin-mark">●</span> ${player.coins}</span><span>土地 ${Object.values(view.properties).filter(p=>p.owner===i).length}</span><span>✦ ${player.stars}</span></div><div class="tiny-progress"><i style="width:${Math.max(2,player.position/(ROUTE.length-1)*100)}%"></i></div></div>${game&&i===view.current?'<span class="turn-chip">本回合</span>':''}</div>`).join('');
+ $('players-bar').innerHTML=view.players.map((player,i)=>`<div class="player-card ${i===view.current&&game?'active':''}" style="--avatar:${heroFor(i).color}">${portrait(i)}<div class="player-content"><div class="player-name">${player.name}・${heroFor(i).name}</div><div class="player-stats"><span><span class="coin-mark">●</span> ${player.coins}</span><span>土地 ${Object.values(view.properties).filter(p=>p.owner===i).length}</span><span>🎒 ${player.items?.length||0}</span><span>✦ ${player.stars}</span></div><div class="tiny-progress"><i style="width:${Math.max(2,player.position/(ROUTE.length-1)*100)}%"></i></div></div>${game&&i===view.current?'<span class="turn-chip">本回合</span>':''}</div>`).join('');
 }
 
 function setup(){
@@ -75,20 +80,31 @@ function selectHeroes(count){
  }draw();
 }
 
+async function presentRollAndMove(token,labelPrefix=''){
+ animating=true;render();play('roll',settings);
+ save();render();
+ try{settings.presentationActive=true;await diceStage.roll([...game.diceValues],{reduced:settings.reduced,onLand:()=>play('land',settings)});}catch(error){console.warn('Dice presentation unavailable:',error.message);}finally{settings.presentationActive=false;}
+ if(token!==runId){animating=false;return;}
+ notify(`${labelPrefix}${game.players[game.current].name} 擲出 ${game.diceValues.join(' ＋ ')}${game.diceCount===2?`，共 ${game.dice}`:''} 點！`);await continueMove(token);
+}
 async function takeTurn(){
  if(!game){setup();return;}if(animating)return;
  if(game.phase==='finished'){showConclusion();return;}
  if(game.phase==='event'||game.phase==='room'){presentEvent();return;}
  if(game.phase==='end'){endTurn(game);save();render();if(game.phase==='finished'){play('victory',settings);showConclusion();}else{play('turn',settings);notify(`換 ${game.players[game.current].name} 擲骰。`);}return;}
  if(game.phase!=='roll')return;
- animating=true;render();play('roll',settings);
- const token=runId;roll(game);save();render();
- try{settings.presentationActive=true;await diceStage.roll([...game.diceValues],{reduced:settings.reduced,onLand:()=>play('land',settings)});}catch(error){console.warn('Dice presentation unavailable:',error.message);}finally{settings.presentationActive=false;}
- if(token!==runId){animating=false;return;}
- notify(`${game.players[game.current].name} 擲出 ${game.diceValues.join(' ＋ ')}${game.diceCount===2?`，共 ${game.dice}`:''} 點！`);await continueMove(token);
+ const token=runId;roll(game);await presentRollAndMove(token);
 }
 async function continueMove(token){
- animating=true;render();while(game?.phase==='moving'&&token===runId){await pause(300);if(token!==runId)return;const tile=advance(game);play('step',settings);save();render();if(tile.checkpoint)notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！`);}
+ animating=true;render();
+ while(game?.phase==='moving'&&token===runId){
+  await pause(300);if(token!==runId)return;
+  const p=game.players[game.current],prevItems=p.items.length,prevShield=p.effects.shield;
+  const tile=advance(game);play('step',settings);save();render();
+  if(tile.checkpoint&&p.items.length>prevItems){const item=ITEM_MAP[p.items.at(-1)];notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！驚喜寶箱送你 ${item.icon} ${item.name}！`);}
+  else if(tile.checkpoint){notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！`);}
+  if(prevShield&&!p.effects.shield)notify('☂️ 泡泡晴天傘生效！禮貌問候主人，免付本次使用費。');
+ }
  animating=false;render();if(game?.phase==='event'||game?.phase==='room')setTimeout(presentEvent,settings.reduced?0:350);else notify('這回合完成了，可以查看土地布置，或換下一位。');
 }
 function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
@@ -96,10 +112,35 @@ function presentEvent(){
  if(!game||!['event','room'].includes(game.phase))return;play('card',settings);const room=game.phase==='room'?ROOM_MAP[ROUTE[game.players[game.current].position].roomId]:null;const e=room?{kind:'quest',zone:room.zone,eventIndex:(game.players[game.current].position+game.current+game.turn)%2,id:`room-${room.id}`}:game.queue[0];
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
- panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false});
+ panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false});
+ let solved=false,choicesList=[];
+ const renderAssist=()=>{
+  const p=game.players[game.current],box=$('item-assist');if(!box)return;
+  if(solved){box.innerHTML=p.effects?.doubleReward?'<span class="assist-badge">🍲 暖心雞湯待命於下一題</span>':'';return;}
+  const parts=[],soupIdx=p.items.indexOf('chicken-soup'),magIdx=p.items.indexOf('magnifier');
+  if(p.effects?.doubleReward)parts.push('<span class="assist-badge">🍲 暖心雞湯生效中：新題獎勵 ＋60</span>');
+  else if(soupIdx>=0)parts.push('<button id="use-soup-btn" class="secondary assist-btn" type="button">🍲 喝暖心雞湯（獎勵加倍）</button>');
+  if(magIdx>=0)parts.push(`<button id="use-magnifier-btn" class="secondary assist-btn" type="button">🔍 偵探放大鏡（${event.id==='admin-door'||event.id==='tech-report'?'看提示':'刪 1 個錯項'}）</button>`);
+  box.innerHTML=parts.join('');
+  if($('use-soup-btn'))$('use-soup-btn').onclick=()=>{try{useItem(game,game.players[game.current].items.indexOf('chicken-soup'));save();render();play('upgrade',settings);notify('🍲 喝下暖心雞湯！首次答對金幣加倍。');renderAssist();}catch(err){notify(err.message);}};
+  if($('use-magnifier-btn'))$('use-magnifier-btn').onclick=()=>{
+   try{
+    useItem(game,game.players[game.current].items.indexOf('magnifier'));save();render();play('click',settings);
+    if(event.id==='admin-door'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 小探提示：把滑桿往左調整到「輕柔」（30 以下），再按下試著關門。';}
+    else if(event.id==='tech-report'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 小探提示：先「停止使用並提醒」，再「告知老師」，最後「依指導處理與追蹤」。';}
+    else{
+     const wrong=[...document.querySelectorAll('[data-choice]')].filter(b=>!b.disabled&&!choicesList[Number(b.dataset.choice)].good);
+     if(wrong.length){const pick=wrong[randomInt(wrong.length)];pick.disabled=true;pick.classList.add('eliminated');$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 偵探放大鏡已排除一個不適合的選項！';}
+    }
+    renderAssist();
+   }catch(err){notify(err.message);}
+  };
+ };
  const success=feedback=>{
-  play('correct',settings);$('answer-feedback').className='feedback success';$('answer-feedback').textContent=feedback;
-  const repeat=game.players[game.current].completed.includes(e.id);$('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':'<span>✦ 行動星 ＋1</span><span>● 金幣 ＋30</span>'}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
+  solved=true;play('correct',settings);$('answer-feedback').className='feedback success';$('answer-feedback').textContent=feedback;
+  const p=game.players[game.current],repeat=p.completed.includes(e.id),coinGain=p.effects?.doubleReward?60:30;
+  renderAssist();
+  $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 金幣 ＋${coinGain}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
   $('collect-reward').textContent=room?'答對了，前往購地與布置':'收下鼓勵，繼續旅程';
   $('collect-reward').onclick=()=>{log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);save();render();lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');};
  };
@@ -111,15 +152,19 @@ function presentEvent(){
   $('interaction').innerHTML=`<div class="intro-badge" id="repair-progress">安全處理：0／3 步</div><div class="options" style="margin-top:12px">${[2,0,1].map(i=>`<button class="option" data-step="${i}">${steps[i]}</button>`).join('')}</div>`;
   document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{if(Number(b.dataset.step)===step){b.disabled=true;b.classList.add('correct');step++;play('click',settings);$('repair-progress').textContent=`安全處理：${step}／3 步`;$('answer-feedback').className='';$('answer-feedback').textContent='';if(step===3)success('你依序保護現場、告知老師，再依指導處理，讓大家都更安全。');}else{$('answer-feedback').className='feedback';$('answer-feedback').textContent=`再想一下：現在先做「${steps[step]}」，就能更安全地處理。`;}});
  }else{
-  const choices=[...event.options];for(let i=choices.length-1;i>0;i--){const j=randomInt(i+1);[choices[i],choices[j]]=[choices[j],choices[i]];}
-  $('interaction').innerHTML=`<div class="options">${choices.map((o,i)=>`<button class="option" data-choice="${i}"><span class="option-number">${i+1}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`;
-  document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{const o=choices[Number(b.dataset.choice)];if(o.good){b.classList.add('correct');document.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true);success(o.feedback);}else{b.classList.add('wrong');$('answer-feedback').className='feedback';$('answer-feedback').textContent=o.feedback;play('retry',settings);}});
+  choicesList=[...event.options];for(let i=choicesList.length-1;i>0;i--){const j=randomInt(i+1);[choicesList[i],choicesList[j]]=[choicesList[j],choicesList[i]];}
+  $('interaction').innerHTML=`<div class="options">${choicesList.map((o,i)=>`<button class="option" data-choice="${i}"><span class="option-number">${i+1}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`;
+  document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{const o=choicesList[Number(b.dataset.choice)];if(o.good){b.classList.add('correct');document.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true);success(o.feedback);}else{b.classList.add('wrong');$('answer-feedback').className='feedback';$('answer-feedback').textContent=o.feedback;play('retry',settings);}});
  }
+ renderAssist();
 }
 function presentCard(e){
  const cards=e.kind==='chance'?CHANCE:DESTINY;let card=cards.find(c=>c.id===e.cardId);if(!card){card=nextCard(game,e.kind,cards);e.cardId=card.id;save();}
- const isChance=e.kind==='chance';panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p><p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${game.players[game.current].name} 抽到一張卡`,locked:true,close:false});
- $('accept-card').onclick=()=>{drawCard(game,card);resolveEvent(game);play('click',settings);save();render();if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
+ const p=game.players[game.current],isChance=e.kind==='chance',hasShield=Boolean(p.effects?.shield),umbrellaIdx=p.items?.indexOf('umbrella')??-1;
+ const shieldHtml=card.coins<0?(hasShield?'<p class="shield-note">☂️ 泡泡晴天傘生效中，將自動擋下這次扣幣！</p>':umbrellaIdx>=0?'<button id="card-use-umbrella" class="secondary" style="width:100%;margin-bottom:10px" type="button">☂️ 使用泡泡晴天傘擋下這次扣幣</button>':''):'';
+ panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false});
+ if($('card-use-umbrella'))$('card-use-umbrella').onclick=()=>{try{useItem(game,game.players[game.current].items.indexOf('umbrella'));save();render();play('upgrade',settings);presentCard(e);}catch(err){notify(err.message);}};
+ $('accept-card').onclick=()=>{const res=drawCard(game,card);resolveEvent(game);play('click',settings);save();render();if(res.shielded)notify('☂️ 泡泡晴天傘擋下這次扣幣！');else if(res.grantedItem){const item=ITEM_MAP[res.grantedItem];notify(`🎁 驚喜寶箱送你 ${item.icon} ${item.name}！`);}else if(res.overflowCoins>0)notify(`🎒 道具袋已滿，驚喜寶箱改贈 ${res.overflowCoins} 枚金幣！`);if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
 }
 
 function showZone(id){
@@ -134,11 +179,76 @@ function renderMinimap(g){
 }
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
- const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current;
- panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div></div>${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||game.players[game.current].coins<40?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>40 金幣・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
+ const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current,hasToolkit=isOwner&&game.phase==='end'&&prop.level<3&&game.players[game.current].items?.includes('toolkit');
+ const toolkitHtml=hasToolkit?`<div class="toolkit-land-box"><h4>🧰 背包裡有教室美化工具箱，可免費升 1 級（省 40 金幣）</h4><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-toolkit-decor="${d.id}">${d.name}</button>`).join('')}</div></div>`:'';
+ panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div></div>${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||game.players[game.current].coins<40?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>40 金幣・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
  if($('purchase-room'))$('purchase-room').onclick=()=>{try{buyRoom(game,id);save();render();play('purchase',settings);showLand(id);}catch(e){notify(e.message);}};
  document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=()=>{try{decorateRoom(game,id,b.dataset.decor);save();render();play(game.properties[id].level>1?'upgrade':'build',settings);showLand(id);}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=()=>{try{const idx=game.players[game.current].items.indexOf('toolkit');useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});save();render();play(game.properties[id].level>1?'upgrade':'build',settings);notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);showLand(id);}catch(e){notify(e.message);}});
  $('land-done').onclick=()=>modal.close();$('land-focus').onclick=()=>{scene?.focus(id);modal.close();};
+}
+function showBag(tab='bag',selectedIdx=null){
+ if(!game||animating||['moving','finished'].includes(game.phase))return;
+ const p=game.players[game.current],zone=ZONE_MAP[ROUTE[p.position].zone],isCoopZone=zone.id==='health';
+ const phaseHint=spec=>{if(spec.phases.includes(game.phase))return '';if(spec.phases.includes('roll')&&!spec.phases.includes('end'))return '擲骰前使用';if(spec.phases.includes('end')&&!spec.phases.includes('roll'))return '回合結束階段使用';if(spec.phases.includes('room'))return '答題情境時使用';return '目前階段不可用';};
+ const buffBanner=(p.effects.shield||p.effects.doubleReward)?`<div class="buff-banner">生效中狀態：${p.effects.shield?'☂️ 泡泡晴天傘護盾（擋下 1 次扣幣／使用費）':''}${p.effects.shield&&p.effects.doubleReward?' · ':''}${p.effects.doubleReward?'🍲 暖心雞湯（下個新題金幣 ＋60）':''}</div>`:'';
+ let subHtml='';
+ if(tab==='bag'&&selectedIdx!==null&&p.items[selectedIdx]){
+  const itemId=p.items[selectedIdx];
+  if(itemId==='remote-dice'){
+   subHtml=`<div class="item-subpanel"><h3>🎯 指定遙控小骰子步數（沿路線逐格前進）</h3><div class="step-picker">${[1,2,3,4,5,6].map(s=>`<button type="button" data-remote-step="${s}">${s} 步</button>`).join('')}</div></div>`;
+  }else if(itemId==='megaphone'){
+   subHtml=`<div class="item-subpanel"><h3>📣 選擇要一起加油的夥伴</h3><div class="cheer-targets">${game.players.map((pl,idx)=>idx===game.current?'':(()=>{const underdog=pl.position<p.position||pl.coins<p.coins;return `<button type="button" data-cheer-target="${idx}"><span>${pl.name}・${heroFor(idx).name}（金幣 ${pl.coins}）</span><span>對方 ＋30 / 自己 ＋${underdog?45:30}${underdog?' 🌟':''}</span></button>`;})()).join('')}</div></div>`;
+  }else if(itemId==='toolkit'){
+   const ownRooms=Object.entries(game.properties).filter(([,pr])=>pr.owner===game.current&&pr.level<3);
+   subHtml=`<div class="item-subpanel"><h3>🧰 選擇要免費升 1 級的教室與風格</h3>${ownRooms.length?`<div class="toolkit-list">${ownRooms.map(([rid,pr])=>`<div class="toolkit-room"><div class="toolkit-room-head">${esc(ROOM_MAP[rid].name)}・目前 ${pr.level}／3 級</div><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-tk-room="${rid}" data-tk-style="${d.id}">${d.name}</button>`).join('')}</div></div>`).join('')}</div>`:'<p class="item-hint">目前沒有未滿 3 級的自有教室，先買下教室再來使用！</p>'}</div>`;
+  }
+ }
+ const bagBody=p.items.length?`<div class="bag-grid">${p.items.map((id,idx)=>{const spec=ITEM_MAP[id],usable=spec.phases.includes(game.phase);return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><p class="item-flavor">${esc(spec.flavor)}</p><div class="item-card-foot"><span class="item-hint">${usable?'現在可使用':phaseHint(spec)}</span><button type="button" class="primary" data-use-idx="${idx}" ${usable?'':'disabled'}>使用</button></div></article>`;}).join('')}</div>`:`<p class="story">道具袋目前空空的！經過校舍入口的驚喜寶箱、抽機會卡，或到「合作社補給」就能取得道具。</p>`;
+ const boughtThisTurn=p.shopBoughtTurn===game.turn,canShopPhase=['roll','end'].includes(game.phase);
+ const shopBody=`<div class="coop-discount-banner">${isCoopZone?'🎉 你正在「健康中心・合作社」區域，全部道具享優惠折 5 金幣！':'💡 走到「健康中心・合作社」區域購買可享折 5 金幣優惠！'} 本回合剩餘可購：<b>${boughtThisTurn?'0／1（已購買）':'1／1'}</b> · 目前金幣：<b>${p.coins}</b></div><div class="bag-grid">${ITEMS.map(spec=>{const price=getItemPrice(spec.id,zone.id),disabled=!canShopPhase||boughtThisTurn||p.items.length>=MAX_BAG_SIZE||p.coins<price;const reason=!canShopPhase?'答題中暫停':boughtThisTurn?'本回合已購':p.items.length>=MAX_BAG_SIZE?'道具袋已滿':p.coins<price?'金幣不足':'購買';return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><div class="item-card-foot"><span class="item-price">● ${price} 金幣</span><button type="button" class="secondary" data-buy-item="${spec.id}" ${disabled?'disabled':''}>${reason}</button></div></article>`;}).join('')}</div>`;
+ panel(`${heroFor(game.current).name} 的道具袋`, `<span class="intro-badge">${p.name}・金幣 ${p.coins}・道具 ${p.items.length}／${MAX_BAG_SIZE}</span><div class="bag-tabs"><button type="button" data-bag-tab="bag" class="${tab==='bag'?'selected':''}">🎒 我的道具袋（${p.items.length}／${MAX_BAG_SIZE}）</button><button type="button" data-bag-tab="shop" class="${tab==='shop'?'selected':''}">🏪 合作社補給</button></div>${buffBanner}${tab==='bag'?bagBody+subHtml:shopBody}<div class="button-row"><button type="button" id="bag-close" class="secondary">回到棋盤</button></div>`,{eyebrow:'CAMPUS ITEMS & CO-OP SHOP'});
+ document.querySelectorAll('[data-bag-tab]').forEach(b=>b.onclick=()=>{play('click',settings);showBag(b.dataset.bagTab);});
+ document.querySelectorAll('[data-use-idx]').forEach(b=>b.onclick=()=>{
+  const idx=Number(b.dataset.useIdx),id=p.items[idx];
+  if(id==='remote-dice'||id==='megaphone'||id==='toolkit'){play('click',settings);showBag('bag',idx);return;}
+  try{
+   const res=useItem(game,idx);save();render();play('upgrade',settings);
+   notify(res.effect==='shield'?'☂️ 泡泡晴天傘已開啟！':'🍲 暖心雞湯已飲用，下個新題金幣加倍！');
+   showBag('bag');
+  }catch(err){notify(err.message);}
+ });
+ document.querySelectorAll('[data-remote-step]').forEach(b=>b.onclick=async()=>{
+  const step=Number(b.dataset.remoteStep);
+  try{
+   const token=runId;useItem(game,selectedIdx,{step});modal.close();
+   await presentRollAndMove(token,'🎯 遙控小骰子發動！');
+  }catch(err){notify(err.message);}
+ });
+ document.querySelectorAll('[data-cheer-target]').forEach(b=>b.onclick=()=>{
+  const targetId=Number(b.dataset.cheerTarget);
+  try{
+   const res=useItem(game,selectedIdx,{targetId});save();render();play('correct',settings);
+   notify(`📣 為 ${game.players[targetId].name} 加油！對方 ＋${res.targetCoins}、自己 ＋${res.selfCoins} 金幣！`);
+   showBag('bag');
+  }catch(err){notify(err.message);}
+ });
+ document.querySelectorAll('[data-tk-room]').forEach(b=>b.onclick=()=>{
+  const roomId=b.dataset.tkRoom,style=b.dataset.tkStyle;
+  try{
+   const res=useItem(game,selectedIdx,{roomId,style});save();render();play(res.level>1?'upgrade':'build',settings);
+   notify(`🧰 已免費將${ROOM_MAP[roomId].name}升級為 ${res.level} 級！`);
+   showBag('bag');
+  }catch(err){notify(err.message);}
+ });
+ document.querySelectorAll('[data-buy-item]').forEach(b=>b.onclick=()=>{
+  try{
+   const res=buyItem(game,b.dataset.buyItem);save();render();play('purchase',settings);
+   notify(`🏪 購得 ${ITEM_MAP[res.itemId].icon} ${ITEM_MAP[res.itemId].name}（－${res.price} 金幣）！`);
+   showBag('shop');
+  }catch(err){notify(err.message);}
+ });
+ $('bag-close').onclick=()=>modal.close();
 }
 function showProperties(){
  if(animating)return;panel('我的校園土地',`<p>點選土地查看資訊。停在尚未購買的教室格，答對情境後才可買地；自己的土地可在回合結束前布置。</p><label class="property-search">搜尋教室或處室<input id="property-filter" type="search" placeholder="例如：701、教務處、音樂"></label><div id="property-list" class="property-list"></div>`);
@@ -170,7 +280,7 @@ function showAttraction(placement){
  $('attraction-focus').onclick=()=>{modal.close();scene?.focusAttraction(placement.id);};$('attraction-back').onclick=()=>modal.close();
 }
 function showGuide(){
- if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級，最高 3 級。</li><li>按「換下一位」。全部玩家走完 11 棟校舍與操場完整一圈，再一起慶祝。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
+ if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪並獲得驚喜道具；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級，最高 3 級。</li><li>右下角「🎒 道具袋」最多攜帶 3 件道具，也可在「合作社補給」每回合買 1 件（停在合作社區域折 5 金幣）。</li><li>按「換下一位」。全部玩家走完 11 棟校舍與操場完整一圈，再一起慶祝。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
 }
 function showSettings(){
  if(animating)return;panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器。關閉分頁後，可在首頁繼續旅程；無跨裝置同步。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label><button id="restart-btn" class="secondary">開始新旅程</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。</p>`);
@@ -192,7 +302,7 @@ function showConclusion(){
  if(!game)return;lockedModal=false;panel('這座校園，因為你們更溫暖。',`<div class="summary-star">✦ ✦ ✦</div><p>每位夥伴都走過了全部校舍與教室格，也完整繞行操場。最值得帶走的，是你願意試著做出的那些行動。</p><div class="conclusion-grid">${game.players.map(p=>`<div><b>${p.name}</b><br>11 棟校舍・操場一圈<br>${p.stars} 次行動練習</div>`).join('')}</div><p>一起聊聊：${esc(REFLECTIONS[0])}</p><p class="fineprint">每個人的步調與機會不同，這裡不依金幣或行動星評比品德。</p><div class="button-row"><button id="finish-export" class="primary">帶走這次的學習紀錄</button><button id="finish-map" class="secondary">欣賞慶典棋盤</button></div>`);$('finish-export').onclick=exportLearning;$('finish-map').onclick=()=>modal.close();
 }
 
-$('roll-btn').onclick=takeTurn;$('build-btn').onclick=()=>{if(game&&!animating)showLand(ROUTE[game.players[game.current].position].roomId);};
+$('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(game&&!animating)showLand(ROUTE[game.players[game.current].position].roomId);};
 $('guide-btn').onclick=showGuide;$('atlas-btn').onclick=showAtlas;$('settings-btn').onclick=showSettings;$('learning-btn').onclick=showLearning;$('history-btn').onclick=showHistory;
 $('journey-btn').onclick=()=>setJourneyOpen($('journey-drawer').hidden);$('journey-close').onclick=()=>{setJourneyOpen(false);$('journey-btn').focus();};
 $('board').addEventListener('pointerdown',()=>setJourneyOpen(false));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)setJourneyOpen(false);});

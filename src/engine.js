@@ -1,14 +1,77 @@
 import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS} from './data.js';
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
+import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
- return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+ return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
 }
 function requirePhase(g,phase){if(g.phase!==phase)throw Error('目前不能進行這個動作');}
-export function log(g,text){g.history.push({turn:g.turn,player:g.players[g.current].name,text});if(g.history.length>1500)g.history.shift();}
+function logFor(g,player,text){g.history.push({turn:g.turn,player:player.name,text});if(g.history.length>1500)g.history.shift();}
+export function log(g,text){logFor(g,g.players[g.current],text);}
+export function grantItem(g,playerId,itemId){
+ if(!Number.isInteger(playerId)||playerId<0||playerId>=g.players.length)throw Error('找不到指定玩家');
+ if(!Object.hasOwn(ITEM_MAP,itemId))throw Error('找不到這個道具');
+ const p=g.players[playerId];
+ if(p.items.length<MAX_BAG_SIZE){p.items.push(itemId);logFor(g,p,`驚喜寶箱送來「${ITEM_MAP[itemId].name}」！`);return {granted:itemId,overflowCoins:0};}
+ p.coins+=OVERFLOW_COINS;logFor(g,p,`道具袋已滿，驚喜寶箱改贈 ${OVERFLOW_COINS} 枚金幣補給。`);return {granted:null,overflowCoins:OVERFLOW_COINS};
+}
+export function grantRandomItem(g,playerId){return grantItem(g,playerId,ITEM_IDS[randomInt(ITEM_IDS.length)]);}
+export function buyItem(g,itemId){
+ if(!['roll','end'].includes(g.phase)||g.queue.length)throw Error('目前階段無法購買道具');
+ if(!Object.hasOwn(ITEM_MAP,itemId))throw Error('找不到這個道具');
+ const p=g.players[g.current];
+ if(p.shopBoughtTurn===g.turn)throw Error('本回合已經在合作社購買過道具了，下回合再來。');
+ if(p.items.length>=MAX_BAG_SIZE)throw Error(`道具袋已滿（上限 ${MAX_BAG_SIZE} 件），請先使用後再購買。`);
+ const zoneId=ROUTE[p.position].zone,price=getItemPrice(itemId,zoneId);
+ if(p.coins<price)throw Error(`金幣不足，${ITEM_MAP[itemId].name}需要 ${price} 金幣。`);
+ p.coins-=price;p.items.push(itemId);p.shopBoughtTurn=g.turn;
+ log(g,`在合作社以 ${price} 金幣購買「${ITEM_MAP[itemId].name}」${zoneId==='health'?'（合作社優惠）':''}。`);
+ return {itemId,price};
+}
+export function useItem(g,itemIndex,payload={}){
+ const p=g.players[g.current];
+ if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=p.items.length)throw Error('找不到指定的道具');
+ const itemId=p.items[itemIndex],spec=ITEM_MAP[itemId];
+ if(!spec||!spec.phases.includes(g.phase))throw Error(`目前階段無法使用「${spec?.name||'此道具'}」。`);
+ if(itemId==='umbrella'){
+  if(p.effects.shield)throw Error('已開啟泡泡晴天傘護盾，免重複使用。');
+  p.items.splice(itemIndex,1);p.effects.shield=true;log(g,'撐起「泡泡晴天傘」，獲得 1 次友善護盾。');return {itemId,effect:'shield'};
+ }
+ if(itemId==='chicken-soup'){
+  if(p.effects.doubleReward)throw Error('已啟用暖心雞湯加倍效果。');
+  p.items.splice(itemIndex,1);p.effects.doubleReward=true;log(g,'喝下「暖心雞湯」，下次完成新情境題金幣加倍！');return {itemId,effect:'doubleReward'};
+ }
+ if(itemId==='magnifier'){
+  p.items.splice(itemIndex,1);log(g,'拿出「偵探放大鏡」仔細觀察線索！');return {itemId,effect:'hint'};
+ }
+ if(itemId==='remote-dice'){
+  if(g.queue.length)throw Error('請先完成目前待辦事件。');
+  const step=payload.step;
+  if(!Number.isInteger(step)||step<1||step>6)throw Error('遙控小骰子只能指定 1～6 步。');
+  p.items.splice(itemIndex,1);g.diceCount=1;roll(g,[step]);log(g,`使用「遙控小骰子」，沿路線精準前進 ${step} 步！`);return {itemId,effect:'roll',step};
+ }
+ if(itemId==='toolkit'){
+  const roomId=payload.roomId,prop=g.properties[roomId];
+  if(!Object.hasOwn(ROOM_MAP,roomId)||!prop||prop.owner!==g.current)throw Error('只能使用工具箱布置自己的教室土地。');
+  if(prop.level>=3)throw Error('這間教室已經達到最高 3 級布置了。');
+  const style=payload.style||prop.style;
+  if(!DECORATIONS.some(d=>d.id===style))throw Error('請選擇一種有效的教室布置風格。');
+  p.items.splice(itemIndex,1);prop.style=style;prop.level++;log(g,`使用「教室美化工具箱」免費將${ROOM_MAP[roomId].name}布置為${DECORATIONS.find(d=>d.id===style).name}（${prop.level} 級）。`);
+  return {itemId,effect:'decorate',roomId,level:prop.level,style};
+ }
+ if(itemId==='megaphone'){
+  const targetId=payload.targetId;
+  if(!Number.isInteger(targetId)||targetId<0||targetId>=g.players.length||targetId===g.current)throw Error('請選擇一位其他玩家一起加油。');
+  const target=g.players[targetId],underdog=target.position<p.position||target.coins<p.coins,selfCoins=underdog?45:30,targetCoins=30;
+  p.items.splice(itemIndex,1);target.coins+=targetCoins;p.coins+=selfCoins;
+  log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助紅利 ＋15）':''}。`);
+  return {itemId,effect:'cheer',targetId,selfCoins,targetCoins,underdog};
+ }
+ throw Error('不支援的道具類型');
+}
 export function setDiceCount(g,count){
  requirePhase(g,'roll');if(![1,2].includes(count)||g.queue.length)throw Error('僅能在沒有待辦事件的擲骰前，選擇 1 顆或 2 顆骰子。');
  g.diceCount=count;g.diceValues=Array(count).fill(1);g.dice=count;g.remaining=0;return count;
@@ -21,10 +84,10 @@ export function roll(g,value){
 }
 export function advance(g){
  requirePhase(g,'moving');const p=g.players[g.current];p.position=Math.min(p.position+1,ROUTE.length-1);g.remaining--;
- const tile=ROUTE[p.position];if(tile.checkpoint&&!p.visited.includes(tile.checkpoint)){p.visited.push(tile.checkpoint);log(g,`經過${ZONE_MAP[tile.checkpoint].name}，登錄校園到訪。`);}if(p.position>=TRACK_END)p.trackComplete=true;
+ const tile=ROUTE[p.position];if(tile.checkpoint&&!p.visited.includes(tile.checkpoint)){p.visited.push(tile.checkpoint);log(g,`經過${ZONE_MAP[tile.checkpoint].name}，登錄校園到訪。`);grantRandomItem(g,p.id);}if(p.position>=TRACK_END)p.trackComplete=true;
  if(g.remaining<=0||p.position===ROUTE.length-1){
   g.remaining=0;
-  if(tile.roomId){const prop=g.properties[tile.roomId];if(prop&&prop.owner!==p.id){const amount=Math.min(p.coins,10+prop.level*5);p.coins-=amount;g.players[prop.owner].coins+=amount;log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費。`);g.phase='end';}else if(prop)g.phase='end';else g.phase='room';}
+  if(tile.roomId){const prop=g.properties[tile.roomId];if(prop&&prop.owner!==p.id){if(p.effects.shield){p.effects.shield=false;log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付本次遊戲使用費！`);}else{const amount=Math.min(p.coins,10+prop.level*5);p.coins-=amount;g.players[prop.owner].coins+=amount;log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費。`);}g.phase='end';}else if(prop)g.phase='end';else g.phase='room';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
   else if(tile.type==='quest'){const id=`visit-${tile.zone}-${(g.turn+p.id)%2}`;if(!p.completed.includes(id)){g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id)%2,id});g.phase='event';}else g.phase='end';}
   else{if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣。');}g.phase='end';}
@@ -32,13 +95,13 @@ export function advance(g){
 }
 export function answerRoom(g,correct){
  requirePhase(g,'room');const id=ROUTE[g.players[g.current].position].roomId;if(!id)throw Error('這裡不是教室土地');if(!correct){log(g,`在${ROOM_MAP[id].name}嘗試生活情境，獲得提示後再試。`);return false;}
- const p=g.players[g.current],key=`room-${id}`;if(!p.completed.includes(key)){p.completed.push(key);p.stars++;p.coins+=30;}g.permit={roomId:id,player:p.id,turn:g.turn};g.phase='end';log(g,`完成${ROOM_MAP[id].name}的生活情境，取得本回合購地資格。`);return true;
+ const p=g.players[g.current],key=`room-${id}`;if(!p.completed.includes(key)){const bonus=p.effects.doubleReward?60:30;if(p.effects.doubleReward){p.effects.doubleReward=false;log(g,'暖心雞湯生效！首次情境獎勵金幣加倍為 60 枚。');}p.completed.push(key);p.stars++;p.coins+=bonus;}g.permit={roomId:id,player:p.id,turn:g.turn};g.phase='end';log(g,`完成${ROOM_MAP[id].name}的生活情境，取得本回合購地資格。`);return true;
 }
 export function canBuy(g,id){return Boolean(g.phase==='end'&&Object.hasOwn(ROOM_MAP,id)&&ROUTE[g.players[g.current].position].roomId===id&&!Object.hasOwn(g.properties,id)&&g.permit?.roomId===id&&g.permit.player===g.current&&g.permit.turn===g.turn&&g.players[g.current].coins>=ROOM_MAP[id].price);}
 export function buyRoom(g,id){if(!canBuy(g,id))throw Error('需在本回合答對目前土地的情境，且金幣足夠，才能購買。');const p=g.players[g.current];p.coins-=ROOM_MAP[id].price;g.properties[id]={owner:p.id,level:0,style:null};g.permit=null;log(g,`以 ${ROOM_MAP[id].price} 金幣取得${ROOM_MAP[id].name}的遊戲土地權。`);}
 export function decorateRoom(g,id,style){requirePhase(g,'end');const prop=g.properties[id];if(!Object.hasOwn(ROOM_MAP,id)||!prop||prop.owner!==g.current||!DECORATIONS.some(d=>d.id===style)||prop.level>=3||g.players[g.current].coins<40)throw Error('只能布置自己的土地；每次 40 金幣，最高 3 級。');g.players[g.current].coins-=40;prop.style=style;prop.level++;log(g,`將${ROOM_MAP[id].name}布置為${DECORATIONS.find(d=>d.id===style).name}，提升至 ${prop.level} 級。`);}
-export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);p.stars++;p.coins+=30;log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 30 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
-export function drawCard(g,card){const p=g.players[g.current];p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}
+export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){const bonus=p.effects.doubleReward?60:30;if(p.effects.doubleReward){p.effects.doubleReward=false;log(g,'暖心雞湯生效！友善行動獎勵金幣加倍為 60 枚。');}p.completed.push(e.id);p.stars++;p.coins+=bonus;log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
+export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;shielded=true;coinsDelta=0;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚金幣扣除！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,overflowCoins:itemResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
 export function endTurn(g){requirePhase(g,'end');g.permit=null;if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);g.turn++;g.phase='roll';}
 export function restore(raw){
@@ -49,7 +112,12 @@ export function restore(raw){
   if(!hasCount&&!hasValues){g.diceCount=1;g.diceValues=[g.dice];}else if(!hasCount||!hasValues)return null;
   if(![1,2].includes(g.diceCount)||!Array.isArray(g.diceValues)||g.diceValues.length!==g.diceCount||g.diceValues.some(v=>!Number.isInteger(v)||v<1||v>6)||!Number.isInteger(g.dice)||g.dice!==g.diceValues.reduce((sum,v)=>sum+v,0))return null;
   if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>g.dice)return null;
-  for(const [i,p]of g.players.entries())if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>300||p.completed.some(id=>typeof id!=='string'))return null;
+  for(const [i,p]of g.players.entries()){
+   if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>300||p.completed.some(id=>typeof id!=='string'))return null;
+   if(!Object.hasOwn(p,'items'))p.items=[];else if(!Array.isArray(p.items)||p.items.length>MAX_BAG_SIZE||p.items.some(id=>!ITEM_IDS.includes(id)))return null;
+   if(!Object.hasOwn(p,'effects'))p.effects={shield:false,doubleReward:false};else if(!p.effects||typeof p.effects!=='object'||Array.isArray(p.effects)||typeof p.effects.shield!=='boolean'||typeof p.effects.doubleReward!=='boolean')return null;
+   if(!Object.hasOwn(p,'shopBoughtTurn'))p.shopBoughtTurn=0;else if(!Number.isInteger(p.shopBoughtTurn)||p.shopBoughtTurn<0||p.shopBoughtTurn>g.turn)return null;
+  }
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
   if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;
   if(g.phase==='moving'&&g.remaining<1||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;

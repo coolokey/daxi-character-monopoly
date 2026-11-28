@@ -7,17 +7,17 @@ test('third-person orbit changes viewing direction without moving its subject',(
  const state=createCameraState(),subject={x:10,y:2,z:30},before=cameraPose(state,subject,.7);
  orbitCamera(state,100,50);const after=cameraPose(state,subject,.7);
  assert.notDeepEqual(after.position,before.position);assert.deepEqual(subject,{x:10,y:2,z:30});
- assert.equal(state.yaw,-.6);assert.equal(state.pitch,.75);
+ assert.equal(state.yaw,-.6);assert.equal(state.pitch,.45);
 });
 test('pitch, distance and pan are bounded even for extreme input',()=>{
- const state=createCameraState();orbitCamera(state,0,1e6);assert.equal(state.pitch,1.2);orbitCamera(state,0,-1e6);assert.equal(state.pitch,.18);
+ const state=createCameraState();orbitCamera(state,0,1e6);assert.equal(state.pitch,1.2);orbitCamera(state,0,-1e6);assert.equal(state.pitch,.12);
  zoomCamera(state,1e6);assert.equal(state.distance,48);zoomCamera(state,-1e6);assert.equal(state.distance,14);
  panCamera(state,1e6,1e6);assert.equal(state.panRight,-10);assert.equal(state.panUp,5);
  const pose=cameraPose(state,{x:0,y:1.85,z:0},0);assert.ok(pose.position.y>1.85);
 });
 test('reset returns behind the current heading and wheel directions match zoom',()=>{
  const state=createCameraState();zoomCamera(state,-200);assert.ok(state.distance<28);orbitCamera(state,20,20);panCamera(state,20,20);resetCamera(state);
- assert.deepEqual(state,{yaw:0,pitch:.5,distance:28,panRight:0,panUp:0});
+ assert.deepEqual(state,{yaw:0,pitch:.2,distance:28,panRight:0,panUp:0});
  const a=cameraPose(state,{x:0,y:0,z:0},0),b=cameraPose(state,{x:0,y:0,z:0},Math.PI/2);
  assert.ok(a.position.z<0);assert.ok(b.position.x<0);
 });

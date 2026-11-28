@@ -1,14 +1,14 @@
 /** Camera-only input: no engine state or character positions are mutated here. */
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-export const createCameraState=()=>({yaw:0,pitch:.5,distance:28,panRight:0,panUp:0});
+export const createCameraState=()=>({yaw:0,pitch:.2,distance:28,panRight:0,panUp:0});
 export function resetCamera(state){Object.assign(state,createCameraState());}
-export function orbitCamera(state,dx,dy){state.yaw=Math.atan2(Math.sin(state.yaw-dx*.006),Math.cos(state.yaw-dx*.006));state.pitch=clamp(state.pitch+dy*.005,.18,1.2);}
+export function orbitCamera(state,dx,dy){state.yaw=Math.atan2(Math.sin(state.yaw-dx*.006),Math.cos(state.yaw-dx*.006));state.pitch=clamp(state.pitch+dy*.005,.12,1.2);}
 export function panCamera(state,dx,dy){state.panRight=clamp(state.panRight-dx*state.distance*.002,-10,10);state.panUp=clamp(state.panUp+dy*state.distance*.002,-5,5);}
 export function zoomCamera(state,delta){state.distance=clamp(state.distance*Math.exp(clamp(delta*.001,-20,20)),14,48);}
 export function cameraPose(state,subject,heading){
  const angle=heading+state.yaw,sin=Math.sin(angle),cos=Math.cos(angle),horizontal=state.distance*Math.cos(state.pitch);
- const target={x:subject.x+cos*state.panRight,y:subject.y+2.5+state.panUp,z:subject.z-sin*state.panRight};
- return {target,position:{x:target.x-sin*horizontal,y:Math.max(subject.y+3,target.y+state.distance*Math.sin(state.pitch)),z:target.z-cos*horizontal}};
+ const target={x:subject.x+cos*state.panRight,y:subject.y+3+state.panUp,z:subject.z-sin*state.panRight};
+ return {target,position:{x:target.x-sin*horizontal,y:Math.max(subject.y+2.4,target.y+state.distance*Math.sin(state.pitch)),z:target.z-cos*horizontal}};
 }
 export function routeHeading(route,index){
  if(!Array.isArray(route)||!route.length)return 0;

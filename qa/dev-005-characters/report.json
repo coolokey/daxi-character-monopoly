@@ -1,0 +1,91 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "heroCount": 12,
+  "bounds": [
+    {
+      "id": "basketball-ace",
+      "minY": 0,
+      "width": 2.702,
+      "height": 5.13,
+      "depth": 2.579
+    },
+    {
+      "id": "track-sprinter",
+      "minY": 0,
+      "width": 2.38,
+      "height": 5.295,
+      "depth": 2.141
+    },
+    {
+      "id": "street-dancer",
+      "minY": 0,
+      "width": 2.743,
+      "height": 5.26,
+      "depth": 2.058
+    },
+    {
+      "id": "kendo-captain",
+      "minY": 0,
+      "width": 2.433,
+      "height": 5.314,
+      "depth": 2.058
+    },
+    {
+      "id": "science-maker",
+      "minY": 0,
+      "width": 2.38,
+      "height": 5.31,
+      "depth": 2.106
+    },
+    {
+      "id": "code-maker",
+      "minY": 0,
+      "width": 2.38,
+      "height": 5.31,
+      "depth": 2.108
+    },
+    {
+      "id": "math-strategist",
+      "minY": 0,
+      "width": 2.529,
+      "height": 5.13,
+      "depth": 2.106
+    },
+    {
+      "id": "chess-tactician",
+      "minY": 0,
+      "width": 2.38,
+      "height": 5.295,
+      "depth": 2.104
+    },
+    {
+      "id": "astronomy-observer",
+      "minY": 0,
+      "width": 2.649,
+      "height": 5.31,
+      "depth": 2.321
+    },
+    {
+      "id": "puzzle-detective",
+      "minY": 0,
+      "width": 2.585,
+      "height": 5.295,
+      "depth": 2.106
+    },
+    {
+      "id": "language-magician",
+      "minY": 0,
+      "width": 2.48,
+      "height": 5.31,
+      "depth": 2.649
+    },
+    {
+      "id": "nature-researcher",
+      "minY": 0,
+      "width": 2.496,
+      "height": 5.295,
+      "depth": 2.106
+    }
+  ],
+  "errors": []
+}

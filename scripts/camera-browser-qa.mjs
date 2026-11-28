@@ -14,7 +14,7 @@ expect((await canvas.screenshot()).equals(before),'Third-person wheel must visib
 const last=()=>page.evaluate(()=>window.cameraEvents.at(-1));
 expect((await last()).distance).toBeGreaterThan(28);
 async function drag(button,dx,dy,mod){if(mod)await page.keyboard.down(mod);await page.mouse.move(cx,cy);await page.mouse.down({button});await page.mouse.move(cx+dx,cy+dy,{steps:8});await page.mouse.up({button});if(mod)await page.keyboard.up(mod);await page.waitForTimeout(130);return last();}
-const rotated=await drag('left',110,55);expect(Math.abs(rotated.yaw)).toBeGreaterThan(.1);expect(rotated.pitch).not.toBe(.5);
+const rotated=await drag('left',110,55);expect(Math.abs(rotated.yaw)).toBeGreaterThan(.1);expect(rotated.pitch).not.toBe(.2);
 const pan=await drag('right',80,-30);expect(Math.abs(pan.panRight)).toBeGreaterThan(.1);
 const shifted=await drag('left',-35,40,'Shift');expect(shifted.panRight).not.toBe(pan.panRight);
 const middle=await drag('middle',0,-60);expect(middle.distance).toBeLessThan(shifted.distance);

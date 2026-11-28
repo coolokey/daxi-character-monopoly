@@ -3,31 +3,35 @@
 <body>
  <div id="app">
   <header class="topbar">
-   <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園大富翁 · KINDNESS ADVENTURE</small></span></a>
-   <div class="edition"><span class="spark">✦</span> 一起玩，把友善變成日常。</div>
-   <nav aria-label="遊戲工具"><button id="guide-btn" class="tool">玩法</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
+   <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園嘉年華 · KINDNESS ADVENTURE</small></span></a>
+   <nav aria-label="遊戲工具"><button id="journey-btn" class="tool" aria-expanded="false" aria-controls="journey-drawer">旅程</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
   </header>
   <main class="game-layout">
    <section class="board-area" aria-label="校園立體棋盤">
-    <div class="map-heading"><span class="eyebrow">DAXI CAMPUS WONDERLAND · 3.0</span><h1>我的校園，<br>我的奇妙土地<span>。</span></h1><p>原校園配置 × 95 個空間 × 答題購地布置</p></div><div id="view-label" class="view-label">鳥瞰地圖・查看全校土地</div>
-    <canvas id="board" aria-label="可拖曳旋轉、縮放的立體校園棋盤；角色沿固定路線移動"></canvas>
+    <canvas id="board" aria-label="可拖曳旋轉、平移及縮放的立體校園棋盤；角色沿固定路線移動"></canvas>
+    <div class="map-heading"><span class="eyebrow">WELCOME TO DAXI WONDERLAND</span><h1>校園就是<br>我們的遊樂園<span>！</span></h1></div>
+    <div id="active-player" class="active-player"></div>
+    <div class="turn-header"><span id="turn-number">準備啟程</span><span id="phase-label">同機多人桌遊</span></div>
+    <div id="current-zone" class="current-zone"></div>
+    <div id="view-label" class="view-label">鳥瞰地圖・查看全校</div>
+    <div id="camera-help" class="camera-help"><span class="mouse-help">左鍵旋轉 · 右鍵平移 · 滾輪縮放</span><span class="touch-help">單指轉動 · 雙指縮放／平移</span></div>
     <div id="fallback" class="fallback" hidden><p>這台裝置無法顯示立體場景，已切換成可玩的路線版。</p><div id="route-list"></div></div>
     <div class="map-legend"><span><i class="legend-dot chance"></i>機會</span><span><i class="legend-dot destiny"></i>命運</span><span><i class="legend-dot action"></i>行動</span><span><i class="legend-dot gold"></i>金幣</span></div>
-    <div class="map-controls"><button id="zoom-in" aria-label="放大棋盤">＋</button><button id="zoom-out" aria-label="縮小棋盤">－</button><button id="home-view" aria-label="查看目前街區鳥瞰圖">鳥瞰地圖</button><button id="focus-btn">角色視角</button></div><button id="minimap" class="minimap" aria-label="開啟校園鳥瞰地圖"></button>
-    <div class="map-footnote">依 115 校園資料平面展開・虛擬土地棋盤</div>
+    <div class="map-controls"><button id="zoom-in" aria-label="放大棋盤">＋</button><button id="zoom-out" aria-label="縮小棋盤">－</button><button id="home-view" aria-label="查看目前街區鳥瞰圖">鳥瞰地圖</button><button id="focus-btn">角色視角</button></div>
+    <button id="minimap" class="minimap" aria-label="開啟校園鳥瞰地圖"></button>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
    </section>
-   <aside class="control-panel" aria-label="回合控制">
-    <div class="panel-title"><span class="eyebrow">BUILD A KINDER CAMPUS · V3</span><button id="properties-btn" class="version-pill">教室土地簿</button></div>
-    <div class="turn-header"><span id="turn-number">準備啟程</span><span id="phase-label">同機多人桌遊</span></div>
-    <div id="active-player" class="active-player"></div>
-    <div id="current-zone" class="current-zone"></div>
-    <div class="dice-count-picker" aria-label="選擇骰子顆數"><span>本回合骰子</span><button data-dice-count="1" aria-pressed="true" class="selected">1 顆</button><button data-dice-count="2" aria-pressed="false">2 顆</button></div>
-    <button id="roll-btn" class="roll-button"><span class="dice-pair"><span id="dice" class="dice" aria-hidden="true"><i></i></span><span id="dice-second" class="dice" aria-hidden="true" hidden></span></span><span><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small><small id="dice-total">1 點</small></span><span class="roll-spark">✦</span></button>
-    <button id="build-btn" class="build-button" hidden>40 金幣 · 建設共用補給站</button>
+   <aside class="control-panel action-dock" aria-label="回合控制">
+    <div class="dice-count-picker" aria-label="選擇骰子顆數"><span>骰子</span><button data-dice-count="1" aria-pressed="true" class="selected">1 顆</button><button data-dice-count="2" aria-pressed="false">2 顆</button></div>
+    <button id="roll-btn" class="roll-button"><span class="dice-pair"><span id="dice" class="dice" aria-hidden="true"></span><span id="dice-second" class="dice" aria-hidden="true" hidden></span></span><span class="roll-copy"><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small><small id="dice-total">1 點</small></span><span class="roll-spark" aria-hidden="true">✦</span></button>
+    <button id="build-btn" class="build-button" hidden>購買教室土地</button>
+   </aside>
+   <aside id="journey-drawer" class="journey-drawer" aria-label="旅程資訊" hidden>
+    <div class="drawer-heading"><div><span class="eyebrow">OUR CAMPUS STORY</span><h2>旅程手冊</h2></div><button id="journey-close" aria-label="收合旅程資訊">×</button></div>
+    <div class="drawer-tools"><button id="guide-btn" class="tool">怎麼玩</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="properties-btn" class="tool">教室土地簿</button></div>
     <div class="shared-goal"><div><span>校園土地開拓紀錄</span><b id="shared-count">0／95</b></div><div class="meter"><i id="shared-meter"></i></div><p>停格答題取得資格，買下土地再自由布置。</p></div>
     <div class="journal-heading"><h2>冒險小記</h2><button id="history-btn">查看紀錄</button></div><div id="recent-log" class="recent-log"></div>
-    <div class="panel-footer"><span>不比誰最乖，一起練習更好的行動。</span><a id="models-link" href="./models.html" target="_blank" rel="noopener">3D 建築展示</a><button id="learning-btn">教學與素材來源</button></div>
+    <div class="panel-footer"><span>一起玩，把友善變成日常。</span><a id="models-link" href="./models.html" target="_blank" rel="noopener">3D 建築展示</a><button id="learning-btn">教學與素材來源</button></div>
    </aside>
   </main>
   <footer class="players-bar" id="players-bar" aria-label="玩家狀態"></footer>

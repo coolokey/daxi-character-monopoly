@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:4174/",
+  "types": 14,
+  "worldObjects": 66,
+  "atlasAndFocus": true,
+  "instancedObjectClick": true,
+  "noGameMovementOrCoinCost": true,
+  "mobileFocusAndControls": true,
+  "errors": []
+}

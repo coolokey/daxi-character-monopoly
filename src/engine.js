@@ -1,10 +1,11 @@
 import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS} from './data.js';
-export const SAVE_KEY='daxi-kindness-v3';
+import {createQuestionState,isValidQuestionState} from './question-deck.js';
+export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
- return {version:3,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]}};
+ return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
 }
 function requirePhase(g,phase){if(g.phase!==phase)throw Error('目前不能進行這個動作');}
 export function log(g,text){g.history.push({turn:g.turn,player:g.players[g.current].name,text});if(g.history.length>1500)g.history.shift();}
@@ -42,7 +43,8 @@ export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length)
 export function endTurn(g){requirePhase(g,'end');g.permit=null;if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);g.turn++;g.phase='roll';}
 export function restore(raw){
  try{
-  const g=JSON.parse(raw);if(!g||g.version!==3||!Array.isArray(g.players)||g.players.length<2||g.players.length>4)return null;
+  const g=JSON.parse(raw);if(!g||g.version!==4||!Array.isArray(g.players)||g.players.length<2||g.players.length>4)return null;
+  if(!Object.hasOwn(g,'questionState'))g.questionState=createQuestionState();else if(!isValidQuestionState(g.questionState))return null;
   const hasCount=Object.hasOwn(g,'diceCount'),hasValues=Object.hasOwn(g,'diceValues');
   if(!hasCount&&!hasValues){g.diceCount=1;g.diceValues=[g.dice];}else if(!hasCount||!hasValues)return null;
   if(![1,2].includes(g.diceCount)||!Array.isArray(g.diceValues)||g.diceValues.length!==g.diceCount||g.diceValues.some(v=>!Number.isInteger(v)||v<1||v>6)||!Number.isInteger(g.dice)||g.dice!==g.diceValues.reduce((sum,v)=>sum+v,0))return null;

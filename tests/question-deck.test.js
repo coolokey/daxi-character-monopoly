@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {QUESTION_BANK,getRoomQuestionCandidates} from '../src/room-questions.js';
+import {createGame,restore} from '../src/engine.js';
+import {ROOMS,ROUTE} from '../src/data.js';
+import {drawRoomQuestion,drawZoneQuestion} from '../src/question-deck.js';
+test('expanded bank offers four per purpose and at least twenty-four universal situations',()=>{
+ assert.ok(QUESTION_BANK.length>=120);
+ for(const tag of new Set(QUESTION_BANK.flatMap(q=>q.tags)))assert.ok(QUESTION_BANK.filter(q=>q.tags.includes(tag)).length>= (tag==='universal'?24:4),tag);
+ assert.equal(new Set(QUESTION_BANK.map(q=>q.id)).size,QUESTION_BANK.length);
+});
+test('sixty multiplayer room turns never repeat a question within the preceding twenty',()=>{
+ const g=createGame(4),seen=[],room=ROOMS.find(r=>/圖書/.test(r.name));
+ for(let i=0;i<80;i++){
+  g.turn=i+1;g.current=i%4;g.phase='room';g.players[g.current].position=ROUTE.findIndex(t=>t.roomId===room.id);
+  const q=drawRoomQuestion(g,room);assert.ok(!seen.slice(-20).includes(q.id));seen.push(q.id);
+  assert.ok(q.tags.includes('library')||q.tags.includes('universal'));
+ }
+ assert.equal(g.questionState.recent.length,20);
+});
+test('reopening and save restore keep the active question and shared history',()=>{
+ const g=createGame(2),room=ROOMS[0];g.phase='room';g.players[0].position=ROUTE.findIndex(t=>t.roomId===room.id);
+ const q=drawRoomQuestion(g,room),history=[...g.questionState.recent];
+ q.options[0].text='changed';assert.notEqual(drawRoomQuestion(g,room).options[0].text,'changed');
+ assert.deepEqual(g.questionState.recent,history);
+ const restored=restore(JSON.stringify(g));assert.ok(restored);assert.equal(drawRoomQuestion(restored,room).id,q.id);assert.deepEqual(restored.questionState.recent,history);
+});
+test('exhausted suitable room pool falls back to universal without violating cooldown',()=>{
+ const g=createGame(),room={id:'lib',name:'圖書室'};g.phase='room';g.questionState.recent=getRoomQuestionCandidates(room).map(q=>q.id);
+ assert.ok(drawRoomQuestion(g,room).tags.includes('universal'));
+});
+test('outdoor questions participate in the same shared cooldown and resume stably',()=>{
+ const g=createGame(),e={kind:'quest',zone:'admin',eventIndex:0,id:'outdoor-test'};g.phase='event';g.queue=[e];
+ const q=drawZoneQuestion(g,e);assert.equal(q.id,'admin-door');assert.equal(drawZoneQuestion(g,e).id,q.id);
+ g.turn++;g.current=1;const next=drawZoneQuestion(g,e);assert.ok(next.tags.includes('universal'));assert.notEqual(next.id,q.id);
+});
+test('missing legacy state normalizes while malformed or unknown question metadata rejects',()=>{
+ const g=createGame();delete g.questionState;assert.deepEqual(restore(JSON.stringify(g)).questionState,{recent:[],active:null});
+ for(const state of [{recent:Array(21).fill('fake'),active:null},{recent:['fake'],active:null},{recent:[],active:{key:'x',id:'fake'}},{recent:[],active:{key:7,id:'room-library-quiet'}}]){
+  g.questionState=state;assert.equal(restore(JSON.stringify(g)),null);
+ }
+});

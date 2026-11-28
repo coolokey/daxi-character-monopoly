@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "realWebgl": true,
+  "doubleResult": true,
+  "normalTiming": true,
+  "landOnce": true,
+  "reducedMotion": true,
+  "repeatRollCancelsSafely": true,
+  "mobileNoOverflow": true,
+  "disposeRemovesOverlay": true,
+  "webglFallback": true,
+  "errors": []
+}

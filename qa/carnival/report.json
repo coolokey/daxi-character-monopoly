@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:4174/",
+  "diceBeforeMovement": true,
+  "correctDoubleResult": true,
+  "diceCountLocked": true,
+  "realBgmAndCasperLand": true,
+  "fourPlayersDifferentSameRoom": true,
+  "activeQuestionSurvivesReload": true,
+  "questions": [
+    "room-classroom-extra-materials",
+    "room-classroom-extra-discussion",
+    "room-classroom-turn",
+    "room-classroom-exam-honesty"
+  ],
+  "errors": []
+}

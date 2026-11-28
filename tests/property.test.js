@@ -31,7 +31,7 @@ test('only the owner can decorate, charging once per tier with a cap',()=>{
 });
 test('ownership and decoration survive versioned save, old saves stay separate',()=>{
  const g=createGame(2);land(g,ROOMS[0].id);answerRoom(g,true);buyRoom(g,ROOMS[0].id);decorateRoom(g,ROOMS[0].id,'garden');
- assert.equal(SAVE_KEY,'daxi-kindness-v3');assert.deepEqual(restore(JSON.stringify(g)),g);assert.equal(restore(JSON.stringify({...g,version:2})),null);assert.equal(restore(JSON.stringify({...g,version:1})),null);
+ assert.equal(SAVE_KEY,'daxi-kindness-v4');assert.deepEqual(restore(JSON.stringify(g)),g);assert.equal(restore(JSON.stringify({...g,version:2})),null);assert.equal(restore(JSON.stringify({...g,version:1})),null);
  g.properties.constructor={owner:0,level:1,style:'garden'};assert.equal(restore(JSON.stringify(g)),null);
 });
 test('visitor fee is capped to available coins and never creates debt',()=>{

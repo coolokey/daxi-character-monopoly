@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:4174/",
+  "followWheel": true,
+  "followOrbit": true,
+  "rightPan": true,
+  "shiftPan": true,
+  "middleDragZoom": true,
+  "zoomLimits": true,
+  "noGameMutationFromCamera": true,
+  "resetAndTurnReset": true,
+  "birdMouseControls": true,
+  "noDragOrRightClickLandSelection": true,
+  "touchOrbitPinchPan": true,
+  "touchCancel": true,
+  "primaryLandClick": true,
+  "errors": []
+}

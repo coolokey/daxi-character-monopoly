@@ -8,7 +8,7 @@ test('completion rewards cannot be collected twice',()=>{const g=createGame(2);c
 test('hero selection enforces distinct valid characters',()=>{assert.throws(()=>createGame(1));assert.throws(()=>createGame(2,['basketball-ace','basketball-ace']));assert.throws(()=>createGame(2,['missing','track-sprinter']));assert.equal(createGame(4).players.length,4);});
 
 test('dice settings default to one and can select either legal count before rolling',()=>{
- const g=createGame(2);assert.equal(g.version,3);assert.equal(g.diceCount,1);assert.deepEqual(g.diceValues,[1]);assert.equal(g.dice,1);
+ const g=createGame(2);assert.equal(g.version,4);assert.equal(g.diceCount,1);assert.deepEqual(g.diceValues,[1]);assert.equal(g.dice,1);
  engine.setDiceCount(g,2);assert.equal(g.diceCount,2);assert.deepEqual(g.diceValues,[1,1]);assert.equal(g.dice,2);assert.equal(g.remaining,0);
  engine.setDiceCount(g,1);assert.equal(g.diceCount,1);assert.deepEqual(g.diceValues,[1]);assert.equal(g.dice,1);
  for(const count of [0,3,-1,1.5,'2',null])assert.throws(()=>engine.setDiceCount(g,count));
@@ -53,7 +53,7 @@ test('a double roll stops at the final tile instead of moving past the route',()
  assert.equal(steps,3);assert.equal(g.players[0].position,ROUTE.length-1);assert.equal(g.remaining,0);assert.equal(g.dice,12);assert.deepEqual(g.diceValues,[6,6]);assert.equal(g.phase,'end');
 });
 
-test('same-map version three saves without dice fields normalize without losing movement',()=>{
+test('same-map version four saves without dice fields normalize without losing movement',()=>{
  const g=createGame(2);roll(g,6);advance(g);delete g.diceCount;delete g.diceValues;
  const restored=restore(JSON.stringify(g));assert.ok(restored);assert.equal(restored.diceCount,1);assert.deepEqual(restored.diceValues,[6]);assert.equal(restored.remaining,5);assert.equal(restored.players[0].position,1);
  g.remaining=7;assert.equal(restore(JSON.stringify(g)),null);g.remaining=5;g.dice=12;assert.equal(restore(JSON.stringify(g)),null);

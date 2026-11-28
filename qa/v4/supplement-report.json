@@ -1,0 +1,59 @@
+{
+  "url": "http://127.0.0.1:4174/",
+  "diceLockedDuringAnimation": true,
+  "minimapCoversFullRoute": true,
+  "casperMedia": [
+    {
+      "event": "purchase",
+      "duration": 0.15,
+      "played": true
+    },
+    {
+      "event": "correct",
+      "duration": 1.484558,
+      "played": true
+    },
+    {
+      "event": "retry",
+      "duration": 3.411247,
+      "played": true
+    },
+    {
+      "event": "build",
+      "duration": 2.62551,
+      "played": true
+    },
+    {
+      "event": "upgrade",
+      "duration": 3.755737,
+      "played": true
+    },
+    {
+      "event": "card",
+      "duration": 3.798458,
+      "played": true
+    },
+    {
+      "event": "turn",
+      "duration": 1.693968,
+      "played": true
+    },
+    {
+      "event": "victory",
+      "duration": 3.599819,
+      "played": true
+    },
+    {
+      "event": "land",
+      "duration": 0.3,
+      "played": true
+    }
+  ],
+  "questionDownloadCount": 43,
+  "gradeGallery": true,
+  "specialGallery": true,
+  "gallerySingleAndSpin": true,
+  "mobileGalleryNoOverflow": true,
+  "webglFallbackPlayable": true,
+  "errors": []
+}

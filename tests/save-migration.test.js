@@ -15,7 +15,7 @@ test('v2 room identities survive a changed route and retain owned land and learn
  g.players[0].position=oldRoom;g.players[0].coins=837;g.players[0].stars=2;g.players[0].completed=[`room-${id}`];g.players[0].visited=['admin'];
  g.properties[id]={owner:0,level:2,style:'garden'};
  const next=run(g);
- assert.equal(next.version,3);assert.equal(ROUTE[next.players[0].position].roomId,id);assert.equal(next.players[0].coins,837);assert.equal(next.players[0].stars,2);assert.deepEqual(next.players[0].completed,g.players[0].completed);assert.deepEqual(next.properties,g.properties);assert.deepEqual(next.diceValues,[1]);assert.ok(restore(JSON.stringify(next)));
+ assert.equal(next.version,4);assert.equal(ROUTE[next.players[0].position].roomId,id);assert.equal(next.players[0].coins,837);assert.equal(next.players[0].stars,2);assert.deepEqual(next.players[0].completed,g.players[0].completed);assert.deepEqual(next.properties,g.properties);assert.deepEqual(next.diceValues,[1]);assert.ok(restore(JSON.stringify(next)));
  assert.equal(g.version,2);assert.equal(g.history.length,0);
 });
 

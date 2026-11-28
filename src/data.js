@@ -50,7 +50,8 @@ function pathBetween(a,b){
  for(let n=0;n<nodes.length;n++){let k=-1;for(let i=0;i<nodes.length;i++)if(!used.has(i)&&(k<0||distances[i]<distances[k]))k=i;if(k<0||!Number.isFinite(distances[k]))break;if(k===1){const route=[];for(let at=1;at!==undefined;at=previous[at])route.unshift(nodes[at]);return route;}used.add(k);for(let j=0;j<nodes.length;j++)if(j!==k&&!used.has(j)&&!blocked(nodes[k],nodes[j])){const d=distances[k]+Math.hypot(nodes[j].x-nodes[k].x,nodes[j].z-nodes[k].z);if(d<distances[j]){distances[j]=d;previous[j]=k;}}}
  throw Error('校園連接路線無法避開教室');
 }
-function connect(x,z,zone){const start=points.at(-1);if(!start)return;const path=pathBetween(start,{x,z});for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/8));for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;add(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}}}
+// Shorter transfer stretches: preserve the campus path while reducing filler stops.
+function connect(x,z,zone){const start=points.at(-1);if(!start)return;const path=pathBetween(start,{x,z});for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/13));for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;add(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}}}
 add(-43*MAP_SCALE,88*MAP_SCALE,'admin','start');
 for(const id of ['admin','grade8front','grade8mid','grade9','health','tech','art','multi','new7','gym','recycle']){
  const zone=ZONE_MAP[id];const order=[];for(let f=1;f<=zone.floors;f++){const row=zone.cells.filter(c=>c.floor===f);order.push(...(f%2?row:[...row].reverse()));}

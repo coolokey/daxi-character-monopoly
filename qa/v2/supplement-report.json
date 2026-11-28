@@ -1,0 +1,16 @@
+{
+  "cards": [
+    {
+      "kind": "chance",
+      "before": 600,
+      "after": 660
+    },
+    {
+      "kind": "destiny",
+      "before": 600,
+      "after": 590
+    }
+  ],
+  "fallback": true,
+  "errors": []
+}

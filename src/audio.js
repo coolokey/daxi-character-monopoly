@@ -1,11 +1,149 @@
-const audioNames={roll:'dice-shake-1',land:'dice-throw-1',card:'card-slide-1',click:'card-place-1',step:'chip-lay-1'};
-const pool={};let context;
-export function play(name,settings){
- if(settings.muted)return;
- try{
-  if(audioNames[name]){const a=pool[name]||(pool[name]=new Audio(`${import.meta.env.BASE_URL}audio/${audioNames[name]}.ogg`));a.currentTime=0;a.volume=(settings.volume??.45)*(name==='step'?.35:.8);a.play().catch(()=>{});return;}
-  context??=new (window.AudioContext||window.webkitAudioContext)();context.resume().catch(()=>{});
-  const notes=name==='success'?[523.25,659.25,783.99,1046.5]:[392,523.25];
-  notes.forEach((f,i)=>{const o=context.createOscillator(),gain=context.createGain();o.type='sine';o.frequency.value=f;gain.gain.setValueAtTime(0,context.currentTime+i*.09);gain.gain.linearRampToValueAtTime(.08*(settings.volume??.45),context.currentTime+i*.09+.015);gain.gain.exponentialRampToValueAtTime(.001,context.currentTime+i*.09+.28);o.connect(gain);gain.connect(context.destination);o.start(context.currentTime+i*.09);o.stop(context.currentTime+i*.09+.3);});
- }catch{/* Sound is optional; unsupported audio must not stop a turn. */}
+const audioNames = {
+  roll: 'dice-shake-1', land: 'dice-throw-1', card: 'card-slide-1',
+  click: 'card-place-1', step: 'chip-lay-1',
+};
+const base = import.meta.env?.BASE_URL ?? './';
+const pool = new Map();
+const activeEffects = new Set();
+const synthVoices = new Set();
+let context;
+let synthOutput;
+let music;
+let musicWanted = false;
+let current = { muted: false, volume: .45, musicVolume: .28 };
+
+function clamp(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value)) : fallback;
+}
+
+function updateSettings(settings = {}) {
+  current = {
+    muted: settings.muted ?? current.muted,
+    volume: clamp(settings.volume, current.volume),
+    musicVolume: clamp(settings.musicVolume, current.musicVolume),
+  };
+}
+
+function stopSynth() {
+  for (const oscillator of synthVoices) {
+    try { oscillator.stop(); } catch { /* It may already have ended. */ }
+  }
+  synthVoices.clear();
+}
+
+function silenceEffects() {
+  for (const audio of activeEffects) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+  activeEffects.clear();
+  stopSynth();
+}
+
+function resumeMusic() {
+  if (!musicWanted || current.muted || current.musicVolume === 0) return;
+  try {
+    music ??= new Audio(`${base}audio/kindness-parade.mp3`);
+    music.loop = true;
+    music.preload = 'auto';
+    music.volume = current.musicVolume * .56;
+    // Called directly by a start/unmute gesture. A rejected autoplay attempt is optional.
+    if (music.paused) music.play().catch(() => {});
+  } catch { /* Audio support must never prevent a game from starting. */ }
+}
+
+/** Start from the game's user-initiated start/resume button. */
+export function startMusic(settings = {}) {
+  updateSettings(settings);
+  musicWanted = true;
+  syncMusic(settings);
+}
+
+/** Apply settings immediately; call from the unmute gesture to resume playback. */
+export function syncMusic(settings = {}) {
+  updateSettings(settings);
+  if (music) {
+    music.volume = current.musicVolume * .56;
+    if (current.muted || current.musicVolume === 0 || !musicWanted) music.pause();
+  }
+  if (current.muted || current.volume === 0) silenceEffects();
+  for (const [name, audio] of pool) {
+    audio.volume = current.volume * (name === 'step' ? .35 : .8);
+  }
+  if (synthOutput) synthOutput.gain.value = current.muted ? 0 : current.volume;
+  resumeMusic();
+}
+
+/** Stop and rewind when leaving the game; changing volume does not restart it. */
+export function stopMusic() {
+  musicWanted = false;
+  if (music) {
+    music.pause();
+    music.currentTime = 0;
+  }
+  silenceEffects();
+}
+
+/** SFX volume and music volume are independent; at most three clips can overlap. */
+export function play(name, settings = {}) {
+  updateSettings(settings);
+  if (current.muted || current.volume === 0) {
+    silenceEffects();
+    return;
+  }
+  try {
+    if (audioNames[name]) {
+      let audio = pool.get(name);
+      if (!audio) {
+        audio = new Audio(`${base}audio/${audioNames[name]}.ogg`);
+        audio.addEventListener('ended', () => activeEffects.delete(audio));
+        pool.set(name, audio);
+      }
+      audio.pause();
+      audio.currentTime = 0;
+      activeEffects.delete(audio);
+      while (activeEffects.size >= 3) {
+        const oldest = activeEffects.values().next().value;
+        oldest.pause();
+        oldest.currentTime = 0;
+        activeEffects.delete(oldest);
+      }
+      audio.volume = current.volume * (name === 'step' ? .35 : .8);
+      activeEffects.add(audio);
+      audio.play().catch(() => activeEffects.delete(audio));
+      return;
+    }
+    if (name !== 'success') return;
+    const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!AudioContext) return;
+    context ??= new AudioContext();
+    context.resume().catch(() => {});
+    if (!synthOutput) {
+      synthOutput = context.createGain();
+      synthOutput.connect(context.destination);
+    }
+    synthOutput.gain.value = current.volume;
+    stopSynth();
+    [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      const start = context.currentTime + index * .09;
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(.08, start + .015);
+      envelope.gain.exponentialRampToValueAtTime(.001, start + .28);
+      oscillator.connect(envelope);
+      envelope.connect(synthOutput);
+      oscillator.onended = () => {
+        synthVoices.delete(oscillator);
+        oscillator.disconnect();
+        envelope.disconnect();
+      };
+      synthVoices.add(oscillator);
+      oscillator.start(start);
+      oscillator.stop(start + .3);
+    });
+  } catch { /* Sound is optional; unsupported audio must not stop a turn. */ }
 }

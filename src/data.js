@@ -1,3 +1,4 @@
+import SOURCE from './campus-source.json' with {type:'json'};
 export const ZONES = [
  {id:'admin',building:true,sourceId:'admin-front',name:'行政大樓',theme:'冰雪禮貌城',color:'#54cbe9',dark:'#2b80a7',x:-28,z:-21,style:'ice',tag:'體貼・禮貌',intro:'企鵝站長邀請你放輕腳步，也把關心留給別人。'},
  {id:'grade8front',building:true,sourceId:'grade8-front',name:'八年級南棟',theme:'糖果合作坊',color:'#ff9ac1',dark:'#be5480',x:-14,z:-21,style:'candy',tag:'合作・分工',intro:'糖果搬運隊需要的超能力，是一起把事情完成。'},
@@ -12,23 +13,56 @@ export const ZONES = [
  {id:'gym',building:true,sourceId:'gym-bld',name:'學生活動中心',theme:'陽光運動城',color:'#ffbc65',dark:'#a16a36',x:-29,z:25,style:'sports',tag:'公平・互助',intro:'真正精采的比賽，是每個人都有機會參加、努力並被鼓勵。'},
  {id:'track',building:false,name:'操場完整一圈',theme:'奇想運動嘉年華',color:'#f49579',dark:'#a15d55',x:8,z:27,style:'track',tag:'運動精神・合作',intro:'跑道沒有捷徑！一起經過叢林、冰雪、太空與海洋加油區。'}
 ];
-export const ZONE_MAP=Object.fromEntries(ZONES.map(z=>[z.id,z]));
-const points=[];
-function add(x,z,zone,type){points.push({x,z,zone,type:type||(['coin','chance','quest','coin','destiny','quest','build'][points.length%7])});}
-for(let i=0;i<=28;i++){const x=-35+i*2.5;add(x,-11,ZONES[Math.max(0,Math.min(4,Math.round((x+28)/14)))].id);}
-for(let i=1;i<=7;i++)add(35,-11+i*2.7,'health');
-for(let i=1;i<=28;i++){const x=35-i*2.5;add(x,7.9,ZONES[5+Math.max(0,Math.min(4,Math.round((28-x)/14)))].id);}
-for(let i=1;i<=5;i++)add(-35,7.9+i*3.1,'gym');
-for(let i=1;i<=8;i++)add(-35+i*2.75,23.4+(27-23.4)*i/8,'gym');
-export const TRACK_START=points.length;
-for(let i=0;i<=40;i++){const a=Math.PI+i/40*Math.PI*2;add(8+21*Math.cos(a),27+10.5*Math.sin(a),'track',i%10===0?'quest':undefined);}
-export const TRACK_END=points.length-1;
-add(-16,30,'track');add(-19,33,'track');add(-21,36,'track');add(-23,39,'track','finish');
+export const MAP_SCALE=1.8;
+export const CAMPUS_SOURCE=SOURCE;
+export const STADIUM={x:-84*MAP_SCALE,z:-25*MAP_SCALE,straight:25*MAP_SCALE,radius:30*MAP_SCALE};
+export const ROOMS=[];
 for(const zone of ZONES.filter(z=>z.building)){
- const candidates=points.map((p,i)=>({p,i,d:Math.hypot(p.x-zone.x,p.z-(zone.z+9))})).filter(v=>v.p.zone===zone.id);
- const closest=candidates.sort((a,b)=>a.d-b.d)[0];closest.p.checkpoint=zone.id;closest.p.type='quest';
+ const b=SOURCE.buildings.find(b=>b.id===zone.sourceId);zone.x=(b.bounds.x0+b.bounds.x1)/2*MAP_SCALE;zone.z=(b.bounds.z0+b.bounds.z1)/2*MAP_SCALE;
+ zone.name=b.name.replace(/\s*\/\s*/g,'・');zone.floors=b.floors;zone.horizontal=b.width>=b.depth;zone.rooms=[];zone.cells=[];
+ zone.columns=Math.max(...Array.from({length:b.floors},(_,i)=>b.rooms.filter(r=>r.floor===i+1).length));
+ for(let f=1;f<=b.floors;f++){
+  const list=b.rooms.filter(r=>r.floor===f).sort((a,c)=>zone.horizontal?a.sourceCenter.x-c.sourceCenter.x:a.sourceCenter.z-c.sourceCenter.z);
+  for(const [j,r]of list.entries()){
+   const along=(j-(zone.columns-1)/2)*6.2,across=(f-(b.floors+1)/2)*6.2;
+   const room={...r,code:r.spaceCode,zone:zone.id,x:zone.x+(zone.horizontal?along:across),z:zone.z+(zone.horizontal?across:along),price:80+f*10,sourceCenter:r.sourceCenter};
+   ROOMS.push(room);zone.rooms.push(room.id);
+  }
+  for(let j=0;j<zone.columns;j++){const along=(j-(zone.columns-1)/2)*6.2,across=(f-(b.floors+1)/2)*6.2;zone.cells.push({floor:f,x:zone.x+(zone.horizontal?along:across),z:zone.z+(zone.horizontal?across:along),roomId:list[j]?.id});}
+ }
+ const group=ROOMS.filter(r=>r.zone===zone.id);zone.width=Math.max(...group.map(r=>r.x))-Math.min(...group.map(r=>r.x))+11;zone.depth=Math.max(...group.map(r=>r.z))-Math.min(...group.map(r=>r.z))+11;
 }
-points[0].type='start';points[TRACK_START].checkpoint='track';
+Object.assign(ZONES.find(z=>z.id==='track'),{x:STADIUM.x,z:STADIUM.z});
+export const ZONE_MAP=Object.fromEntries(ZONES.map(z=>[z.id,z]));
+export const ROOM_MAP=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
+const points=[];
+function add(x,z,zone,type,more={}){points.push({x,z,zone,type:type||(['coin','chance','quest','coin','destiny','coin'][points.length%6]),...more});}
+const obstacles=ZONES.filter(z=>z.building).map(z=>({x0:Math.min(...z.cells.map(c=>c.x))-5.5,x1:Math.max(...z.cells.map(c=>c.x))+5.5,z0:Math.min(...z.cells.map(c=>c.z))-5.5,z1:Math.max(...z.cells.map(c=>c.z))+5.5}));
+function blocked(a,b){return obstacles.some(r=>{let lo=0,hi=1;for(const axis of ['x','z']){const delta=b[axis]-a[axis],min=r[axis+'0'],max=r[axis+'1'];if(Math.abs(delta)<1e-8){if(a[axis]<min||a[axis]>max)return false;}else{let s=(min-a[axis])/delta,t=(max-a[axis])/delta;if(s>t)[s,t]=[t,s];lo=Math.max(lo,s);hi=Math.min(hi,t);if(lo>hi)return false;}}return true;});}
+function pathBetween(a,b){
+ if(!blocked(a,b))return[a,b];const nodes=[a,b,...obstacles.flatMap(r=>[{x:r.x0-.4,z:r.z0-.4},{x:r.x0-.4,z:r.z1+.4},{x:r.x1+.4,z:r.z0-.4},{x:r.x1+.4,z:r.z1+.4}])].filter((p,i)=>i<2||!obstacles.some(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1));
+ const distances=nodes.map(()=>Infinity),previous=[],used=new Set();distances[0]=0;
+ for(let n=0;n<nodes.length;n++){let k=-1;for(let i=0;i<nodes.length;i++)if(!used.has(i)&&(k<0||distances[i]<distances[k]))k=i;if(k<0||!Number.isFinite(distances[k]))break;if(k===1){const route=[];for(let at=1;at!==undefined;at=previous[at])route.unshift(nodes[at]);return route;}used.add(k);for(let j=0;j<nodes.length;j++)if(j!==k&&!used.has(j)&&!blocked(nodes[k],nodes[j])){const d=distances[k]+Math.hypot(nodes[j].x-nodes[k].x,nodes[j].z-nodes[k].z);if(d<distances[j]){distances[j]=d;previous[j]=k;}}}
+ throw Error('校園連接路線無法避開教室');
+}
+function connect(x,z,zone){const start=points.at(-1);if(!start)return;const path=pathBetween(start,{x,z});for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/8));for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;add(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}}}
+add(-43*MAP_SCALE,88*MAP_SCALE,'admin','start');
+for(const id of ['admin','grade8front','grade8mid','grade9','health','tech','art','multi','new7','gym','recycle']){
+ const zone=ZONE_MAP[id];const order=[];for(let f=1;f<=zone.floors;f++){const row=zone.cells.filter(c=>c.floor===f);order.push(...(f%2?row:[...row].reverse()));}
+ const first=order[0],entry={x:first.x-(zone.horizontal?8:0),z:first.z-(zone.horizontal?0:8)};connect(entry.x,entry.z,zone.id);add(entry.x,entry.z,zone.id,'coin');
+ for(const [i,r]of order.entries())add(r.x,r.z,zone.id,r.roomId?'room':'coin',{...(r.roomId?{roomId:r.roomId}:{}),...(i===0?{checkpoint:zone.id}:{})});
+ const last=order.at(-1),direction=zone.floors%2?1:-1;add(last.x+(zone.horizontal?8*direction:0),last.z+(zone.horizontal?0:8*direction),zone.id,'coin');
+}
+connect(-255,STADIUM.z,'track');add(-255,STADIUM.z,'track','chance');
+export const TRACK_START=points.length;
+for(let i=0;i<=48;i++){
+ const a=Math.PI+i/48*Math.PI*2;
+ const x=STADIUM.x+Math.cos(a)*(STADIUM.straight+STADIUM.radius),z=STADIUM.z+Math.sin(a)*STADIUM.radius;
+ add(x,z,'track',i%12===0?'quest':undefined,i===0?{checkpoint:'track'}:{});
+}
+export const TRACK_END=points.length-1;
+connect(STADIUM.x-80,70,'track');add(STADIUM.x-80,70,'track','finish');
 export const ROUTE=points.map((p,i)=>({...p,index:i}));
-export const AVATARS=[{name:'勇氣小狐',color:'#f47a48',hat:'fox'},{name:'合作小熊',color:'#5aafcf',hat:'bear'},{name:'關懷小兔',color:'#c18ae2',hat:'rabbit'},{name:'誠實小蛙',color:'#74b879',hat:'frog'}];
-export const TILE_LABELS={start:'啟程',coin:'補給',chance:'機會',destiny:'命運',quest:'行動',build:'建設',finish:'慶典'};
+export const AVATARS=[{name:'溪羽',heroId:'basketball-ace',color:'#f47a48'},{name:'崁迅',heroId:'track-sprinter',color:'#5aafcf'},{name:'桃樂',heroId:'street-dancer',color:'#c18ae2'},{name:'嵙森',heroId:'nature-researcher',color:'#74b879'}];
+export const TILE_LABELS={start:'啟程',coin:'補給',chance:'機會',destiny:'命運',quest:'行動',room:'教室土地',finish:'慶典'};
+export const DECORATIONS=[{id:'garden',name:'花園小天地',description:'花盆、綠樹與休憩座椅',color:'#75b583'},{id:'library',name:'閱讀分享角',description:'書架、閱讀桌與知識看板',color:'#679fc5'},{id:'studio',name:'創作夢工坊',description:'畫架、展示臺與彩色裝飾',color:'#b38ace'}];

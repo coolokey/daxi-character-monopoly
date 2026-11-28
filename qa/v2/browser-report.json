@@ -1,0 +1,39 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "errors": [],
+  "fullscreenRequestSucceeded": true,
+  "realBgmPlayback": true,
+  "bgmMuteResume": true,
+  "heroCount": 12,
+  "fourPlayerSelection": true,
+  "thirdPersonDefault": true,
+  "birdToggle": true,
+  "turnResetsFollow": true,
+  "wrongAnswerRetry": true,
+  "buyThenDecorate": true,
+  "propertySaveRestore": true,
+  "mobileOverflow": false,
+  "rooms": 95,
+  "routeTiles": 370,
+  "fullGame": {
+    "room": 14,
+    "quest": 2,
+    "card": 0,
+    "bought": 14,
+    "turns": 124
+  },
+  "players": [
+    {
+      "name": "玩家 1",
+      "position": 369,
+      "visited": 12,
+      "trackComplete": true
+    },
+    {
+      "name": "玩家 2",
+      "position": 369,
+      "visited": 12,
+      "trackComplete": true
+    }
+  ]
+}

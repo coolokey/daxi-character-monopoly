@@ -1,0 +1,1333 @@
+{
+  "source": "https://coolokey.github.io/daxi-campus-map/proposal/campus/campus-explorer/index.html?build=8bd36601b4d9",
+  "checked": "2026-11-28",
+  "buildings": [
+    {
+      "id": "gym-bld",
+      "name": "學生活動中心 / 體育館",
+      "x": -80,
+      "z": 58,
+      "width": 34,
+      "depth": 36,
+      "floors": 2,
+      "bounds": {
+        "x0": -97,
+        "x1": -55.7,
+        "z0": 40,
+        "z1": 76
+      },
+      "rooms": [
+        {
+          "id": "gym",
+          "name": "活動中心大禮堂",
+          "floor": 1,
+          "spaceCode": "GYM-1",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": -85,
+            "z": 58,
+            "y": 0
+          }
+        },
+        {
+          "id": "fire-room",
+          "name": "消防機房",
+          "floor": 1,
+          "spaceCode": "GYM-F",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -77.25,
+            "z": 74.25,
+            "y": 0
+          }
+        },
+        {
+          "id": "weight-room",
+          "name": "活動中心入口大廳／桌球區",
+          "floor": 1,
+          "spaceCode": "GYM-2",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": -69.4,
+            "z": 58,
+            "y": 0
+          }
+        },
+        {
+          "id": "gym-balcony",
+          "name": "活動中心階梯看台",
+          "floor": 2,
+          "spaceCode": "GYM-3",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": -71.5,
+            "z": 58,
+            "y": 3.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "recycle-bld",
+      "name": "資源回收室",
+      "x": -106,
+      "z": 58,
+      "width": 14,
+      "depth": 16,
+      "floors": 1,
+      "bounds": {
+        "x0": -113,
+        "x1": -99,
+        "z0": 50,
+        "z1": 66
+      },
+      "rooms": [
+        {
+          "id": "recycling",
+          "name": "資源回收室",
+          "floor": 1,
+          "spaceCode": "REC-1",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -107.4,
+            "z": 58,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "admin-front",
+      "name": "行政大樓",
+      "x": -21,
+      "z": 28.5,
+      "width": 10,
+      "depth": 26,
+      "floors": 3,
+      "bounds": {
+        "x0": -26,
+        "x1": 4.100000000000001,
+        "z0": 15.5,
+        "z1": 43.5
+      },
+      "rooms": [
+        {
+          "id": "admin-g89-staff",
+          "name": "八、九年級導師室（西側）",
+          "floor": 1,
+          "spaceCode": "ADM-F-1W",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.75,
+            "z": 35.7,
+            "y": 0
+          }
+        },
+        {
+          "id": "admin-g89-staff-east",
+          "name": "八、九年級導師室（東側）",
+          "floor": 1,
+          "spaceCode": "ADM-F-1E",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 36.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "student-affairs",
+          "name": "學務處",
+          "floor": 1,
+          "spaceCode": "ADM-B-1W",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.75,
+            "z": 18.1,
+            "y": 0
+          }
+        },
+        {
+          "id": "admin-reception-1f",
+          "name": "會客室",
+          "floor": 1,
+          "spaceCode": "ADM-B-1E1",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 17.6,
+            "y": 0
+          }
+        },
+        {
+          "id": "coach-room",
+          "name": "教練室",
+          "floor": 1,
+          "spaceCode": "ADM-B-1E2",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 21.8,
+            "y": 0
+          }
+        },
+        {
+          "id": "principal",
+          "name": "校長室",
+          "floor": 2,
+          "spaceCode": "ADM-F-2W",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.75,
+            "z": 37.8,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "reception",
+          "name": "油印室",
+          "floor": 2,
+          "spaceCode": "ADM-F-2C",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.75,
+            "z": 34.2,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "academic",
+          "name": "教務處",
+          "floor": 2,
+          "spaceCode": "ADM-F-2E",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 36.5,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "general",
+          "name": "總務處",
+          "floor": 2,
+          "spaceCode": "ADM-B-2W",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.75,
+            "z": 18.1,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "personnel-accounting",
+          "name": "人事室",
+          "floor": 2,
+          "spaceCode": "ADM-B-2E",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 18.1,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "accounting",
+          "name": "會計室",
+          "floor": 2,
+          "spaceCode": "ADM-B-2A",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -9.5,
+            "z": 22.3,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "lang-lab",
+          "name": "語言教室",
+          "floor": 3,
+          "spaceCode": "ADM-F-3W",
+          "cat": "special",
+          "sourceCenter": {
+            "x": -19.6,
+            "z": 18.1,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "spec-staff-3",
+          "name": "專任辦公室三",
+          "floor": 3,
+          "spaceCode": "ADM-F-3E",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -19.6,
+            "z": 36.21875,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "spec-staff-back",
+          "name": "專任辦公室",
+          "floor": 3,
+          "spaceCode": "ADM-B-3W",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -8.1,
+            "z": 19.86842105263158,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "teacher-study",
+          "name": "教師研習中心",
+          "floor": 3,
+          "spaceCode": "ADM-B-3E",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": -8.1,
+            "z": 36.85087719298246,
+            "y": 7.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "health-bld",
+      "name": "健康中心 / 合作社棟",
+      "x": 12,
+      "z": -4,
+      "width": 28,
+      "depth": 9,
+      "floors": 2,
+      "bounds": {
+        "x0": -2,
+        "x1": 26,
+        "z0": -8.5,
+        "z1": 0.5
+      },
+      "rooms": [
+        {
+          "id": "health",
+          "name": "健康中心",
+          "floor": 1,
+          "spaceCode": "511",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 3,
+            "z": -2.6,
+            "y": 0
+          }
+        },
+        {
+          "id": "coop",
+          "name": "員生合作社",
+          "floor": 1,
+          "spaceCode": "512",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 13,
+            "z": -2.6,
+            "y": 0
+          }
+        },
+        {
+          "id": "pe-office",
+          "name": "檔案室（521）",
+          "floor": 2,
+          "spaceCode": "521",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": 3,
+            "z": -2.6,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "pe-storage",
+          "name": "檔案室（522）",
+          "floor": 2,
+          "spaceCode": "522",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": 13,
+            "z": -2.6,
+            "y": 3.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "grade8-front",
+      "name": "八年級教學棟 (南棟)",
+      "x": 16,
+      "z": 60,
+      "width": 44,
+      "depth": 10,
+      "floors": 3,
+      "bounds": {
+        "x0": -6,
+        "x1": 38,
+        "z0": 55,
+        "z1": 65
+      },
+      "rooms": [
+        {
+          "id": "kindergarten",
+          "name": "非營利幼兒園",
+          "floor": 1,
+          "spaceCode": "411–414",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 16,
+            "z": 61.4,
+            "y": 0
+          }
+        },
+        {
+          "id": "807",
+          "name": "807 教室",
+          "floor": 2,
+          "spaceCode": "421",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 5.5,
+            "z": 61.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "801",
+          "name": "801 教室",
+          "floor": 2,
+          "spaceCode": "422",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 12.5,
+            "z": 61.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "802",
+          "name": "802 教室",
+          "floor": 2,
+          "spaceCode": "423",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 19.5,
+            "z": 61.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "803",
+          "name": "803 教室",
+          "floor": 2,
+          "spaceCode": "424",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 26.5,
+            "z": 61.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "woodwork-front",
+          "name": "本土語教室",
+          "floor": 3,
+          "spaceCode": "431",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 5.5,
+            "z": 61.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "806",
+          "name": "806 教室",
+          "floor": 3,
+          "spaceCode": "432",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 12.5,
+            "z": 61.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "808",
+          "name": "808 教室",
+          "floor": 3,
+          "spaceCode": "433",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 19.5,
+            "z": 61.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "boardgame",
+          "name": "桌遊教室",
+          "floor": 3,
+          "spaceCode": "434",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 26.5,
+            "z": 61.4,
+            "y": 7.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "grade9-back",
+      "name": "九年級教學棟",
+      "x": 7.5,
+      "z": 28.5,
+      "width": 12,
+      "depth": 26,
+      "floors": 3,
+      "bounds": {
+        "x0": 1.5,
+        "x1": 13.5,
+        "z0": 15.5,
+        "z1": 52.5
+      },
+      "rooms": [
+        {
+          "id": "906",
+          "name": "906 教室",
+          "floor": 1,
+          "spaceCode": "213",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 19.833333333333332,
+            "y": 0
+          }
+        },
+        {
+          "id": "907",
+          "name": "907 教室",
+          "floor": 1,
+          "spaceCode": "212",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 28.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "908",
+          "name": "908 教室",
+          "floor": 1,
+          "spaceCode": "211",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 37.166666666666664,
+            "y": 0
+          }
+        },
+        {
+          "id": "g9-clubs",
+          "name": "社團教室",
+          "floor": 2,
+          "spaceCode": "223",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 19.833333333333332,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "904",
+          "name": "904 教室",
+          "floor": 2,
+          "spaceCode": "222",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 28.5,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "905",
+          "name": "905 教室",
+          "floor": 2,
+          "spaceCode": "221",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 37.166666666666664,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "901",
+          "name": "901 教室",
+          "floor": 3,
+          "spaceCode": "233",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 19.833333333333332,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "902",
+          "name": "902 教室",
+          "floor": 3,
+          "spaceCode": "232",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 28.5,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "903",
+          "name": "903 教室",
+          "floor": 3,
+          "spaceCode": "231",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 8.9,
+            "z": 37.166666666666664,
+            "y": 7.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "grade8-mid",
+      "name": "八年級中棟 / 專科棟",
+      "x": 28,
+      "z": 32,
+      "width": 13,
+      "depth": 46,
+      "floors": 3,
+      "bounds": {
+        "x0": 21.5,
+        "x1": 34.5,
+        "z0": 9,
+        "z1": 55
+      },
+      "rooms": [
+        {
+          "id": "mid-315",
+          "name": "體育器材室",
+          "floor": 1,
+          "spaceCode": "315",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 12.486238532110093,
+            "y": 0
+          }
+        },
+        {
+          "id": "wood-craft-206",
+          "name": "輕艇隊訓練室",
+          "floor": 1,
+          "spaceCode": "314",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 19.458715596330272,
+            "y": 0
+          }
+        },
+        {
+          "id": "909",
+          "name": "909 教室",
+          "floor": 1,
+          "spaceCode": "313",
+          "cat": "grade9",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 26.431192660550458,
+            "y": 0
+          }
+        },
+        {
+          "id": "woodwork-1",
+          "name": "木藝教室",
+          "floor": 1,
+          "spaceCode": "312",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 33.40366972477064,
+            "y": 0
+          }
+        },
+        {
+          "id": "mid-311",
+          "name": "木藝教室",
+          "floor": 1,
+          "spaceCode": "311",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 40.37614678899082,
+            "y": 0
+          }
+        },
+        {
+          "id": "mid-325",
+          "name": "志工／校友辦公室",
+          "floor": 2,
+          "spaceCode": "325",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 12.486238532110093,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "mid-324",
+          "name": "訓育組備用器材室",
+          "floor": 2,
+          "spaceCode": "324",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 19.458715596330272,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "math-research",
+          "name": "教學設備器材室",
+          "floor": 2,
+          "spaceCode": "323",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 26.431192660550458,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "805",
+          "name": "805 教室",
+          "floor": 2,
+          "spaceCode": "322",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 33.40366972477064,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "804",
+          "name": "804 教室",
+          "floor": 2,
+          "spaceCode": "321",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 40.37614678899082,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "native-lang",
+          "name": "生涯發展教室",
+          "floor": 3,
+          "spaceCode": "335",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 12.486238532110093,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "drama-room",
+          "name": "表藝教室",
+          "floor": 3,
+          "spaceCode": "333–334",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 22.944954128440365,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "inter-disc",
+          "name": "教材製作室",
+          "floor": 3,
+          "spaceCode": "332",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 33.403669724770644,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "809",
+          "name": "809 教室",
+          "floor": 3,
+          "spaceCode": "331",
+          "cat": "grade8",
+          "sourceCenter": {
+            "x": 29.4,
+            "z": 40.37614678899082,
+            "y": 7.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "new-grade7",
+      "name": "七年級新大樓與特教園地",
+      "x": 80,
+      "z": -58,
+      "width": 46,
+      "depth": 14,
+      "floors": 3,
+      "bounds": {
+        "x0": 55.4,
+        "x1": 103,
+        "z0": -65,
+        "z1": -48
+      },
+      "rooms": [
+        {
+          "id": "709",
+          "name": "709 體育班",
+          "floor": 1,
+          "spaceCode": "A12",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 87,
+            "z": -62.4,
+            "y": 0
+          }
+        },
+        {
+          "id": "701",
+          "name": "701 教室",
+          "floor": 1,
+          "spaceCode": "A13",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 92.33333333333333,
+            "z": -62.4,
+            "y": 0
+          }
+        },
+        {
+          "id": "resource-room",
+          "name": "資源班 3／4 教室",
+          "floor": 1,
+          "spaceCode": "A14",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -59.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "sped-leader",
+          "name": "特教教室",
+          "floor": 1,
+          "spaceCode": "A15",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -51,
+            "y": 0
+          }
+        },
+        {
+          "id": "new7-meeting",
+          "name": "新大樓會議室",
+          "floor": 1,
+          "spaceCode": "MEET-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 64,
+            "z": -61,
+            "y": 0
+          }
+        },
+        {
+          "id": "math-lab",
+          "name": "家長會辦公室",
+          "floor": 2,
+          "spaceCode": "A21",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 81.66666666666667,
+            "z": -62.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "702",
+          "name": "702 教室",
+          "floor": 2,
+          "spaceCode": "A22",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 87,
+            "z": -62.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "703",
+          "name": "703 教室",
+          "floor": 2,
+          "spaceCode": "A23",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 92.33333333333333,
+            "z": -62.4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "704",
+          "name": "704 教室",
+          "floor": 2,
+          "spaceCode": "A24",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -59.5,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "705",
+          "name": "705 教室",
+          "floor": 2,
+          "spaceCode": "A25",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -51,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "sped-classroom",
+          "name": "教師會辦公室",
+          "floor": 3,
+          "spaceCode": "A31",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 81.66666666666667,
+            "z": -62.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "706",
+          "name": "706 質數研究室",
+          "floor": 3,
+          "spaceCode": "A32",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 87,
+            "z": -62.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "707",
+          "name": "707 教室",
+          "floor": 3,
+          "spaceCode": "A33",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 92.33333333333333,
+            "z": -62.4,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "708",
+          "name": "708 教室",
+          "floor": 3,
+          "spaceCode": "A34",
+          "cat": "grade7",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -59.5,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "new7-staff",
+          "name": "導師室",
+          "floor": 3,
+          "spaceCode": "A35",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 100.4,
+            "z": -51,
+            "y": 7.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "multi-building",
+      "name": "綜合大樓 / 圖書館",
+      "x": 74,
+      "z": -23,
+      "width": 32,
+      "depth": 34,
+      "floors": 2,
+      "bounds": {
+        "x0": 58,
+        "x1": 103,
+        "z0": -46,
+        "z1": -6
+      },
+      "rooms": [
+        {
+          "id": "food-classroom",
+          "name": "餐飲教室",
+          "floor": 1,
+          "spaceCode": "615",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 69,
+            "z": -36.9,
+            "y": 0
+          }
+        },
+        {
+          "id": "library",
+          "name": "圖書室",
+          "floor": 1,
+          "spaceCode": "611",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 69,
+            "z": -9.1,
+            "y": 0
+          }
+        },
+        {
+          "id": "history-room",
+          "name": "校史室",
+          "floor": 1,
+          "spaceCode": "HST-1",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 99.5,
+            "z": -43.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "sped-614",
+          "name": "特教班",
+          "floor": 1,
+          "spaceCode": "614",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 85.6,
+            "z": -25,
+            "y": 0
+          }
+        },
+        {
+          "id": "sped-office",
+          "name": "特教辦公室",
+          "floor": 1,
+          "spaceCode": "613",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 85.6,
+            "z": -23,
+            "y": 0
+          }
+        },
+        {
+          "id": "sped-612",
+          "name": "資源班 1／2",
+          "floor": 1,
+          "spaceCode": "612",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 85.6,
+            "z": -21,
+            "y": 0
+          }
+        },
+        {
+          "id": "large-computer",
+          "name": "大電腦教室",
+          "floor": 2,
+          "spaceCode": "621",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 61.666666666666664,
+            "z": -9.1,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "multi-622",
+          "name": "資訊機房",
+          "floor": 2,
+          "spaceCode": "622",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 69,
+            "z": -9.1,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "it-server",
+          "name": "諮商會議室",
+          "floor": 2,
+          "spaceCode": "623",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 76.33333333333333,
+            "z": -9.1,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "collab-conf",
+          "name": "輔導室",
+          "floor": 2,
+          "spaceCode": "624",
+          "cat": "admin",
+          "sourceCenter": {
+            "x": 85.6,
+            "z": -21.5,
+            "y": 3.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "tech-building",
+      "name": "科技館",
+      "x": 74,
+      "z": 19,
+      "width": 28,
+      "depth": 36,
+      "floors": 2,
+      "bounds": {
+        "x0": 60,
+        "x1": 88,
+        "z0": 1,
+        "z1": 37
+      },
+      "rooms": [
+        {
+          "id": "audiovisual-1f",
+          "name": "視聽教室",
+          "floor": 1,
+          "spaceCode": "TC-NW-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 4,
+            "y": 0
+          }
+        },
+        {
+          "id": "life-tech-1",
+          "name": "生科教室一",
+          "floor": 1,
+          "spaceCode": "TC-N-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 10,
+            "y": 0
+          }
+        },
+        {
+          "id": "tech-sw-1",
+          "name": "生物實驗室",
+          "floor": 1,
+          "spaceCode": "TC-SW-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 16,
+            "y": 0
+          }
+        },
+        {
+          "id": "life-tech-2",
+          "name": "生科教室二",
+          "floor": 1,
+          "spaceCode": "TC-NE-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 62.6,
+            "z": 23.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "computer-lab-1",
+          "name": "電腦教室一",
+          "floor": 1,
+          "spaceCode": "TC-SE-1",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 62.6,
+            "z": 32.5,
+            "y": 0
+          }
+        },
+        {
+          "id": "tech-nw-2",
+          "name": "科中辦公室／自造中心辦公室",
+          "floor": 2,
+          "spaceCode": "TC-NW-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 4,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "physics-lab",
+          "name": "理化實驗室",
+          "floor": 2,
+          "spaceCode": "TC-N-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 10,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "maker-lab",
+          "name": "科技智慧教室",
+          "floor": 2,
+          "spaceCode": "TC-SW-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 78,
+            "z": 16,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "tech-smart",
+          "name": "科技創作教室",
+          "floor": 2,
+          "spaceCode": "TC-NE-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 62.6,
+            "z": 23.5,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "computer-lab-2",
+          "name": "電腦教室二",
+          "floor": 2,
+          "spaceCode": "TC-SE-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 62.6,
+            "z": 32.5,
+            "y": 3.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "art-building",
+      "name": "藝術館",
+      "x": 64,
+      "z": 45.8,
+      "width": 11.2,
+      "depth": 12.8,
+      "floors": 4,
+      "bounds": {
+        "x0": 58.4,
+        "x1": 69.6,
+        "z0": 39.4,
+        "z1": 52.199999999999996
+      },
+      "rooms": [
+        {
+          "id": "broadwood",
+          "name": "樂活教室",
+          "floor": 1,
+          "spaceCode": "ART-1",
+          "cat": "sports",
+          "sourceCenter": {
+            "x": 68,
+            "z": 45.8,
+            "y": 0
+          }
+        },
+        {
+          "id": "music-2f",
+          "name": "音樂教室（第一音樂教室）",
+          "floor": 2,
+          "spaceCode": "ART-2",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 68,
+            "z": 45.8,
+            "y": 3.6
+          }
+        },
+        {
+          "id": "music-3f",
+          "name": "音樂教室（第二音樂教室）",
+          "floor": 3,
+          "spaceCode": "ART-3",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 68,
+            "z": 45.8,
+            "y": 7.2
+          }
+        },
+        {
+          "id": "art-4f",
+          "name": "美術教室",
+          "floor": 4,
+          "spaceCode": "ART-4",
+          "cat": "special",
+          "sourceCenter": {
+            "x": 68,
+            "z": 45.8,
+            "y": 10.8
+          }
+        }
+      ]
+    }
+  ]
+}

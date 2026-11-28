@@ -5,26 +5,26 @@
   <header class="topbar">
    <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園大富翁 · KINDNESS ADVENTURE</small></span></a>
    <div class="edition"><span class="spark">✦</span> 一起玩，把友善變成日常。</div>
-   <nav aria-label="遊戲工具"><button id="guide-btn" class="tool">玩法</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="sound-btn" class="tool" aria-label="音效設定">音效：開</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
+   <nav aria-label="遊戲工具"><button id="guide-btn" class="tool">玩法</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
   </header>
   <main class="game-layout">
    <section class="board-area" aria-label="校園立體棋盤">
-    <div class="map-heading"><span class="eyebrow">DAXI CAMPUS WONDERLAND</span><h1>每一步，<br>都有好事發生<span>。</span></h1><p>11 座特色校舍 × 操場環遊 × 友善行動</p></div>
+    <div class="map-heading"><span class="eyebrow">DAXI CAMPUS WONDERLAND · 2.0</span><h1>我的校園，<br>我的奇妙土地<span>。</span></h1><p>原校園配置 × 95 個空間 × 答題購地布置</p></div><div id="view-label" class="view-label">鳥瞰地圖・查看全校土地</div>
     <canvas id="board" aria-label="可拖曳旋轉、縮放的立體校園棋盤；角色沿固定路線移動"></canvas>
     <div id="fallback" class="fallback" hidden><p>這台裝置無法顯示立體場景，已切換成可玩的路線版。</p><div id="route-list"></div></div>
     <div class="map-legend"><span><i class="legend-dot chance"></i>機會</span><span><i class="legend-dot destiny"></i>命運</span><span><i class="legend-dot action"></i>行動</span><span><i class="legend-dot gold"></i>金幣</span></div>
-    <div class="map-controls"><button id="zoom-in" aria-label="放大棋盤">＋</button><button id="zoom-out" aria-label="縮小棋盤">－</button><button id="home-view" aria-label="恢復全景">全景</button><button id="focus-btn">跟上角色</button></div>
-    <div class="map-footnote">原創校園主題棋盤・配置為遊戲化示意</div>
+    <div class="map-controls"><button id="zoom-in" aria-label="放大棋盤">＋</button><button id="zoom-out" aria-label="縮小棋盤">－</button><button id="home-view" aria-label="恢復全景">鳥瞰地圖</button><button id="focus-btn">角色視角</button></div><button id="minimap" class="minimap" aria-label="開啟校園鳥瞰地圖"></button>
+    <div class="map-footnote">依 115 校園資料平面展開・虛擬土地棋盤</div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
    </section>
    <aside class="control-panel" aria-label="回合控制">
-    <div class="panel-title"><span class="eyebrow">LET’S MAKE A LITTLE DIFFERENCE</span><span class="version-pill">初版體驗</span></div>
+    <div class="panel-title"><span class="eyebrow">BUILD A KINDER CAMPUS · V2</span><button id="properties-btn" class="version-pill">教室土地簿</button></div>
     <div class="turn-header"><span id="turn-number">準備啟程</span><span id="phase-label">同機多人桌遊</span></div>
     <div id="active-player" class="active-player"></div>
     <div id="current-zone" class="current-zone"></div>
     <button id="roll-btn" class="roll-button"><span id="dice" class="dice" aria-hidden="true"><i></i></span><span><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small></span><span class="roll-spark">✦</span></button>
     <button id="build-btn" class="build-button" hidden>40 金幣 · 建設共用補給站</button>
-    <div class="shared-goal"><div><span>友善校園共同建設</span><b id="shared-count">0／11</b></div><div class="meter"><i id="shared-meter"></i></div><p>每一座補給站，都能照顧經過的夥伴。</p></div>
+    <div class="shared-goal"><div><span>校園土地開拓紀錄</span><b id="shared-count">0／95</b></div><div class="meter"><i id="shared-meter"></i></div><p>停格答題取得資格，買下土地再自由布置。</p></div>
     <div class="journal-heading"><h2>冒險小記</h2><button id="history-btn">查看紀錄</button></div><div id="recent-log" class="recent-log"></div>
     <div class="panel-footer"><span>不比誰最乖，一起練習更好的行動。</span><button id="learning-btn">教學與素材來源</button></div>
    </aside>

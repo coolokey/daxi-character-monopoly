@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,STADIUM,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
 import {createCharacter,animateCharacter,HEROES} from './characters.js';
-import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput} from './camera-controls.js';
+import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput,routeHeading,createFollowRig,snapFollowRig,stepFollowRig} from './camera-controls.js';
 import {createRoomBuilding} from './buildings.js';
 import {addCampusScenery} from './scene-scenery.js';
 import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
@@ -30,8 +30,10 @@ function classroomTexture(room,zone){return canvasTexture((ctx,w,h)=>{ctx.fillSt
 export function createScene(canvas,onSelect,settings,onScenerySelect){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setClearColor('#b4e1e7');renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene();scene.fog=new T.Fog('#c3e6df',220,640);scene.add(new T.HemisphereLight('#fff8e8','#6d9c82',1.5));const sun=new T.DirectionalLight('#fff2d7',2.1);sun.position.set(-120,240,140);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-280,right:280,top:250,bottom:-250,near:5,far:650});sun.shadow.normalBias=.12;scene.add(sun);
- const bird=new T.OrthographicCamera(-300,300,220,-220,.1,1600);bird.position.set(-220*S,410*S,420*S);const follow=new T.PerspectiveCamera(48,1,.1,1000);let camera=bird,mode='bird',active=0,currentGame=null,snapCamera=true,disposed=false,frame;
- const followState=createCameraState();let input;
+ const bird=new T.OrthographicCamera(-300,300,220,-220,.1,1600);bird.position.set(-220*S,410*S,420*S);const follow=new T.PerspectiveCamera(48,1,.1,1000);let camera=bird,mode='bird',active=0,currentGame=null,alignCamera=true,snapSubjectOnly=false,disposed=false,frame;
+ const followState=createCameraState(),followRig=createFollowRig();let input;
+ const TOKEN_Y=1.85,STEP_MS=300;
+ const tokenOffset=i=>i===active?0:(i%2?-1:1)*(3.8+i*.6);
  function emitCamera(){canvas.dispatchEvent(new CustomEvent('camerachange',{bubbles:true,detail:mode==='follow'?{mode,...followState}:{mode,zoom:bird.zoom,target:controls.target.toArray(),position:bird.position.toArray()}}));}
  const controls=new OrbitControls(bird,canvas);controls.mouseButtons={LEFT:T.MOUSE.ROTATE,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.PAN};controls.target.set(-25*S,0,10*S);controls.enableDamping=true;controls.minZoom=.5;controls.maxZoom=50;controls.maxPolarAngle=Math.PI*.43;controls.minPolarAngle=.15;controls.addEventListener('change',()=>{if(mode==='bird')emitCamera();});controls.update();
  const world=new T.Group();scene.add(world);box(world,'#269b78',-25*S,-3,8*S,590*S,6,410*S);box(world,'#45c68a',-25*S,.2,8*S,584*S,1,404*S);const scenery=new T.Group();scenery.scale.set(S,1,S);world.add(scenery);
@@ -83,7 +85,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const floatingSigns=[];world.traverse(o=>{if(o.isSprite)floatingSigns.push(o);});
  let tokens=[],lastHeroes='',lastCurrent=-1;
  const halo=new T.Mesh(new T.TorusGeometry(2,.11,8,40),new T.MeshBasicMaterial({color:'#fff3a3'}));halo.rotation.x=Math.PI/2;world.add(halo);
- function syncTokens(g){const key=g.players.map(p=>p.heroId).join(',');if(key===lastHeroes)return;for(const t of tokens)world.remove(t);tokens=g.players.map(p=>{const t=createCharacter(p.heroId);const pos=ROUTE[p.position];t.position.set(pos.x,1.85,pos.z);world.add(t);return t;});lastHeroes=key;}
+ function syncTokens(g){const key=g.players.map(p=>p.heroId).join(',');if(key===lastHeroes)return;for(const t of tokens)world.remove(t);tokens=g.players.map((p,i)=>{const t=createCharacter(p.heroId);const pos=ROUTE[p.position],off=tokenOffset(i),tx=pos.x+off,tz=pos.z+off;t.position.set(tx,TOKEN_Y,tz);t.rotation.y=routeHeading(ROUTE,p.position);t.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS};world.add(t);return t;});lastHeroes=key;}
  function propertyVisual(id,prop,g){
   const r=ROOM_MAP[id],group=new T.Group();group.position.set(r.parcelX,1.6,r.parcelZ);group.rotation.y=r.yaw;world.add(group);const hero=HEROES.find(h=>h.id===g.players[prop.owner].heroId);for(const side of [-1,1]){box(group,hero.color,side*r.lotWidth/2,0,0,.17,.12,r.lotDepth);box(group,hero.color,0,0,side*r.lotDepth/2,r.lotWidth,.12,.17);}cyl(group,hero.color,r.lotWidth/2-.3,1.6,r.lotDepth/2-.3,.09,3.2);box(group,hero.color,r.lotWidth/2+.2,2.6,r.lotDepth/2-.3,1,.7,.15);
   const ornaments=new T.Group();ornaments.position.set(0,0,r.lotDepth/2+.45);ornaments.scale.setScalar(.45);group.add(ornaments);
@@ -96,21 +98,43 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+g.players[g.properties[id].owner].heroId){world.remove(group);delete decorationGroups[id];}
   for(const[id,prop]of Object.entries(g.properties))if(!decorationGroups[id])decorationGroups[id]=propertyVisual(id,prop,g);
  }
- function setMode(next,snap=false){input?.cancel();mode=next;if(mode==='follow'&&snap)resetCamera(followState);camera=mode==='follow'?follow:bird;scene.fog=mode==='bird'?null:new T.Fog('#c3e6df',220,640);controls.enabled=mode==='bird';snapCamera=snap||mode==='follow';canvas.dataset.view=mode;world.traverse(o=>{if(o.isSprite)o.visible=mode==='bird';});canvas.dispatchEvent(new CustomEvent('viewchange',{detail:mode}));emitCamera();}
+ function setMode(next,snap=false){input?.cancel();mode=next;if(mode==='follow'&&snap)resetCamera(followState);camera=mode==='follow'?follow:bird;scene.fog=mode==='bird'?null:new T.Fog('#c3e6df',220,640);controls.enabled=mode==='bird';if(mode==='follow'){if(snap){alignCamera=true;snapSubjectOnly=false;}else{snapSubjectOnly=true;}}canvas.dataset.view=mode;world.traverse(o=>{if(o.isSprite)o.visible=mode==='bird';});canvas.dispatchEvent(new CustomEvent('viewchange',{detail:mode}));emitCamera();}
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
- let last=0;const pvec=new T.Vector3(),camTarget=new T.Vector3(),lookTarget=new T.Vector3();
- function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive){last=t;return;}if(t-last<30)return;const dt=Math.min(100,t-last);last=t;if(currentGame){
-  tokens.forEach((token,i)=>{const p=currentGame.players[i],at=ROUTE[p.position],next=ROUTE[Math.min(p.position+1,ROUTE.length-1)],previous=ROUTE[Math.max(0,p.position-1)];const offset=i===active?0:(i%2?-1:1)*(3.8+i*.6);
-   pvec.set(at.x+offset,1.85,at.z+offset);const moving=token.position.distanceTo(pvec)>.12;token.position.lerp(pvec,settings.reduced?1:Math.min(1,dt*.012));let dx=next.x-at.x,dz=next.z-at.z;if(Math.hypot(dx,dz)<.1){dx=at.x-previous.x;dz=at.z-previous.z;}const angle=Math.atan2(dx,dz);const diff=Math.atan2(Math.sin(angle-token.rotation.y),Math.cos(angle-token.rotation.y));token.rotation.y+=diff*(settings.reduced?1:.18);animateCharacter(token,t,moving,settings.reduced);
+ let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
+ function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(currentGame){
+  tokens.forEach((token,i)=>{const p=currentGame.players[i],at=ROUTE[p.position],off=tokenOffset(i),tx=at.x+off,tz=at.z+off;
+   const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});
+   if(p.position!==m.routeIndex){
+    if(settings.reduced||Math.abs(p.position-m.routeIndex)!==1){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;m.routeIndex=p.position;}
+    else{m.fromX=token.position.x;m.fromZ=token.position.z;m.toX=tx;m.toZ=tz;m.elapsed=0;m.duration=STEP_MS;m.routeIndex=p.position;}
+   }else if(Math.hypot(tx-m.toX,tz-m.toZ)>.01){
+    if(settings.reduced||(i===active&&alignCamera)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;}
+    else{m.fromX=token.position.x;m.fromZ=token.position.z;m.toX=tx;m.toZ=tz;m.elapsed=0;m.duration=220;}
+   }
+   if(!settings.reduced&&m.elapsed<m.duration){m.elapsed=Math.min(m.duration,m.elapsed+dt);const u=m.elapsed/m.duration;token.position.set(m.fromX+(m.toX-m.fromX)*u,TOKEN_Y,m.fromZ+(m.toZ-m.fromZ)*u);}
+   else token.position.set(tx,TOKEN_Y,tz);
+   const walking=!settings.reduced&&(m.elapsed<m.duration||(i===active&&currentGame.phase==='moving'));
+   const desiredHeading=m.elapsed<m.duration&&Math.hypot(m.toX-m.fromX,m.toZ-m.fromZ)>=.1?Math.atan2(m.toX-m.fromX,m.toZ-m.fromZ):routeHeading(ROUTE,p.position);
+   const diff=Math.atan2(Math.sin(desiredHeading-token.rotation.y),Math.cos(desiredHeading-token.rotation.y));
+   token.rotation.y+=diff*(settings.reduced||(i===active&&alignCamera)?1:1-Math.exp(-12*dtSec));
+   animateCharacter(token,t,walking,settings.reduced);
   });
-  const token=tokens[active];halo.position.set(token.position.x,1.83,token.position.z);
-  if(mode==='follow'){const pose=cameraPose(followState,token.position,token.rotation.y);camTarget.set(pose.position.x,pose.position.y,pose.position.z);lookTarget.set(pose.target.x,pose.target.y,pose.target.z);
-   follow.position.lerp(camTarget,snapCamera||settings.reduced?1:Math.min(1,dt*.004));follow.lookAt(lookTarget);snapCamera=false;
+  const token=tokens[active],activeHeading=routeHeading(ROUTE,currentGame.players[active].position);halo.position.set(token.position.x,1.83,token.position.z);
+  if(mode==='follow'){
+   const subjectTarget={x:token.position.x,y:TOKEN_Y,z:token.position.z};
+   if(alignCamera)snapFollowRig(followRig,subjectTarget,activeHeading);
+   else stepFollowRig(followRig,subjectTarget,{dtMs:dt,reduced:settings.reduced,snap:snapSubjectOnly,heading:activeHeading,distance:followState.distance});
+   alignCamera=false;snapSubjectOnly=false;
+   const pose=cameraPose(followState,followRig.subject,followRig.heading);camTarget.set(pose.position.x,pose.position.y,pose.position.z);lookTarget.set(pose.target.x,pose.target.y,pose.target.z);
+   follow.position.copy(camTarget);follow.lookAt(lookTarget);
+   canvas._cameraTelemetry={mode,heading:followRig.heading,yaw:followState.yaw,pitch:followState.pitch,distance:followState.distance,position:[follow.position.x,follow.position.y,follow.position.z],target:[lookTarget.x,lookTarget.y,lookTarget.z],quaternion:[follow.quaternion.x,follow.quaternion.y,follow.quaternion.z,follow.quaternion.w],tokenPosition:[token.position.x,token.position.y,token.position.z],tokenRotationY:token.rotation.y,routeIndex:currentGame.players[active].position,phase:currentGame.phase,t};
+  }else{
+   canvas._cameraTelemetry={mode,position:bird.position.toArray(),target:controls.target.toArray(),zoom:bird.zoom,t};
   }
  }campusScenery.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);}
  frame=requestAnimationFrame(draw);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
- input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){snapCamera=true;emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});
- return {update,setMode,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);snapCamera=true;emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();campusScenery.dispose();controls.dispose();renderer.dispose();}};
+ input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});
+ return {update,setMode,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();campusScenery.dispose();controls.dispose();renderer.dispose();}};
 }

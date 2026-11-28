@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCameraState,resetCamera,orbitCamera,panCamera,zoomCamera,cameraPose,bindCameraInput} from '../src/camera-controls.js';
+import {createCameraState,resetCamera,orbitCamera,panCamera,zoomCamera,cameraPose,bindCameraInput,routeHeading,createFollowRig,snapFollowRig,stepFollowRig} from '../src/camera-controls.js';
+import {ROUTE} from '../src/data.js';
 
 test('third-person orbit changes viewing direction without moving its subject',()=>{
  const state=createCameraState(),subject={x:10,y:2,z:30},before=cameraPose(state,subject,.7);
@@ -44,4 +45,45 @@ test('multi-touch suppresses both taps and disposal removes all camera input',()
  f.send('pointermove',{pointerId:2,pointerType:'touch',clientX:130});assert.ok(f.state.distance<28);
  f.send('pointerup',{pointerType:'touch'});f.send('pointerup',{pointerId:2,pointerType:'touch',clientX:130});assert.equal(f.selected.length,0);
  const before=structuredClone(f.state),changes=f.changes();f.input.dispose();f.send('wheel');f.send('pointerdown');f.send('pointermove',{clientX:200});f.send('pointerup');assert.deepEqual(f.state,before);assert.equal(f.changes(),changes);assert.equal(f.selected.length,0);
+});
+test('routeHeading reads forward segment direction and falls back cleanly at finish',()=>{
+ const start=routeHeading(ROUTE,0),dx=ROUTE[1].x-ROUTE[0].x,dz=ROUTE[1].z-ROUTE[0].z;
+ assert.equal(start,Math.atan2(dx,dz));
+ const endIdx=ROUTE.length-1,end=routeHeading(ROUTE,endIdx);
+ assert.equal(end,Math.atan2(ROUTE[endIdx].x-ROUTE[endIdx-1].x,ROUTE[endIdx].z-ROUTE[endIdx-1].z));
+ assert.equal(routeHeading([],0),0);
+});
+test('stepFollowRig locks camera heading and height across straight, 90-deg and 180-deg U-turn steps',()=>{
+ const state=createCameraState(),rig=createFollowRig();
+ const startHeading=routeHeading(ROUTE,20);
+ snapFollowRig(rig,{x:ROUTE[20].x,y:1.85,z:ROUTE[20].z},startHeading);
+ const baselinePose=cameraPose(state,rig.subject,rig.heading);
+ for(let idx=21;idx<=33;idx++){
+  const prev=ROUTE[idx-1],curr=ROUTE[idx],stepHeading=routeHeading(ROUTE,idx);
+  for(let sub=1;sub<=6;sub++){
+   const u=sub/6,target={x:prev.x+(curr.x-prev.x)*u,y:1.85,z:prev.z+(curr.z-prev.z)*u};
+   stepFollowRig(rig,target,{dtMs:50,heading:stepHeading,distance:state.distance});
+   assert.equal(rig.heading,startHeading);
+   assert.equal(rig.subject.y,1.85);
+   const pose=cameraPose(state,rig.subject,rig.heading);
+   assert.equal(pose.position.y,baselinePose.position.y);
+   assert.equal(pose.target.y,baselinePose.target.y);
+   assert.ok(Math.hypot(rig.subject.x-target.x,rig.subject.z-target.z)<=28*.14+1e-9);
+  }
+ }
+ // Settling while idle converges onto final tile without rotating camera heading.
+ const finalTile=ROUTE[33];
+ for(let f=0;f<60;f++)stepFollowRig(rig,{x:finalTile.x,y:1.85,z:finalTile.z},{dtMs:16.67,heading:routeHeading(ROUTE,33),distance:state.distance});
+ assert.equal(rig.heading,startHeading);
+ assert.ok(Math.hypot(rig.subject.x-finalTile.x,rig.subject.z-finalTile.z)<.01);
+});
+test('stepFollowRig supports reduced motion and turn-switch snap realignment',()=>{
+ const rig=createFollowRig();
+ snapFollowRig(rig,{x:0,y:1.85,z:0},.4);
+ stepFollowRig(rig,{x:12,y:1.85,z:-5},{dtMs:16.67,reduced:true,heading:2.2});
+ assert.deepEqual(rig.subject,{x:12,y:1.85,z:-5});
+ assert.equal(rig.heading,.4);
+ stepFollowRig(rig,{x:40,y:1.85,z:20},{snap:true,heading:-1.1});
+ assert.deepEqual(rig.subject,{x:40,y:1.85,z:20});
+ assert.equal(rig.heading,-1.1);
 });

@@ -10,6 +10,32 @@ export function cameraPose(state,subject,heading){
  const target={x:subject.x+cos*state.panRight,y:subject.y+2.5+state.panUp,z:subject.z-sin*state.panRight};
  return {target,position:{x:target.x-sin*horizontal,y:Math.max(subject.y+3,target.y+state.distance*Math.sin(state.pitch)),z:target.z-cos*horizontal}};
 }
+export function routeHeading(route,index){
+ if(!Array.isArray(route)||!route.length)return 0;
+ const i=clamp(Math.trunc(index||0),0,route.length-1);
+ if(i+1<route.length){const dx=route[i+1].x-route[i].x,dz=route[i+1].z-route[i].z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
+ if(i>0){const dx=route[i].x-route[i-1].x,dz=route[i].z-route[i-1].z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
+ return 0;
+}
+export const createFollowRig=(subject={x:0,y:0,z:0},heading=0)=>({subject:{x:subject.x,y:subject.y,z:subject.z},heading:Number.isFinite(heading)?heading:0,initialized:false});
+export function snapFollowRig(rig,subject,heading){
+ rig.subject.x=subject.x;rig.subject.y=subject.y;rig.subject.z=subject.z;
+ if(Number.isFinite(heading))rig.heading=heading;
+ rig.initialized=true;return rig;
+}
+export function stepFollowRig(rig,targetSubject,{dtMs=16.67,reduced=false,snap=false,heading,distance=28}={}){
+ rig.subject.y=targetSubject.y;
+ if(!rig.initialized||snap)return snapFollowRig(rig,targetSubject,heading);
+ // Keep heading locked during movement so corners and U-turns do not spin the camera.
+ if(reduced){rig.subject.x=targetSubject.x;rig.subject.z=targetSubject.z;return rig;}
+ const dtSec=clamp(dtMs,0,100)/1000,alpha=1-Math.exp(-9*dtSec);
+ rig.subject.x+=(targetSubject.x-rig.subject.x)*alpha;
+ rig.subject.z+=(targetSubject.z-rig.subject.z)*alpha;
+ const maxLag=clamp(distance*.14,1.8,4.2);
+ const ex=rig.subject.x-targetSubject.x,ez=rig.subject.z-targetSubject.z,dist=Math.hypot(ex,ez);
+ if(dist>maxLag){const k=maxLag/dist;rig.subject.x=targetSubject.x+ex*k;rig.subject.z=targetSubject.z+ez*k;}
+ return rig;
+}
 
 /** Track gestures in both modes so a drag/secondary click can never select land. */
 export function bindCameraInput(canvas,{state,isFollow,onChange,onSelect}){

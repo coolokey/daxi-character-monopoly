@@ -1,0 +1,15 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "syntheticFixtures": true,
+  "roomId": "701",
+  "styles": [
+    "garden",
+    "library",
+    "studio"
+  ],
+  "upgradesThroughRealControls": true,
+  "level3Limit": true,
+  "coinsDeducted": true,
+  "saveResumePreserved": true,
+  "errors": []
+}

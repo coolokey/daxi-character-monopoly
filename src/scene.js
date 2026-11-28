@@ -6,6 +6,7 @@ import {createCharacter,animateCharacter,HEROES} from './characters.js';
 import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput} from './camera-controls.js';
 import {createRoomBuilding} from './buildings.js';
 import {addCampusScenery} from './scene-scenery.js';
+import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
 const S=MAP_SCALE/1.8;
 const materials=new Map(),boxGeo=new RoundedBoxGeometry(1,1,1,2,.08),sphereGeo=new T.SphereGeometry(1,10,7),cylGeo=new T.CylinderGeometry(1,1,1,12),coneGeo=new T.ConeGeometry(1,1,10);
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.78}));return materials.get(c);};
@@ -14,12 +15,16 @@ const box=(p,c,x,y,z,w,h,d)=>obj(p,boxGeo,c,x,y,z,w,h,d);
 const ball=(p,c,x,y,z,r)=>obj(p,sphereGeo,c,x,y,z,r,r,r);
 const cyl=(p,c,x,y,z,r,h)=>obj(p,cylGeo,c,x,y,z,r,h,r);
 const cone=(p,c,x,y,z,r,h)=>obj(p,coneGeo,c,x,y,z,r,h,r);
+const treeTrunk=curvedTube([[0,0,0],[-.17,2.1,0],[.20,4.5,.06]],.33),treeBranch=curvedTube([[-.06,2.2,0],[.85,3.25,.15],[1.42,4.28,.30]],.19),treeCrown=organicCrown(1,2);
+// Property upgrades replace groups. Reuse these immutable shapes instead of
+// allocating unowned GPU buffers whenever an owner's decoration changes.
+const propertyShelf=curvedTube([[1.8,.1,-1.2],[1.8,2.50,-1.2],[1.8,2.95,0],[1.8,2.50,1.2],[1.8,.1,1.2]],.16),propertySeat=planBody('bean',1.2,.8,.65),propertyVase=vessel(.30,1.2,'flask');
 function canvasTexture(draw,w=768,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;}
 function sign(text,sub,color,width=24){
  const tex=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.roundRect(5,5,w-10,h-10,35);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=10;ctx.stroke();ctx.textAlign='center';ctx.fillStyle=color;ctx.font='900 64px "Microsoft JhengHei"';ctx.fillText(text,w/2,107);ctx.fillStyle='#4b6c65';ctx.font='bold 39px "Microsoft JhengHei"';ctx.fillText(sub,w/2,185);});
  const s=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,toneMapped:false}));s.scale.set(width,width/3,1);s.renderOrder=4;return s;
 }
-function tree(p,x,z,color='#5eac80',s=1){const g=new T.Group();g.position.set(x,1,z);g.scale.setScalar(s);p.add(g);cyl(g,'#a27a51',0,2.4,0,.4,4.8);ball(g,color,0,6,0,2.6);ball(g,color,1.4,5.1,.6,1.8);return g;}
+function tree(p,x,z,color='#5eac80',s=1){const g=new T.Group();g.position.set(x,1,z);g.scale.setScalar(s);p.add(g);obj(g,treeTrunk,'#a27a51',0,0,0,1,1,1);obj(g,treeBranch,'#a27a51',0,0,0,1,1,1);obj(g,treeCrown,color,0,5.58,0,2.45,2.20,2.1);obj(g,treeCrown,color,1.48,4.88,.50,1.65,1.72,1.62);return g;}
 function line(parent,coords,color,width=.12){const path=new T.CatmullRomCurve3(coords.map(p=>new T.Vector3(p.x,p.y||.9,p.z)),false,'catmullrom',.02);const m=new T.Mesh(new T.TubeGeometry(path,Math.max(8,coords.length*3),width,4,false),material(color));parent.add(m);return m;}
 function classroomTexture(room,zone){return canvasTexture((ctx,w,h)=>{ctx.fillStyle='#fff7df';ctx.fillRect(0,0,w,h);ctx.fillStyle=zone.color;ctx.fillRect(0,0,w,24);ctx.fillStyle=zone.dark;ctx.font='900 65px "Microsoft JhengHei"';ctx.textAlign='center';const name=room.name.replace(/（.*?）/g,'');const chars=Array.from(name);if(chars.length>9){ctx.font='900 49px "Microsoft JhengHei"';ctx.fillText(chars.slice(0,9).join(''),w/2,112);ctx.fillText(chars.slice(9,18).join(''),w/2,174);}else ctx.fillText(name,w/2,143);ctx.font='bold 32px "Microsoft JhengHei"';ctx.fillStyle='#64817a';ctx.fillText(`${room.floor}F · ${room.code}`,w/2,225);},768,256);}
 export function createScene(canvas,onSelect,settings,onScenerySelect){
@@ -34,8 +39,8 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  box(scenery,'#dca083',-65,.8,145,355,.15,15);box(scenery,'#dca083',88,.8,20,16,.15,265);
  for(let i=0;i<22;i++)box(scenery,'#fff2cd',-215+i*15,1,145,7,.04,.35);
  for(let i=0;i<16;i++)box(scenery,'#fff2cd',88,1,-110+i*16,.35,.04,7);
- const gateX=ROUTE[0].x/S;for(let s of [-1,1]){box(scenery,'#fff1cf',gateX+s*13,7,151,2,14,3);cone(scenery,'#2c9ab2',gateX+s*13,15,151,2.5,3);}
- box(scenery,'#1b6b99',gateX,12,151,28,3,2);const gate=sign('大溪國中','品德奇旅・校園大富翁','#376d61',30);gate.position.set(gateX,22,151);scenery.add(gate);
+ const gateX=ROUTE[0].x/S;for(let s of [-1,1]){obj(scenery,vessel(1.25,13.7,'trunk'),'#fff1cf',gateX+s*13,.2,151,1,1,1);cyl(scenery,'#e9c97b',gateX+s*13,2,151,1.45,.5);cone(scenery,'#2c9ab2',gateX+s*13,15,151,2.5,3);}
+ obj(scenery,curvedTube([[-13,11.2,0],[-6.5,14.4,0],[0,15.2,0],[6.5,14.4,0],[13,11.2,0]],.80),'#1b6b99',gateX,0,151,1,1,1);const gate=sign('大溪國中','品德奇旅・校園大富翁','#376d61',30);gate.position.set(gateX,22,151);scenery.add(gate);
  // Sports areas match the original west-side stadium and northeast courts.
  const stadium=new T.Group();stadium.position.set(STADIUM.x,1,STADIUM.z);world.add(stadium);
  const ellipse=(rx,rz,color)=>{const sh=new T.Shape();sh.absellipse(0,0,rx,rz,0,Math.PI*2,false,0);const m=new T.Mesh(new T.ShapeGeometry(sh,80),material(color));m.rotation.x=-Math.PI/2;stadium.add(m);return m;};
@@ -83,8 +88,8 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   const r=ROOM_MAP[id],group=new T.Group();group.position.set(r.parcelX,1.6,r.parcelZ);group.rotation.y=r.yaw;world.add(group);const hero=HEROES.find(h=>h.id===g.players[prop.owner].heroId);for(const side of [-1,1]){box(group,hero.color,side*r.lotWidth/2,0,0,.17,.12,r.lotDepth);box(group,hero.color,0,0,side*r.lotDepth/2,r.lotWidth,.12,.17);}cyl(group,hero.color,r.lotWidth/2-.3,1.6,r.lotDepth/2-.3,.09,3.2);box(group,hero.color,r.lotWidth/2+.2,2.6,r.lotDepth/2-.3,1,.7,.15);
   const ornaments=new T.Group();ornaments.position.set(0,0,r.lotDepth/2+.45);ornaments.scale.setScalar(.45);group.add(ornaments);
   if(prop.style==='garden'){tree(ornaments,1.6,-1,'#79b27c',.28);for(let i=0;i<prop.level+1;i++){cyl(ornaments,'#d5a273',-2+i*.75,.3,1.9,.3,.5);ball(ornaments,['#f5ad9f','#f3cc78','#a593cb'][i%3],-2+i*.75,.85,1.9,.4);}}
-  if(prop.style==='library'){box(ornaments,'#a77e54',1.8,1.3,0,.7,2.5,2.7);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);box(ornaments,'#debb7b',-1.8,.6,1.6,1.2,.8,.8);}
-  if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);ball(ornaments,'#f4a08f',1.5,1.6,-.55,.4);for(let i=0;i<prop.level;i++)box(ornaments,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.7,1.8,.5,1.2,.5);}
+  if(prop.style==='library'){obj(ornaments,propertyShelf,'#a77e54',0,0,0,1,1,1);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);obj(ornaments,propertySeat,'#debb7b',-1.8,.15,1.6,1,1,1);}
+  if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);obj(ornaments,treeCrown,'#f4a08f',1.5,1.6,-.55,.4,.32,.15);for(let i=0;i<prop.level;i++)obj(ornaments,propertyVase,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.1,1.8,1,1,1);}
   group.userData.signature=JSON.stringify(prop)+'|'+g.players[prop.owner].heroId;return group;
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}

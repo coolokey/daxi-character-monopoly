@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {vessel} from './model-shapes.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /** Original 3D interpretations of the user's DD2P campus heroes. Face points +Z. */
@@ -27,6 +28,7 @@ const rounded=new RoundedBoxGeometry(1,1,1,3,.15);
 const sphere=new THREE.SphereGeometry(1,24,18);
 const cylinder=new THREE.CylinderGeometry(1,1,1,20);
 const cone=new THREE.ConeGeometry(1,1,18);
+const uniformTorso=vessel(.65,1.28,'barrel');
 function object(group,geometry,color,x,y,z,sx=1,sy=1,sz=1){
  const mesh=new THREE.Mesh(geometry,material(color));mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
@@ -110,7 +112,7 @@ function addHair(head,hero){
 
 function addUniform(body,hero,parts){
  const dark=['jacket','hoodie','hakama'].includes(hero.outfit)?'#243049':hero.color;
- box(body,dark,0,2.43,0,1.25,1.28,.68);
+ object(body,uniformTorso,dark,0,1.79,0,1,1,.56);
  box(body,hero.color,0,2.51,.36,.93,.91,.08);
  // Collar, white shirt trim, seam and embroidered school star.
  for(const s of [-1,1]){const collar=box(body,'#fff4df',s*.20,3.02,.33,.36,.27,.10);collar.rotation.z=s*.40;}

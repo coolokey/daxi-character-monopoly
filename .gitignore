@@ -3,3 +3,21 @@ dist/
 test-results/
 playwright-report/
 *.log
+
+# 本輪保留代表證據，其餘逐座截圖可由專用 QA 腳本重新產生。
+qa/storybook/
+qa/storybook-final/*
+!qa/storybook-final/report.json
+!qa/storybook-final/property-report.json
+!qa/storybook-final/property-library.png
+!qa/storybook-final/node-tests.txt
+!qa/storybook-final/grades.png
+!qa/storybook-final/offices.png
+!qa/storybook-final/specialists.png
+!qa/storybook-final/grade8-rear.png
+!qa/storybook-final/building-library.png
+!qa/storybook-final/contact-buildings-1.jpg
+!qa/storybook-final/contact-buildings-2.jpg
+!qa/storybook-final/scenery-takoyaki.png
+!qa/storybook-final/campus-follow.png
+!qa/storybook-final/mobile-game.png

@@ -1,6 +1,29 @@
 import * as THREE from 'three';
 import {vessel} from './model-shapes.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
+
+const GLB_HERO_FILES={
+ 'basketball-ace':'models/heroes/basketball-ace.glb',
+};
+const glbCache=new Map();
+let sharedGltfLoader=null;
+
+function resolveAssetUrl(relPath){
+ const base=(typeof import.meta!=='undefined'&&import.meta.env&&import.meta.env.BASE_URL)||'./';
+ return `${base.endsWith('/')?base:`${base}/`}${relPath.replace(/^\/+/,'')}`;
+}
+
+function loadHeroGlb(heroId){
+ const rel=GLB_HERO_FILES[heroId];
+ if(!rel||typeof window==='undefined')return null;
+ if(!glbCache.has(heroId)){
+  if(!sharedGltfLoader)sharedGltfLoader=new GLTFLoader();
+  glbCache.set(heroId,sharedGltfLoader.loadAsync(resolveAssetUrl(rel)).catch(()=>null));
+ }
+ return glbCache.get(heroId);
+}
 
 /** Sculpted pure-Three.js 3D chibi interpretations of the 12 DD2P campus heroes. Face points +Z, soles rest on Y=0. */
 export const HEROES = [
@@ -827,11 +850,72 @@ export function createCharacter(heroId){
 
  root.userData.parts=parts;
  root.userData.animationPhase=HEROES.indexOf(hero)*.47;
+ const glbPromise=loadHeroGlb(hero.id);
+ if(glbPromise){
+  glbPromise.then(gltf=>{
+   if(!gltf?.scene)return;
+   const model=cloneSkinned(gltf.scene);
+   model.name=`${hero.id}-glb`;
+   model.traverse(obj=>{
+    if(obj.isMesh||obj.isSkinnedMesh){
+     obj.castShadow=true;
+     obj.receiveShadow=true;
+     obj.frustumCulled=false;
+    }
+   });
+   model.updateMatrixWorld(true);
+   const box3=new THREE.Box3().setFromObject(model);
+   const size=new THREE.Vector3();
+   box3.getSize(size);
+   if(size.y>0.01){
+    model.scale.multiplyScalar(5.0/size.y);
+   }
+   model.updateMatrixWorld(true);
+   const normBox=new THREE.Box3().setFromObject(model);
+   const center=new THREE.Vector3();
+   normBox.getCenter(center);
+   model.position.x-=center.x;
+   model.position.z-=center.z;
+   model.position.y-=normBox.min.y;
+   root.add(model);
+   body.visible=false;
+
+   const clips=gltf.animations||[];
+   if(clips.length){
+    const mixer=new THREE.AnimationMixer(model);
+    const idleClip=clips.find(c=>/idle/i.test(c.name))||clips[0];
+    const walkClip=clips.find(c=>/walk|run|move/i.test(c.name))||idleClip;
+    const idleAction=mixer.clipAction(idleClip);
+    const walkAction=walkClip===idleClip?idleAction:mixer.clipAction(walkClip);
+    idleAction.play();
+    root.userData.glbAnim={mixer,idleAction,walkAction,active:idleAction,lastTime:null};
+   }
+  });
+ }
  return root;
 }
 
 /** time is milliseconds, as in requestAnimationFrame; leaves root placement untouched. */
 export function animateCharacter(group,time,moving,reduced=false){
+ const glb=group?.userData?.glbAnim;
+ if(glb){
+  const wantMoving=Boolean(moving&&!reduced);
+  const target=wantMoving?glb.walkAction:glb.idleAction;
+  if(target&&target!==glb.active){
+   glb.active?.fadeOut(0.18);
+   target.reset().fadeIn(0.18).play();
+   glb.active=target;
+  }
+  if(reduced){
+   glb.lastTime=time;
+   return;
+  }
+  if(glb.lastTime==null)glb.lastTime=time;
+  const dt=Math.min(0.1,Math.max(0,(time-glb.lastTime)*0.001));
+  glb.lastTime=time;
+  if(dt>0)glb.mixer.update(dt);
+  return;
+ }
  const p=group?.userData?.parts;if(!p)return;
  const phase=group.userData.animationPhase||0,t=time*.0085+phase;
  const swing=moving&&!reduced?Math.sin(t)*.62:0;

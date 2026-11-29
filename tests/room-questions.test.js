@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QUESTION_BANK, getRoomQuestion } from '../src/room-questions.js';
 import * as roomQuestions from '../src/room-questions.js';
+import { EVENTS } from '../src/content.js';
 import fs from 'node:fs';
 
 test('room questions have complete safe education metadata and one clear good option', () => {
@@ -89,5 +90,19 @@ test('download snapshots contain the current referenced questions and no private
     assert.ok(markdown.includes(q.id));
     assert.ok(markdown.includes(q.sourceRef));
     assert.ok(markdown.includes(q.options.find(o => o.good).feedback));
+  }
+});
+
+test('all 152 scenarios use grounded campus scenes, balanced options and tailored feedback', () => {
+  const mascotPattern = /精靈・|龍・|企鵝・|貓頭鷹・|機器人・|熊・|兔・|浣熊・|狐狸・/;
+  const all = [...QUESTION_BANK, ...Object.values(EVENTS).flat()];
+  assert.equal(all.length, 152);
+  for (const q of all) {
+    assert.ok(!mascotPattern.test(q.speaker), `${q.id} still uses mascot speaker: ${q.speaker}`);
+    const good = q.options.find(o => o.good);
+    const wrongs = q.options.filter(o => !o.good);
+    const minWrongLen = Math.min(...wrongs.map(o => o.text.length));
+    assert.ok(good.text.length <= Math.max(24, minWrongLen * 1.75), `${q.id} good option too long (${good.text.length} vs ${minWrongLen})`);
+    for (const o of q.options) assert.ok(o.feedback.length >= 12, `${q.id} short feedback`);
   }
 });

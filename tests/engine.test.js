@@ -66,3 +66,23 @@ test('new double saves resume the exact remaining steps and validate the sum and
  const partial={...g};delete partial.diceValues;assert.equal(restore(JSON.stringify(partial)),null);
  const tooManySteps={...g,diceValues:[1,2],dice:3,remaining:4};assert.equal(restore(JSON.stringify(tooManySteps)),null);
 });
+
+test('coin and repeat quest tiles trigger scenario questions',()=>{
+ const g=createGame(2),coinTile=ROUTE.find(t=>t.type==='coin');
+ g.players[0].position=coinTile.index-1;
+ const beforeCoin=g.players[0].coins;
+ roll(g,1);while(g.phase==='moving')advance(g);
+ assert.equal(g.players[0].coins,beforeCoin+45);
+ assert.equal(g.phase,'event');assert.equal(g.queue[0]?.kind,'quest');
+ resolveEvent(g);assert.equal(g.phase,'end');assert.equal(g.players[0].stars,1);
+ assert.equal(g.players[0].coins,beforeCoin+75);
+
+ const zone=ROUTE.find(t=>t.type==='quest').zone;
+ const questTiles=ROUTE.filter(t=>t.type==='quest'&&t.zone===zone);
+ assert.ok(questTiles.length>=2);
+ g.players[0].completed.push(`visit-${zone}-0`,`visit-${zone}-1`);
+ g.players[0].position=questTiles[0].index-1;
+ endTurn(g);g.current=0;g.phase='roll';
+ roll(g,1);while(g.phase==='moving')advance(g);
+ assert.equal(g.phase,'event');assert.equal(g.queue[0]?.kind,'quest');
+});

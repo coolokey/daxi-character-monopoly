@@ -89,8 +89,8 @@ export function advance(g){
   g.remaining=0;
   if(tile.roomId){const prop=g.properties[tile.roomId];if(prop&&prop.owner!==p.id){if(p.effects.shield){p.effects.shield=false;log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付本次遊戲使用費！`);}else{const amount=Math.min(p.coins,10+prop.level*5);p.coins-=amount;g.players[prop.owner].coins+=amount;log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費。`);}g.phase='end';}else if(prop)g.phase='end';else g.phase='room';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
-  else if(tile.type==='quest'){const id=`visit-${tile.zone}-${(g.turn+p.id)%2}`;if(!p.completed.includes(id)){g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id)%2,id});g.phase='event';}else g.phase='end';}
-  else{if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣。');}g.phase='end';}
+  else if(tile.type==='quest'||tile.type==='coin'){if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});g.phase='event';}
+  else{g.phase='end';}
  }return tile;
 }
 export function answerRoom(g,correct){
@@ -113,7 +113,7 @@ export function restore(raw){
   if(![1,2].includes(g.diceCount)||!Array.isArray(g.diceValues)||g.diceValues.length!==g.diceCount||g.diceValues.some(v=>!Number.isInteger(v)||v<1||v>6)||!Number.isInteger(g.dice)||g.dice!==g.diceValues.reduce((sum,v)=>sum+v,0))return null;
   if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>g.dice)return null;
   for(const [i,p]of g.players.entries()){
-   if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>300||p.completed.some(id=>typeof id!=='string'))return null;
+   if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>450||p.completed.some(id=>typeof id!=='string'))return null;
    if(!Object.hasOwn(p,'items'))p.items=[];else if(!Array.isArray(p.items)||p.items.length>MAX_BAG_SIZE||p.items.some(id=>!ITEM_IDS.includes(id)))return null;
    if(!Object.hasOwn(p,'effects'))p.effects={shield:false,doubleReward:false};else if(!p.effects||typeof p.effects!=='object'||Array.isArray(p.effects)||typeof p.effects.shield!=='boolean'||typeof p.effects.doubleReward!=='boolean')return null;
    if(!Object.hasOwn(p,'shopBoughtTurn'))p.shopBoughtTurn=0;else if(!Number.isInteger(p.shopBoughtTurn)||p.shopBoughtTurn<0||p.shopBoughtTurn>g.turn)return null;

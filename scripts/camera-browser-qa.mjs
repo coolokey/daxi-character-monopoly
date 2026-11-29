@@ -24,7 +24,18 @@ await page.locator('#focus-btn').click();expect((await last()).yaw).toBe(0);expe
 await page.locator('#home-view').click();const birdBefore=await canvas.screenshot();await drag('left',90,20);expect((await canvas.screenshot()).equals(birdBefore)).toBe(false);const birdPanBefore=await canvas.screenshot();await drag('right',65,35);expect((await canvas.screenshot()).equals(birdPanBefore)).toBe(false);const birdZoomBefore=await canvas.screenshot();await page.mouse.wheel(0,-200);await page.waitForTimeout(150);expect((await canvas.screenshot()).equals(birdZoomBefore)).toBe(false);
 await expect(page.locator('#modal')).not.toBeVisible();expect(await game()).toEqual(initial);
 await page.locator('#focus-btn').click();await drag('left',95,0);await page.locator('#roll-btn').click();await expect.poll(async()=>['event','room','end'].includes((await game()).phase)).toBe(true);
-let g=await game();if(g.phase!=='end'){throw Error('Camera QA initial short roll unexpectedly stopped at event: '+g.phase);}await page.locator('#roll-btn').click();expect((await game()).current).toBe(1);expect((await last()).yaw).toBe(0);
+async function settleEventModal(){
+ const g=await game();if(g.phase==='end')return;
+ if(g.phase!=='event')throw Error('Camera QA initial short roll unexpectedly stopped at: '+g.phase);
+ await expect(page.locator('#modal')).toBeVisible();
+ if(await page.locator('#accept-card').isVisible()){await page.locator('#accept-card').click();}
+ else if(await page.locator('#door-force').isVisible()){await page.locator('#door-force').fill('10');await page.locator('#close-door').click();await page.locator('#collect-reward').click();}
+ else if(await page.locator('[data-step]').count()){for(let i=0;i<3;i++)await page.locator(`[data-step="${i}"]`).click();await page.locator('#collect-reward').click();}
+ else{const choices=page.locator('[data-choice]');const n=await choices.count();for(let i=0;i<n;i++){if(await page.locator('#collect-reward').isVisible())break;await choices.nth(i).click();}await page.locator('#collect-reward').click();}
+ await expect.poll(async()=>(await game()).phase).toBe('end');
+}
+await settleEventModal();
+await page.locator('#roll-btn').click();expect((await game()).current).toBe(1);expect((await last()).yaw).toBe(0);
 // Real touch events exercise one-finger orbit and two-finger pinch/pan on the same canvas.
 await page.locator('#focus-btn').click();const unchanged=await game(),cdp=await page.context().newCDPSession(page);
 const touch=async(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((p,id)=>({id,x:p[0],y:p[1],radiusX:1,radiusY:1,force:1}))});

@@ -109,10 +109,10 @@ async function continueMove(token){
 }
 function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
 function presentEvent(){
- if(!game||!['event','room'].includes(game.phase))return;play('card',settings);const room=game.phase==='room'?ROOM_MAP[ROUTE[game.players[game.current].position].roomId]:null;const e=room?{kind:'quest',zone:room.zone,eventIndex:(game.players[game.current].position+game.current+game.turn)%2,id:`room-${room.id}`}:game.queue[0];
+ if(!game||!['event','room'].includes(game.phase))return;play('card',settings);const tile=ROUTE[game.players[game.current].position],room=game.phase==='room'?ROOM_MAP[tile.roomId]:null;const e=room?{kind:'quest',zone:room.zone,eventIndex:(game.players[game.current].position+game.current+game.turn)%2,id:`room-${room.id}`}:game.queue[0];
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
- panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false});
+ panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false});
  let solved=false,choicesList=[];
  const renderAssist=()=>{
   const p=game.players[game.current],box=$('item-assist');if(!box)return;
@@ -126,8 +126,8 @@ function presentEvent(){
   if($('use-magnifier-btn'))$('use-magnifier-btn').onclick=()=>{
    try{
     useItem(game,game.players[game.current].items.indexOf('magnifier'));save();render();play('click',settings);
-    if(event.id==='admin-door'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 小探提示：把滑桿往左調整到「輕柔」（30 以下），再按下試著關門。';}
-    else if(event.id==='tech-report'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 小探提示：先「停止使用並提醒」，再「告知老師」，最後「依指導處理與追蹤」。';}
+    if(event.id==='admin-door'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 放大鏡提示：把滑桿往左調整到「輕柔」（30 以下），再按下試著關門。';}
+    else if(event.id==='tech-report'){$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 放大鏡提示：先「停止使用並提醒」，再「告知老師」，最後「依指導處理與追蹤」。';}
     else{
      const wrong=[...document.querySelectorAll('[data-choice]')].filter(b=>!b.disabled&&!choicesList[Number(b.dataset.choice)].good);
      if(wrong.length){const pick=wrong[randomInt(wrong.length)];pick.disabled=true;pick.classList.add('eliminated');$('answer-feedback').className='feedback';$('answer-feedback').textContent='🔍 偵探放大鏡已排除一個不適合的選項！';}
@@ -145,8 +145,8 @@ function presentEvent(){
   $('collect-reward').onclick=()=>{log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);save();render();lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');};
  };
  if(event.id==='admin-door'){
-  $('interaction').innerHTML='<div class="story"><label for="door-force">幫蕉蕉調整關門力道</label><div class="settings-row"><span>輕柔</span><input id="door-force" type="range" min="0" max="100" value="70" aria-label="關門力道，向左調整更輕柔"><span>用力</span></div><button id="close-door" class="secondary" style="width:100%">試著關門</button></div>';
-  $('close-door').onclick=()=>{if(Number($('door-force').value)<=30){$('close-door').disabled=true;$('door-force').disabled=true;success('你放輕力道，讓門慢慢關上，也照顧了正在辦公的人。');}else{$('answer-feedback').className='feedback';$('answer-feedback').textContent='咚！裝飾香蕉又搖晃了。試著把力道滑桿往「輕柔」調整，再試一次。';}};
+  $('interaction').innerHTML='<div class="story"><label for="door-force">幫自己調整關門力道</label><div class="settings-row"><span>輕柔</span><input id="door-force" type="range" min="0" max="100" value="70" aria-label="關門力道，向左調整更輕柔"><span>用力</span></div><button id="close-door" class="secondary" style="width:100%">試著關門</button></div>';
+  $('close-door').onclick=()=>{if(Number($('door-force').value)<=30){$('close-door').disabled=true;$('door-force').disabled=true;success('你放輕力道，讓門慢慢關上，也照顧了正在辦公的人。');}else{$('answer-feedback').className='feedback';$('answer-feedback').textContent='碰！整排辦公桌的老師都嚇到抬頭了！試著把力道滑桿往「輕柔」調整，再試一次。';}};
  }else if(event.id==='tech-report'){
   let step=0;const steps=['先停止使用並提醒周圍的人','告知老師，說明發生什麼事','依老師指導處理與追蹤'];
   $('interaction').innerHTML=`<div class="intro-badge" id="repair-progress">安全處理：0／3 步</div><div class="options" style="margin-top:12px">${[2,0,1].map(i=>`<button class="option" data-step="${i}">${steps[i]}</button>`).join('')}</div>`;

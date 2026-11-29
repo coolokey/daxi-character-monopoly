@@ -1,4 +1,5 @@
 // 原創校園生活情境；source 表示取材的教育精神，不代表正式校規條文。
+import { buildExtraQuestions, EXTRA_STANDARD_REFS } from './extra-questions.js';
 function question(
   tag, slug, title, speaker, story, action,
   correct, success, wrong, wrongFeedback, other, otherFeedback,
@@ -1463,8 +1464,10 @@ for (const [
     reflection, 'school-reward', competency
   ));
 }
+QUESTION_BANK.push(...buildExtraQuestions(question));
 
 const STANDARD_REFS = {
+  ...EXTRA_STANDARD_REFS,
   'library-quiet': '拾第 10 款', 'library-borrow': '伍第 11 款',
   'science-glass': '拾第 11 款',
   'music-volume': '拾第 10 款', 'music-ensemble': '伍第 5 款',

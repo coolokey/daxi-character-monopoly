@@ -2,6 +2,7 @@ import {chromium,expect} from '@playwright/test';
 import fs from 'node:fs/promises';
 import {createGame,SAVE_KEY} from '../src/engine.js';
 import {ROUTE,STADIUM} from '../src/data.js';
+import {SCHOOL_STANDARD_QUESTIONS} from '../src/room-questions.js';
 const url=process.env.QA_URL||'http://127.0.0.1:4173/';
 const out=process.env.QA_OUT||'qa/v4';await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist']});
@@ -17,7 +18,7 @@ const media=await page.evaluate(async()=>{
  for(const clip of clips){const a=new Audio(new URL(clip.file,location.href));await new Promise((resolve,reject)=>{a.onloadedmetadata=resolve;a.onerror=()=>reject(Error('Decode '+clip.event));a.load();});a.volume=.1;await a.play();await new Promise(r=>setTimeout(r,45));const played=!a.paused;a.pause();results.push({event:clip.event,duration:a.duration,played});}return results;
 });expect(media.every(m=>m.played)).toBe(true);expect(media.length).toBe(9);
 const minimap=await page.locator('#minimap svg').getAttribute('viewBox');const [x,z,w,h]=minimap.split(' ').map(Number);expect(ROUTE.every(p=>p.x>x&&p.x<x+w&&p.z>z&&p.z<z+h)).toBe(true);
-const bank=await page.request.get(new URL('question-bank/school-standard-questions.json',url).href);expect(bank.status()).toBe(200);expect((await bank.json()).questions.length).toBe(43);
+const bank=await page.request.get(new URL('question-bank/school-standard-questions.json',url).href);expect(bank.status()).toBe(200);expect((await bank.json()).questions.length).toBe(SCHOOL_STANDARD_QUESTIONS.length);
 const gallery=await browser.newPage({viewport:{width:1440,height:1100}});gallery.on('pageerror',e=>errors.push(e.message));
 await gallery.goto(new URL('models.html',url).href,{waitUntil:'networkidle'});await expect(gallery.locator('.comparison-card')).toHaveCount(3);await expect(gallery.locator('#webgl-fallback')).toBeHidden();
 await gallery.screenshot({path:out+'/grade-models.png',fullPage:true});await gallery.locator('[data-preset="special"]').click();await expect(gallery.locator('.comparison-card').first()).toContainText('7.5');await gallery.screenshot({path:out+'/special-models.png',fullPage:true});
@@ -25,4 +26,4 @@ await gallery.locator('#theme-select').selectOption('principal');await gallery.l
 await gallery.setViewportSize({width:390,height:844});await gallery.locator('#restore-three').click();expect(await gallery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await gallery.screenshot({path:out+'/mobile-models.png',fullPage:true});
 const fallback=await browser.newPage({viewport:{width:390,height:844}});fallback.on('pageerror',e=>errors.push(e.message));await fallback.addInitScript(()=>{const orig=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.includes('webgl')?null:orig.call(this,type,...args);};localStorage.setItem('daxi-settings',JSON.stringify({muted:true,reduced:true}));});
 await fallback.goto(url,{waitUntil:'networkidle'});await fallback.locator('#start-game').click();await fallback.locator('#launch-game').click();await expect(fallback.locator('#fallback')).toBeVisible();await expect(fallback.locator('#route-list button')).toHaveCount(12);await fallback.locator('[data-dice-count="2"]').click();await fallback.locator('#roll-btn').click();await expect.poll(()=>fallback.evaluate(k=>['end','event','room'].includes(JSON.parse(localStorage.getItem(k)).phase),SAVE_KEY)).toBe(true);
-expect(errors).toEqual([]);const report={url,diceLockedDuringAnimation:true,minimapCoversFullRoute:true,casperMedia:media,questionDownloadCount:43,gradeGallery:true,specialGallery:true,gallerySingleAndSpin:true,mobileGalleryNoOverflow:true,webglFallbackPlayable:true,errors};await fs.writeFile(out+'/supplement-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));await browser.close();
+expect(errors).toEqual([]);const report={url,diceLockedDuringAnimation:true,minimapCoversFullRoute:true,casperMedia:media,questionDownloadCount:SCHOOL_STANDARD_QUESTIONS.length,gradeGallery:true,specialGallery:true,gallerySingleAndSpin:true,mobileGalleryNoOverflow:true,webglFallbackPlayable:true,errors};await fs.writeFile(out+'/supplement-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));await browser.close();

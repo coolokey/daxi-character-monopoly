@@ -11,7 +11,12 @@ let context;
 let synthOutput;
 let music;
 let musicWanted = false;
+let musicDucked = false;
 let current = { muted: false, volume: .45, musicVolume: .28 };
+
+function musicTargetVolume() {
+  return current.musicVolume * .56 * (musicDucked ? .35 : 1);
+}
 
 function clamp(value, fallback) {
   return typeof value === 'number' && Number.isFinite(value)
@@ -48,10 +53,16 @@ function resumeMusic() {
     music ??= new Audio(`${base}audio/kindness-parade.mp3`);
     music.loop = true;
     music.preload = 'auto';
-    music.volume = current.musicVolume * .56;
+    music.volume = musicTargetVolume();
     // Called directly by a start/unmute gesture. A rejected autoplay attempt is optional.
     if (music.paused) music.play().catch(() => {});
   } catch { /* Audio support must never prevent a game from starting. */ }
+}
+
+/** Temporarily lower BGM while character speech plays. */
+export function setMusicDuck(ducked) {
+  musicDucked = Boolean(ducked);
+  if (music) music.volume = musicTargetVolume();
 }
 
 /** Start from the game's user-initiated start/resume button. */
@@ -65,7 +76,7 @@ export function startMusic(settings = {}) {
 export function syncMusic(settings = {}) {
   updateSettings(settings);
   if (music) {
-    music.volume = current.musicVolume * .56;
+    music.volume = musicTargetVolume();
     if (current.muted || current.musicVolume === 0 || !musicWanted) music.pause();
   }
   if (current.muted || current.volume === 0) silenceEffects();

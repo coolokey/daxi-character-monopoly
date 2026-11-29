@@ -47,11 +47,12 @@ const SUPABASE_KEY =
 
 const supabase = SUPABASE_URL && SUPABASE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true },
+      auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce' },
     })
   : null;
 
 let currentProfile = null;
+let activityQueue = Promise.resolve();
 
 function sanitizeHeroId(heroId) {
   return VALID_HERO_IDS.has(heroId) ? heroId : HEROES[0].id;
@@ -141,7 +142,30 @@ async function ensureSupabaseProfile(user, fallbackMeta = {}) {
     .eq('user_id', user.id)
     .maybeSingle();
   if (error) throw error;
-  if (existing) return normalizeRemoteProfile(existing, fallbackMeta.authMode || 'google');
+
+  const weekKey = getTaipeiWeekKey();
+  if (existing) {
+    let row = existing;
+    if (fallbackMeta.explicitUpdate) {
+      const nextClass = validateClassCode(fallbackMeta.classCode) || existing.class_code;
+      const nextNick = validateNickname(fallbackMeta.nickname) || existing.nickname;
+      const nextHero = fallbackMeta.heroId ? sanitizeHeroId(fallbackMeta.heroId) : existing.hero_id;
+      if (nextClass !== existing.class_code || nextNick !== existing.nickname || nextHero !== existing.hero_id) {
+        const { data: updated, error: upErr } = await supabase
+          .from('public_profiles')
+          .update({ class_code: nextClass, nickname: nextNick, hero_id: nextHero, updated_at: new Date().toISOString() })
+          .eq('user_id', user.id)
+          .select('*')
+          .single();
+        if (!upErr && updated) row = updated;
+      }
+    }
+    await supabase.from('weekly_stats').upsert(
+      { week_key: weekKey, user_id: user.id, class_code: row.class_code, league_group: 1 },
+      { onConflict: 'week_key,user_id', ignoreDuplicates: true }
+    );
+    return normalizeRemoteProfile(row, fallbackMeta.authMode || 'google');
+  }
 
   const classCode = validateClassCode(fallbackMeta.classCode) || '803';
   const nickname = validateNickname(fallbackMeta.nickname || user.user_metadata?.full_name || '大溪探險家') || '大溪探險家';
@@ -159,18 +183,38 @@ async function ensureSupabaseProfile(user, fallbackMeta = {}) {
     .single();
   if (insertErr) throw insertErr;
 
-  if (fallbackMeta.seatNo) {
-    await supabase.from('private_student_meta').upsert(
-      { user_id: user.id, seat_no: fallbackMeta.seatNo, auth_mode: fallbackMeta.authMode || 'class-pin' },
-      { onConflict: 'user_id' }
-    );
-  } else {
-    await supabase.from('private_student_meta').upsert(
-      { user_id: user.id, seat_no: 1, auth_mode: fallbackMeta.authMode || 'google' },
-      { onConflict: 'user_id' }
-    );
-  }
+  await supabase.from('private_student_meta').upsert(
+    { user_id: user.id, seat_no: fallbackMeta.seatNo || 1, auth_mode: fallbackMeta.authMode || 'google' },
+    { onConflict: 'user_id' }
+  );
+  await supabase.from('weekly_stats').upsert(
+    { week_key: weekKey, user_id: user.id, class_code: classCode, league_group: 1 },
+    { onConflict: 'week_key,user_id', ignoreDuplicates: true }
+  );
   return normalizeRemoteProfile(created, fallbackMeta.authMode || 'google');
+}
+
+function consumeOAuthUrlFeedback() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const u = new URL(window.location.href);
+    const hashParams = new URLSearchParams(u.hash.startsWith('#') ? u.hash.slice(1) : '');
+    const err = u.searchParams.get('error_description') || u.searchParams.get('error')
+      || hashParams.get('error_description') || hashParams.get('error');
+    const hasAuthParams = Boolean(
+      err || u.searchParams.has('code') || hashParams.has('access_token') || hashParams.has('refresh_token')
+    );
+    if (hasAuthParams) {
+      for (const k of ['code', 'error', 'error_code', 'error_description']) u.searchParams.delete(k);
+      if (hashParams.has('access_token') || hashParams.has('error') || hashParams.has('refresh_token')) {
+        u.hash = '';
+      }
+      window.history.replaceState({}, document.title, u.toString());
+    }
+    return err || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -178,8 +222,10 @@ async function ensureSupabaseProfile(user, fallbackMeta = {}) {
  */
 export async function initOnline() {
   if (supabase) {
+    let authError = null;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error: sessErr } = await supabase.auth.getSession();
+      authError = consumeOAuthUrlFeedback() || sessErr?.message || null;
       if (session?.user) {
         let pending = {};
         try {
@@ -188,21 +234,26 @@ export async function initOnline() {
         } catch {
           pending = {};
         }
-        currentProfile = await ensureSupabaseProfile(session.user, { ...pending, authMode: pending.authMode || 'google' });
+        currentProfile = await ensureSupabaseProfile(session.user, {
+          ...pending,
+          explicitUpdate: Boolean(pending.classCode || pending.nickname || pending.heroId),
+          authMode: pending.authMode || 'google',
+        });
       } else {
         currentProfile = null;
       }
-    } catch {
+    } catch (e) {
+      authError = authError || e?.message || '雲端登入驗證失敗';
       currentProfile = null;
     }
-    return { mode: 'supabase', profile: getProfile() };
+    return { mode: 'supabase', profile: getProfile(), authError };
   }
 
   const store = readLocalStore();
   currentProfile = store.activeUserId && store.accounts[store.activeUserId]
     ? { ...store.accounts[store.activeUserId] }
     : null;
-  return { mode: 'local', profile: getProfile() };
+  return { mode: 'local', profile: getProfile(), authError: null };
 }
 
 /**
@@ -220,9 +271,12 @@ export async function signInWithGoogle({ classCode = '803', nickname = '', heroI
     } catch {
       // ignore
     }
+    const cleanRedirect = typeof window !== 'undefined'
+      ? new URL('./', window.location.href).href
+      : undefined;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.href },
+      options: { redirectTo: cleanRedirect },
     });
     if (error) throw error;
     return { redirected: true, url: data?.url || null };
@@ -296,13 +350,9 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
       seatNo: seat,
       nickname: nick,
       heroId: cleanHero,
+      explicitUpdate: true,
       authMode: 'class-pin',
     });
-    const weekKey = getTaipeiWeekKey();
-    await supabase.from('weekly_stats').upsert(
-      { week_key: weekKey, user_id: authUser.id, class_code: cls, league_group: 1 },
-      { onConflict: 'week_key,user_id', ignoreDuplicates: true }
-    );
     return getProfile();
   }
 
@@ -384,7 +434,7 @@ export async function getTodayBlitz() {
 /**
  * 結算每日 3 題快閃挑戰：計分、發金幣、更新連勝（含每週 1 次晴天傘補簽）。
  */
-export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, totalElapsedMs = 0 } = {}) {
+export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, firstTryResults = null, totalElapsedMs = 0 } = {}) {
   const now = new Date();
   const dateKey = getTaipeiDateKey(now);
   const weekKey = getTaipeiWeekKey(now);
@@ -419,20 +469,21 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, to
     });
     if (runErr) throw runErr;
 
-    const solvedRows = questionIds.map(qid => ({
+    const solvedRows = questionIds.map((qid, i) => ({
       user_id: currentProfile.userId,
       question_id: qid,
-      first_try_correct: scored.firstTryCount > 0,
+      first_try_correct: Array.isArray(firstTryResults) ? Boolean(firstTryResults[i]) : scored.firstTryCount > 0,
     }));
     if (solvedRows.length) {
-      await supabase.from('solved_questions').upsert(solvedRows, { onConflict: 'user_id,question_id' });
+      const { error: sqErr } = await supabase.from('solved_questions').upsert(solvedRows, { onConflict: 'user_id,question_id' });
+      if (sqErr) throw sqErr;
     }
     const { count: solvedTotal } = await supabase
       .from('solved_questions')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', currentProfile.userId);
 
-    await supabase
+    const { error: profErr } = await supabase
       .from('public_profiles')
       .update({
         streak_days: streakNext.streakDays,
@@ -442,6 +493,7 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, to
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', currentProfile.userId);
+    if (profErr) throw profErr;
 
     const { data: existingWeek } = await supabase
       .from('weekly_stats')
@@ -450,7 +502,7 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, to
       .eq('user_id', currentProfile.userId)
       .maybeSingle();
 
-    await supabase.from('weekly_stats').upsert(
+    const { error: weekErr } = await supabase.from('weekly_stats').upsert(
       {
         week_key: weekKey,
         user_id: currentProfile.userId,
@@ -465,6 +517,7 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, to
       },
       { onConflict: 'week_key,user_id' }
     );
+    if (weekErr) throw weekErr;
 
     currentProfile = {
       ...currentProfile,
@@ -518,106 +571,112 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, to
 }
 
 /**
- * 記錄主棋盤學習與互助事件（不阻塞主遊戲流程；訪客自動跳過）。
+ * 記錄主棋盤學習與互助事件（以佇列序列化避免並行競爭；訪客自動跳過）。
  */
-export async function recordBoardActivity({
-  pointsDelta = 0,
-  helperDelta = 0,
-  solvedQuestionId = null,
-  firstTryCorrect = true,
-  unlockedLandmarks = null,
-} = {}) {
-  if (!currentProfile) return null;
-  const now = new Date();
-  const dateKey = getTaipeiDateKey(now);
-  const weekKey = getTaipeiWeekKey(now);
+export function recordBoardActivity(opts = {}) {
+  const run = async () => {
+    const {
+      pointsDelta = 0,
+      helperDelta = 0,
+      solvedQuestionId = null,
+      firstTryCorrect = true,
+      unlockedLandmarks = null,
+    } = opts;
+    if (!currentProfile) return null;
+    const now = new Date();
+    const dateKey = getTaipeiDateKey(now);
+    const weekKey = getTaipeiWeekKey(now);
 
-  if (supabase) {
-    try {
-      if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
-        const merged = Array.from(new Set([...(currentProfile.unlockedLandmarks || []), ...unlockedLandmarks]));
-        currentProfile.unlockedLandmarks = merged;
-        await supabase
-          .from('public_profiles')
-          .update({ unlocked_landmarks: merged, updated_at: new Date().toISOString() })
-          .eq('user_id', currentProfile.userId);
-      }
-      if (solvedQuestionId) {
-        await supabase.from('solved_questions').upsert(
-          { user_id: currentProfile.userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
-          { onConflict: 'user_id,question_id' }
+    if (supabase) {
+      try {
+        if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
+          const merged = Array.from(new Set([...(currentProfile.unlockedLandmarks || []), ...unlockedLandmarks]));
+          const { error: lmErr } = await supabase
+            .from('public_profiles')
+            .update({ unlocked_landmarks: merged, updated_at: new Date().toISOString() })
+            .eq('user_id', currentProfile.userId);
+          if (!lmErr) currentProfile.unlockedLandmarks = merged;
+        }
+        if (solvedQuestionId) {
+          await supabase.from('solved_questions').upsert(
+            { user_id: currentProfile.userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
+            { onConflict: 'user_id,question_id' }
+          );
+        }
+        const { data: existing } = await supabase
+          .from('weekly_stats')
+          .select('*')
+          .eq('week_key', weekKey)
+          .eq('user_id', currentProfile.userId)
+          .maybeSingle();
+
+        const capped = clampDailyBoardPoints(
+          { dailyBoardDate: existing?.daily_board_date, dailyBoardPoints: existing?.daily_board_points || 0 },
+          dateKey,
+          pointsDelta
         );
+        const { count: solvedTotal } = await supabase
+          .from('solved_questions')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', currentProfile.userId);
+
+        const { error: wErr } = await supabase.from('weekly_stats').upsert(
+          {
+            week_key: weekKey,
+            user_id: currentProfile.userId,
+            class_code: currentProfile.classCode,
+            league_group: existing?.league_group || 1,
+            weekly_points: (existing?.weekly_points || 0) + capped.granted,
+            helper_points: (existing?.helper_points || 0) + Math.max(0, Math.floor(helperDelta) || 0),
+            unique_correct_count: solvedTotal ?? existing?.unique_correct_count ?? 0,
+            daily_board_points: capped.dailyBoardPoints,
+            daily_board_date: capped.dailyBoardDate,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'week_key,user_id' }
+        );
+        if (wErr) return null;
+        return capped;
+      } catch {
+        return null;
       }
-      const { data: existing } = await supabase
-        .from('weekly_stats')
-        .select('*')
-        .eq('week_key', weekKey)
-        .eq('user_id', currentProfile.userId)
-        .maybeSingle();
-
-      const capped = clampDailyBoardPoints(
-        { dailyBoardDate: existing?.daily_board_date, dailyBoardPoints: existing?.daily_board_points || 0 },
-        dateKey,
-        pointsDelta
-      );
-      const { count: solvedTotal } = await supabase
-        .from('solved_questions')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', currentProfile.userId);
-
-      await supabase.from('weekly_stats').upsert(
-        {
-          week_key: weekKey,
-          user_id: currentProfile.userId,
-          class_code: currentProfile.classCode,
-          league_group: existing?.league_group || 1,
-          weekly_points: (existing?.weekly_points || 0) + capped.granted,
-          helper_points: (existing?.helper_points || 0) + Math.max(0, Math.floor(helperDelta) || 0),
-          unique_correct_count: solvedTotal ?? existing?.unique_correct_count ?? 0,
-          daily_board_points: capped.dailyBoardPoints,
-          daily_board_date: capped.dailyBoardDate,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'week_key,user_id' }
-      );
-      return capped;
-    } catch {
-      return null;
     }
-  }
 
-  const store = readLocalStore();
-  const acct = store.accounts[currentProfile.userId];
-  if (!acct) return null;
+    const store = readLocalStore();
+    const acct = store.accounts[currentProfile.userId];
+    if (!acct) return null;
 
-  if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
-    acct.unlockedLandmarks = Array.from(new Set([...(acct.unlockedLandmarks || []), ...unlockedLandmarks]));
-  }
-  const solved = new Set(store.solvedQuestions[currentProfile.userId] || []);
-  if (solvedQuestionId) solved.add(solvedQuestionId);
-  store.solvedQuestions[currentProfile.userId] = Array.from(solved);
+    if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
+      acct.unlockedLandmarks = Array.from(new Set([...(acct.unlockedLandmarks || []), ...unlockedLandmarks]));
+    }
+    const solved = new Set(store.solvedQuestions[currentProfile.userId] || []);
+    if (solvedQuestionId) solved.add(solvedQuestionId);
+    store.solvedQuestions[currentProfile.userId] = Array.from(solved);
 
-  const w = ensureLocalWeeklyRow(store, acct, weekKey);
-  const capped = clampDailyBoardPoints(w, dateKey, pointsDelta);
-  w.weeklyPoints += capped.granted;
-  w.dailyBoardDate = capped.dailyBoardDate;
-  w.dailyBoardPoints = capped.dailyBoardPoints;
-  w.helperPoints += Math.max(0, Math.floor(helperDelta) || 0);
-  w.uniqueCorrectCount = solved.size;
+    const w = ensureLocalWeeklyRow(store, acct, weekKey);
+    const capped = clampDailyBoardPoints(w, dateKey, pointsDelta);
+    w.weeklyPoints += capped.granted;
+    w.dailyBoardDate = capped.dailyBoardDate;
+    w.dailyBoardPoints = capped.dailyBoardPoints;
+    w.helperPoints += Math.max(0, Math.floor(helperDelta) || 0);
+    w.uniqueCorrectCount = solved.size;
 
-  writeLocalStore(store);
-  currentProfile = { ...acct };
-  return capped;
+    writeLocalStore(store);
+    currentProfile = { ...acct };
+    return capped;
+  };
+  activityQueue = activityQueue.then(run, run);
+  return activityQueue;
 }
 
 export async function saveCloudGame(gameState) {
   if (!supabase || !currentProfile || !gameState) return false;
   try {
-    await supabase.from('cloud_saves').upsert(
+    const { error } = await supabase.from('cloud_saves').upsert(
       { user_id: currentProfile.userId, save_version: 4, payload: gameState, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
     );
-    return true;
+    return !error;
   } catch {
     return false;
   }
@@ -626,12 +685,13 @@ export async function saveCloudGame(gameState) {
 export async function loadCloudGame() {
   if (!supabase || !currentProfile) return null;
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('cloud_saves')
-      .select('payload')
+      .select('payload, updated_at')
       .eq('user_id', currentProfile.userId)
       .maybeSingle();
-    return data?.payload || null;
+    if (error || !data?.payload) return null;
+    return { payload: data.payload, updatedAt: data.updated_at || null };
   } catch {
     return null;
   }
@@ -645,6 +705,7 @@ export async function fetchLeaderboards() {
   const weekKey = getTaipeiWeekKey(now);
   const countdown = getNextMondayCountdown(now);
   let entries = [];
+  let fetchError = null;
 
   let supabaseClassBoard = null;
   if (supabase) {
@@ -653,6 +714,7 @@ export async function fetchLeaderboards() {
         .from('v_weekly_individual_board')
         .select('*')
         .eq('week_key', weekKey)
+        .order('weekly_points', { ascending: false })
         .limit(120),
       supabase
         .from('v_weekly_class_honor_board')
@@ -660,6 +722,7 @@ export async function fetchLeaderboards() {
         .eq('week_key', weekKey)
         .order('honor_score', { ascending: false }),
     ]);
+    if (error || clsErr) fetchError = (error || clsErr).message || '排行榜資料載入失敗';
     if (!error && Array.isArray(data)) {
       entries = data.map(r => ({
         userId: r.user_id,
@@ -718,6 +781,7 @@ export async function fetchLeaderboards() {
 
   return {
     mode: getOnlineMode(),
+    fetchError,
     weekKey,
     countdown,
     totalQuestions: QUESTION_BANK.length,

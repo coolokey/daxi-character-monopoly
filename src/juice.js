@@ -2,13 +2,14 @@ let fxLayer = null;
 
 function ensureLayer() {
   if (typeof document === 'undefined') return null;
-  if (fxLayer && fxLayer.isConnected) return fxLayer;
-  const host = document.getElementById('app') || document.body;
+  const host = document.querySelector('dialog[open]') || document.getElementById('app') || document.body;
   if (!host) return null;
-  fxLayer = document.createElement('div');
-  fxLayer.id = 'fx-layer';
-  fxLayer.setAttribute('aria-hidden', 'true');
-  host.appendChild(fxLayer);
+  if (!fxLayer) {
+    fxLayer = document.createElement('div');
+    fxLayer.id = 'fx-layer';
+    fxLayer.setAttribute('aria-hidden', 'true');
+  }
+  if (fxLayer.parentNode !== host) host.appendChild(fxLayer);
   return fxLayer;
 }
 

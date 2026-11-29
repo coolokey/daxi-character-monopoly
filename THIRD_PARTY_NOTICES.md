@@ -29,8 +29,14 @@
 
 - Three.js，MIT License：https://github.com/mrdoob/three.js/blob/r170/LICENSE
 - Vite，MIT License：https://github.com/vitejs/vite/blob/main/LICENSE
+- `@supabase/supabase-js`，MIT License：https://github.com/supabase/supabase-js/blob/master/LICENSE
 - Playwright（開發／測試），Apache License 2.0：https://github.com/microsoft/playwright/blob/main/LICENSE
 - 確切版本及其他間接依賴見 package-lock.json 與各套件 LICENSE；Three.js 授權文字附於 public/licenses/three.txt。
+
+## DEV-012／DEV-014 試作 3D 模型與角色語音
+
+- `public/models/heroes/basketball-ace.glb`：使用 Meshy（https://www.meshy.ai/ ）Meshy 6 Lite 依原創角色圖試作生成，採 CC BY 4.0 授權，需署名 Meshy；經 Blender 清理減面並重建骨架後納入遊戲。
+- `public/audio/voices/*/*.mp3`：12 位角色 × 6 情境共 72 句對白，使用 Ondoku（https://ondoku3.com/ ）合成製作並標註來源。
 
 ## 字體
 

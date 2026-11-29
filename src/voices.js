@@ -153,12 +153,27 @@ export function getVoiceUrl(heroId, cue) {
   return `${prefix}audio/voices/${heroId}/${cue}.mp3`;
 }
 
+export function syncHeroVoiceVolume(settings = {}) {
+  const vol = typeof settings.volume === 'number' && Number.isFinite(settings.volume)
+    ? Math.min(1, Math.max(0, settings.volume))
+    : 0.45;
+  if (settings.muted || vol === 0) {
+    stopHeroVoice();
+    return;
+  }
+  if (activeVoice) {
+    activeVoice.volume = Math.min(1, vol * 1.15);
+  }
+}
+
 export function stopHeroVoice() {
   if (duckTimer) {
     clearTimeout(duckTimer);
     duckTimer = null;
   }
   if (activeVoice) {
+    activeVoice.onended = null;
+    activeVoice.onerror = null;
     try {
       activeVoice.pause();
       activeVoice.currentTime = 0;
@@ -205,8 +220,14 @@ export function speakHero(heroId, cue, settings = {}, onSpeak = null) {
     activeVoice = audio;
     setMusicDuck(true);
 
-    const cleanup = () => {
-      if (activeVoice === audio) activeVoice = null;
+    const cleanup = ev => {
+      if (ev?.type === 'error' && voicePool.get(key) === audio) {
+        voicePool.delete(key);
+      }
+      if (activeVoice !== audio) return;
+      activeVoice.onended = null;
+      activeVoice.onerror = null;
+      activeVoice = null;
       if (duckTimer) {
         clearTimeout(duckTimer);
         duckTimer = null;
@@ -215,8 +236,8 @@ export function speakHero(heroId, cue, settings = {}, onSpeak = null) {
     };
     audio.onended = cleanup;
     audio.onerror = cleanup;
-    duckTimer = setTimeout(cleanup, 8000);
-    audio.play().catch(cleanup);
+    duckTimer = setTimeout(() => cleanup(), 8000);
+    audio.play().catch(() => cleanup());
     return { heroId, cue, text, played: true };
   } catch {
     setMusicDuck(false);

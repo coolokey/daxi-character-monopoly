@@ -401,6 +401,21 @@
   font-weight: 700;
 }
 
+.toast {
+  z-index: 22;
+}
+
+.rank-empty {
+  padding: 20px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 2px dashed #cbd5e1;
+  text-align: center;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 @media (max-width: 760px) {
   .topbar {
     height: auto !important;
@@ -429,37 +444,53 @@
     min-height: 28px !important;
   }
 
+  .topbar .account-pill {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .pill-badge {
     font-size: 8px;
     padding: 1px 4px;
   }
 
   #active-player {
-    top: 86px !important;
+    top: 94px !important;
   }
 
   .minimap {
-    top: 86px !important;
+    top: 94px !important;
   }
 
   .turn-header {
-    top: 158px !important;
+    top: 166px !important;
   }
 
   #current-zone {
-    top: 194px !important;
+    top: 200px !important;
   }
 
   .view-label {
-    top: 274px !important;
+    top: 280px !important;
   }
 
   .camera-help {
-    top: 304px !important;
+    top: 310px !important;
+  }
+
+  .hero-speech-bubble {
+    top: 342px !important;
+    max-width: min(260px, calc(100vw - 26px));
   }
 
   .map-legend {
-    top: 178px !important;
+    top: 184px !important;
+  }
+
+  .toast {
+    top: 96px;
+    bottom: auto !important;
   }
 
   .pin-grid {
@@ -468,5 +499,12 @@
 
   .hero-mini-picker {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 520px) and (max-width: 900px) {
+  .toast {
+    top: 72px;
+    bottom: auto !important;
   }
 }

@@ -902,11 +902,18 @@ export function animateCharacter(group,time,moving,reduced=false){
   const wantMoving=Boolean(moving&&!reduced);
   const target=wantMoving?glb.walkAction:glb.idleAction;
   if(target&&target!==glb.active){
-   glb.active?.fadeOut(0.18);
-   target.reset().fadeIn(0.18).play();
+   if(reduced){
+    glb.active?.stop();
+    target.reset().setEffectiveWeight(1).play();
+   }else{
+    glb.active?.fadeOut(0.18);
+    target.reset().fadeIn(0.18).play();
+   }
    glb.active=target;
   }
   if(reduced){
+   glb.idleAction?.setEffectiveWeight(1);
+   glb.mixer.update(0);
    glb.lastTime=time;
    return;
   }

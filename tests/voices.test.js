@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {HEROES} from '../src/characters.js';
-import {HERO_VOICES, VOICE_CUES, getVoiceLine, getVoiceUrl, speakHero, stopHeroVoice} from '../src/voices.js';
+import {HERO_VOICES, VOICE_CUES, getVoiceLine, getVoiceUrl, speakHero, stopHeroVoice, syncHeroVoiceVolume} from '../src/voices.js';
 
 const VOICES_DIR = path.resolve(process.cwd(), 'public/audio/voices');
 
@@ -35,5 +35,7 @@ test('speakHero and stopHeroVoice run safely in Node without DOM Audio', () => {
   assert.equal(res.played, false);
   assert.deepEqual(spoken, {heroId: 'basketball-ace', cue: 'turn', text: '該我上場囉～熱身完畢！'});
   assert.ok(getVoiceUrl('basketball-ace', 'turn').endsWith('audio/voices/basketball-ace/turn.mp3'));
+  assert.doesNotThrow(() => syncHeroVoiceVolume({muted: true, volume: 0.4}));
+  assert.doesNotThrow(() => syncHeroVoiceVolume({muted: false, volume: 0.8}));
   assert.doesNotThrow(() => stopHeroVoice());
 });

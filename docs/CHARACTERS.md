@@ -22,6 +22,11 @@
 
 ## 檢查
 
+### 2026-11-29 3D 外掛模型與角色語音（DEV-012／DEV-014）
+
+- **溪羽（`basketball-ace`）Meshy 6 Lite 3D 模型（DEV-012）**：支援載入 `public/models/heroes/basketball-ace.glb`（由 `src/hero-models.js` 以 `GLTFLoader` 非同步載入並預熱，載入期間／無網路時自動退回程式雕塑模型），授權為 `CC BY 4.0`。
+- **12 位英雄語音台詞與對話氣泡（DEV-014）**：每名角色配有 6 情境（`turn`、`roll`、`correct`、`wrong`、`buy`、`finish`）共 72 句台詞與預先生成 MP3 音檔（`public/audio/voices/<heroId>/<cue>.mp3`），來源為 Ondoku（`ondoku3.com`），搭配畫面對話氣泡即時顯示。
+
 ### 2026-11-29 造型修整（DEV-011 全員完成）
 
 依使用者提供的 `campus-heroes/*/idle.png` 原始角色圖與選擇「續做 DEV-011」方針，由 Codex 先完成共用瀏海／頭身比例修整與首批三位（溪羽、溪策、嵙森），再由 Antigravity 依序完成其餘九位角色逐一細修：

@@ -8,6 +8,7 @@ import {createRoomBuilding} from './buildings.js';
 import {addCampusScenery} from './scene-scenery.js';
 import {addCampusEnvironment,createLawnTexture} from './scene-environment.js';
 import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
+import {createLandmarkModel,animateLandmark} from './landmarks.js';
 const S=MAP_SCALE/1.8;
 const materials=new Map(),boxGeo=new RoundedBoxGeometry(1,1,1,2,.08),sphereGeo=new T.SphereGeometry(1,10,7),cylGeo=new T.CylinderGeometry(1,1,1,12),coneGeo=new T.ConeGeometry(1,1,10);
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.78}));return materials.get(c);};
@@ -98,6 +99,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   if(prop.style==='garden'){tree(ornaments,1.6,-1,'#79b27c',.28);for(let i=0;i<prop.level+1;i++){cyl(ornaments,'#d5a273',-2+i*.75,.3,1.9,.3,.5);ball(ornaments,['#f5ad9f','#f3cc78','#a593cb'][i%3],-2+i*.75,.85,1.9,.4);}}
   if(prop.style==='library'){obj(ornaments,propertyShelf,'#a77e54',0,0,0,1,1,1);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);obj(ornaments,propertySeat,'#debb7b',-1.8,.15,1.6,1,1,1);}
   if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);obj(ornaments,treeCrown,'#f4a08f',1.5,1.6,-.55,.4,.32,.15);for(let i=0;i<prop.level;i++)obj(ornaments,propertyVase,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.1,1.8,1,1,1);}
+  if(prop.landmark){const lm=createLandmarkModel(prop.landmark);lm.position.set(r.lotWidth/2-.55,.05,r.lotDepth/2+.35);lm.scale.setScalar(.52);group.add(lm);group.userData.landmarkMesh=lm;}
   group.userData.signature=JSON.stringify(prop)+'|'+g.players[prop.owner].heroId;return group;
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}
@@ -138,7 +140,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   }else{
    canvas._cameraTelemetry={mode,position:bird.position.toArray(),target:controls.target.toArray(),zoom:bird.zoom,t};
   }
- }campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);}
+ }for(const group of Object.values(decorationGroups))if(group.userData.landmarkMesh)animateLandmark(group.userData.landmarkMesh,t,settings.reduced);campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);}
  frame=requestAnimationFrame(draw);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});

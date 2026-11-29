@@ -7,7 +7,8 @@ import './items.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,getItemPrice} from './items.js';
-import {createGame,roll,setDiceCount,advance,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,buyItem,useItem,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,MAX_LANDMARK_CARDS} from './landmarks.js';
+import {createGame,roll,setDiceCount,advance,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {createScene} from './scene.js';
@@ -99,11 +100,14 @@ async function continueMove(token){
  animating=true;render();
  while(game?.phase==='moving'&&token===runId){
   await pause(300);if(token!==runId)return;
-  const p=game.players[game.current],prevItems=p.items.length,prevShield=p.effects.shield;
+  const p=game.players[game.current],prevItems=p.items.length,prevShield=p.effects.shield,prevBalloon=p.balloonBonusTurn;
   const tile=advance(game);play('step',settings);save();render();
   if(tile.checkpoint&&p.items.length>prevItems){const item=ITEM_MAP[p.items.at(-1)];notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！驚喜寶箱送你 ${item.icon} ${item.name}！`);}
   else if(tile.checkpoint){notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！`);}
+  if(prevBalloon!==p.balloonBonusTurn)notify('🎈 校慶熱氣球迎風祝福！經過專屬校舍額外獲得 ＋20 慶典補給！');
   if(prevShield&&!p.effects.shield)notify('☂️ 泡泡晴天傘生效！禮貌問候主人，免付本次使用費。');
+  else if(tile.roomId&&game.properties[tile.roomId]?.landmark==='wishing-well'&&game.properties[tile.roomId].owner!==p.id)notify('🪣 校園許願井減半使用費，雙方各獲 ＋15 許願金幣！');
+  else if(tile.roomId&&game.properties[tile.roomId]?.landmark==='vine-arch')notify('🌿 穿過藤中寶花拱門，獲得 ＋10 友善金幣！');
  }
  animating=false;render();if(game?.phase==='event'||game?.phase==='room')setTimeout(presentEvent,settings.reduced?0:350);else notify('這回合完成了，可以查看土地布置，或換下一位。');
 }
@@ -142,7 +146,13 @@ function presentEvent(){
   renderAssist();
   $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 金幣 ＋${coinGain}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
   $('collect-reward').textContent=room?'答對了，前往購地與布置':'收下鼓勵，繼續旅程';
-  $('collect-reward').onclick=()=>{log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);save();render();lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');};
+  $('collect-reward').onclick=()=>{
+   const pBefore=game.players[game.current],prevLm=pBefore.landmarkCards.length,prevDome=pBefore.starDomeBonusEarned;
+   log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);save();render();
+   if(pBefore.landmarkCards.length>prevLm){const lm=LANDMARK_MAP[pBefore.landmarkCards.at(-1)];notify(`🏆 行動星里程碑達成！獲贈 ${lm.icon} ${lm.cardName}（${lm.name}）！`);}
+   else if(pBefore.starDomeBonusEarned>prevDome){notify('🔭 星光觀測儀閃耀！額外獲得 ＋10 探索金幣。');}
+   lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');
+  };
  };
  if(event.id==='admin-door'){
   $('interaction').innerHTML='<div class="story"><label for="door-force">幫自己調整關門力道</label><div class="settings-row"><span>輕柔</span><input id="door-force" type="range" min="0" max="100" value="70" aria-label="關門力道，向左調整更輕柔"><span>用力</span></div><button id="close-door" class="secondary" style="width:100%">試著關門</button></div>';
@@ -162,9 +172,9 @@ function presentCard(e){
  const cards=e.kind==='chance'?CHANCE:DESTINY;let card=cards.find(c=>c.id===e.cardId);if(!card){card=nextCard(game,e.kind,cards);e.cardId=card.id;save();}
  const p=game.players[game.current],isChance=e.kind==='chance',hasShield=Boolean(p.effects?.shield),umbrellaIdx=p.items?.indexOf('umbrella')??-1;
  const shieldHtml=card.coins<0?(hasShield?'<p class="shield-note">☂️ 泡泡晴天傘生效中，將自動擋下這次扣幣！</p>':umbrellaIdx>=0?'<button id="card-use-umbrella" class="secondary" style="width:100%;margin-bottom:10px" type="button">☂️ 使用泡泡晴天傘擋下這次扣幣</button>':''):'';
- panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false});
+ panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${card.bonusLandmark?'<p class="bonus-item-note">🏆 加碼贈送大溪金品獎地形卡 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false});
  if($('card-use-umbrella'))$('card-use-umbrella').onclick=()=>{try{useItem(game,game.players[game.current].items.indexOf('umbrella'));save();render();play('upgrade',settings);presentCard(e);}catch(err){notify(err.message);}};
- $('accept-card').onclick=()=>{const res=drawCard(game,card);resolveEvent(game);play('click',settings);save();render();if(res.shielded)notify('☂️ 泡泡晴天傘擋下這次扣幣！');else if(res.grantedItem){const item=ITEM_MAP[res.grantedItem];notify(`🎁 驚喜寶箱送你 ${item.icon} ${item.name}！`);}else if(res.overflowCoins>0)notify(`🎒 道具袋已滿，驚喜寶箱改贈 ${res.overflowCoins} 枚金幣！`);if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
+ $('accept-card').onclick=()=>{const res=drawCard(game,card);resolveEvent(game);play('click',settings);save();render();if(res.grantedLandmark){const lm=LANDMARK_MAP[res.grantedLandmark];notify(`🏆 獲贈大溪金品獎地形卡 ${lm.icon} ${lm.cardName}！`);}else if(res.shielded)notify('☂️ 泡泡晴天傘擋下這次扣幣！');else if(res.grantedItem){const item=ITEM_MAP[res.grantedItem];notify(`🎁 驚喜寶箱送你 ${item.icon} ${item.name}！`);}else if(res.overflowCoins>0)notify(`🎒 道具袋已滿，驚喜寶箱改贈 ${res.overflowCoins} 枚金幣！`);if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
 }
 
 function showZone(id){
@@ -179,17 +189,22 @@ function renderMinimap(g){
 }
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
- const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current,hasToolkit=isOwner&&game.phase==='end'&&prop.level<3&&game.players[game.current].items?.includes('toolkit');
- const toolkitHtml=hasToolkit?`<div class="toolkit-land-box"><h4>🧰 背包裡有教室美化工具箱，可免費升 1 級（省 40 金幣）</h4><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-toolkit-decor="${d.id}">${d.name}</button>`).join('')}</div></div>`:'';
- panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div></div>${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||game.players[game.current].coins<40?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>40 金幣・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
+ const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current,p=game?.players[game.current];
+ const cost=game?getDecorateCost(game,id):40,lmSpec=prop?.landmark?LANDMARK_MAP[prop.landmark]:null;
+ const hasToolkit=isOwner&&game.phase==='end'&&prop.level<3&&p.items?.includes('toolkit');
+ const toolkitHtml=hasToolkit?`<div class="toolkit-land-box"><h4>🧰 背包裡有教室美化工具箱，可免費升 1 級（省 ${cost} 金幣）</h4><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-toolkit-decor="${d.id}">${d.name}</button>`).join('')}</div></div>`:'';
+ const lmCardsHtml=isOwner&&game.phase==='end'&&p.landmarkCards?.length?`<div class="landmark-apply-box"><h4>🏛️ 套用大溪金品獎地形卡（立體地標登場）</h4><div class="landmark-apply-list">${p.landmarkCards.map((cid,idx)=>{const lm=LANDMARK_MAP[cid];return `<button type="button" data-apply-landmark="${idx}"><b>${lm.icon} ${esc(lm.cardName)} → ${esc(lm.name)}</b><small>${esc(lm.summary)}</small></button>`;}).join('')}</div></div>`:'';
+ panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div><div><span>金品獎地標</span><strong>${lmSpec?`${lmSpec.icon} ${lmSpec.name}`:'尚未布置'}</strong></div></div>${lmSpec?`<p class="shield-note">${lmSpec.icon} ${esc(lmSpec.name)}：${esc(lmSpec.summary)}</p>`:''}${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||p.coins<cost?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>${cost} 金幣${cost<40?'（涼亭優惠）':''}・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}${lmCardsHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
  if($('purchase-room'))$('purchase-room').onclick=()=>{try{buyRoom(game,id);save();render();play('purchase',settings);showLand(id);}catch(e){notify(e.message);}};
  document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=()=>{try{decorateRoom(game,id,b.dataset.decor);save();render();play(game.properties[id].level>1?'upgrade':'build',settings);showLand(id);}catch(e){notify(e.message);}});
  document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=()=>{try{const idx=game.players[game.current].items.indexOf('toolkit');useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});save();render();play(game.properties[id].level>1?'upgrade':'build',settings);notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);showLand(id);}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-apply-landmark]').forEach(b=>b.onclick=()=>{try{const res=applyLandmarkCard(game,id,Number(b.dataset.applyLandmark));save();render();play('upgrade',settings);const lm=LANDMARK_MAP[res.landmarkId];notify(`🏛️ 已在${r.name}布置 ${lm.icon} ${lm.name}！`);showLand(id);}catch(e){notify(e.message);}});
  $('land-done').onclick=()=>modal.close();$('land-focus').onclick=()=>{scene?.focus(id);modal.close();};
 }
 function showBag(tab='bag',selectedIdx=null){
  if(!game||animating||['moving','finished'].includes(game.phase))return;
  const p=game.players[game.current],zone=ZONE_MAP[ROUTE[p.position].zone],isCoopZone=zone.id==='health';
+ const lmCards=p.landmarkCards||[],unlockedLm=p.unlockedLandmarks||[];
  const phaseHint=spec=>{if(spec.phases.includes(game.phase))return '';if(spec.phases.includes('roll')&&!spec.phases.includes('end'))return '擲骰前使用';if(spec.phases.includes('end')&&!spec.phases.includes('roll'))return '回合結束階段使用';if(spec.phases.includes('room'))return '答題情境時使用';return '目前階段不可用';};
  const buffBanner=(p.effects.shield||p.effects.doubleReward)?`<div class="buff-banner">生效中狀態：${p.effects.shield?'☂️ 泡泡晴天傘護盾（擋下 1 次扣幣／使用費）':''}${p.effects.shield&&p.effects.doubleReward?' · ':''}${p.effects.doubleReward?'🍲 暖心雞湯（下個新題金幣 ＋60）':''}</div>`:'';
  let subHtml='';
@@ -204,10 +219,20 @@ function showBag(tab='bag',selectedIdx=null){
    subHtml=`<div class="item-subpanel"><h3>🧰 選擇要免費升 1 級的教室與風格</h3>${ownRooms.length?`<div class="toolkit-list">${ownRooms.map(([rid,pr])=>`<div class="toolkit-room"><div class="toolkit-room-head">${esc(ROOM_MAP[rid].name)}・目前 ${pr.level}／3 級</div><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-tk-room="${rid}" data-tk-style="${d.id}">${d.name}</button>`).join('')}</div></div>`).join('')}</div>`:'<p class="item-hint">目前沒有未滿 3 級的自有教室，先買下教室再來使用！</p>'}</div>`;
   }
  }
+ if(tab==='landmarks'&&selectedIdx!==null&&lmCards[selectedIdx]){
+  const ownRooms=Object.entries(game.properties).filter(([,pr])=>pr.owner===game.current);
+  const lm=LANDMARK_MAP[lmCards[selectedIdx]];
+  subHtml=`<div class="item-subpanel"><h3>🏛️ 選擇要布置「${esc(lm.name)}」的教室</h3>${ownRooms.length?`<div class="cheer-targets">${ownRooms.map(([rid,pr])=>`<button type="button" data-apply-lm-room="${rid}"><span>${esc(ROOM_MAP[rid].name)}（目前 ${pr.landmark?LANDMARK_MAP[pr.landmark].name:'尚未設地標'}）</span><span>布置到此格</span></button>`).join('')}</div>`:'<p class="item-hint">目前還沒有買下教室土地，先買地再來布置！</p>'}</div>`;
+ }
  const bagBody=p.items.length?`<div class="bag-grid">${p.items.map((id,idx)=>{const spec=ITEM_MAP[id],usable=spec.phases.includes(game.phase);return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><p class="item-flavor">${esc(spec.flavor)}</p><div class="item-card-foot"><span class="item-hint">${usable?'現在可使用':phaseHint(spec)}</span><button type="button" class="primary" data-use-idx="${idx}" ${usable?'':'disabled'}>使用</button></div></article>`;}).join('')}</div>`:`<p class="story">道具袋目前空空的！經過校舍入口的驚喜寶箱、抽機會卡，或到「合作社補給」就能取得道具。</p>`;
+ const ownCount=Object.values(game.properties).filter(pr=>pr.owner===game.current).length;
+ const landmarksBody=lmCards.length?`<div class="bag-grid">${lmCards.map((id,idx)=>{const lm=LANDMARK_MAP[id],canPlace=game.phase==='end'&&ownCount>0;return `<article class="item-card" style="border-top:4px solid ${lm.color}"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${lm.icon}</span>${esc(lm.cardName)}</span><span class="item-badge">${esc(lm.name)}</span></div><p>${esc(lm.summary)}</p><p class="item-flavor">${esc(lm.flavor)}</p><div class="item-card-foot"><span class="item-hint">${canPlace?'可布置於自有教室':game.phase!=='end'?'回合結束階段可布置':'先買下 1 間教室'}</span><button type="button" class="primary" data-lm-pick="${idx}" ${canPlace?'':'disabled'}>布置</button></div></article>`;}).join('')}</div>`:`<p class="story">地形卡冊還是空的！每累計 <b>3 顆行動星</b>、抽到成長機會卡大獎，或在「合作社補給」轉動大溪金品獎扭蛋都能收集限定 3D 地形卡。</p>`;
  const boughtThisTurn=p.shopBoughtTurn===game.turn,canShopPhase=['roll','end'].includes(game.phase);
- const shopBody=`<div class="coop-discount-banner">${isCoopZone?'🎉 你正在「健康中心・合作社」區域，全部道具享優惠折 5 金幣！':'💡 走到「健康中心・合作社」區域購買可享折 5 金幣優惠！'} 本回合剩餘可購：<b>${boughtThisTurn?'0／1（已購買）':'1／1'}</b> · 目前金幣：<b>${p.coins}</b></div><div class="bag-grid">${ITEMS.map(spec=>{const price=getItemPrice(spec.id,zone.id),disabled=!canShopPhase||boughtThisTurn||p.items.length>=MAX_BAG_SIZE||p.coins<price;const reason=!canShopPhase?'答題中暫停':boughtThisTurn?'本回合已購':p.items.length>=MAX_BAG_SIZE?'道具袋已滿':p.coins<price?'金幣不足':'購買';return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><div class="item-card-foot"><span class="item-price">● ${price} 金幣</span><button type="button" class="secondary" data-buy-item="${spec.id}" ${disabled?'disabled':''}>${reason}</button></div></article>`;}).join('')}</div>`;
- panel(`${heroFor(game.current).name} 的道具袋`, `<span class="intro-badge">${p.name}・金幣 ${p.coins}・道具 ${p.items.length}／${MAX_BAG_SIZE}</span><div class="bag-tabs"><button type="button" data-bag-tab="bag" class="${tab==='bag'?'selected':''}">🎒 我的道具袋（${p.items.length}／${MAX_BAG_SIZE}）</button><button type="button" data-bag-tab="shop" class="${tab==='shop'?'selected':''}">🏪 合作社補給</button></div>${buffBanner}${tab==='bag'?bagBody+subHtml:shopBody}<div class="button-row"><button type="button" id="bag-close" class="secondary">回到棋盤</button></div>`,{eyebrow:'CAMPUS ITEMS & CO-OP SHOP'});
+ const gachaDisabled=!canShopPhase||lmCards.length>=MAX_LANDMARK_CARDS||p.coins<LANDMARK_GACHA_PRICE;
+ const gachaReason=!canShopPhase?'答題中暫停':lmCards.length>=MAX_LANDMARK_CARDS?'卡冊已滿':p.coins<LANDMARK_GACHA_PRICE?'金幣不足':`抽 1 張（${LANDMARK_GACHA_PRICE} 金幣）`;
+ const shopBody=`<div class="gacha-card"><div><b>🎰 大溪金品獎・地形卡扭蛋</b><small>優先抽出尚未解鎖的限定 3D 地標卡！本局已解鎖：${unlockedLm.length}／${LANDMARKS.length} 種</small></div><button type="button" id="buy-gacha-btn" class="primary" style="width:auto;min-width:148px" ${gachaDisabled?'disabled':''}>${gachaReason}</button></div><div class="coop-discount-banner">${isCoopZone?'🎉 你正在「健康中心・合作社」區域，全部消耗道具享優惠折 5 金幣！':'💡 走到「健康中心・合作社」區域購買消耗道具可享折 5 金幣優惠！'} 本回合消耗道具可購：<b>${boughtThisTurn?'0／1（已購買）':'1／1'}</b> · 目前金幣：<b>${p.coins}</b></div><div class="bag-grid">${ITEMS.map(spec=>{const price=getItemPrice(spec.id,zone.id),disabled=!canShopPhase||boughtThisTurn||p.items.length>=MAX_BAG_SIZE||p.coins<price;const reason=!canShopPhase?'答題中暫停':boughtThisTurn?'本回合已購':p.items.length>=MAX_BAG_SIZE?'道具袋已滿':p.coins<price?'金幣不足':'購買';return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><div class="item-card-foot"><span class="item-price">● ${price} 金幣</span><button type="button" class="secondary" data-buy-item="${spec.id}" ${disabled?'disabled':''}>${reason}</button></div></article>`;}).join('')}</div>`;
+ const bodyHtml=tab==='bag'?bagBody+subHtml:tab==='landmarks'?landmarksBody+subHtml:shopBody;
+ panel(`${heroFor(game.current).name} 的道具與地形卡`, `<span class="intro-badge">${p.name}・金幣 ${p.coins}・道具 ${p.items.length}／${MAX_BAG_SIZE}・地形卡 ${lmCards.length} 張</span><div class="bag-tabs three-cols"><button type="button" data-bag-tab="bag" class="${tab==='bag'?'selected':''}">🎒 道具袋(${p.items.length}／${MAX_BAG_SIZE})</button><button type="button" data-bag-tab="landmarks" class="${tab==='landmarks'?'selected':''}">🏛️ 地形卡(${lmCards.length})</button><button type="button" data-bag-tab="shop" class="${tab==='shop'?'selected':''}">🏪 合作社</button></div>${buffBanner}${bodyHtml}<div class="button-row"><button type="button" id="bag-close" class="secondary">回到棋盤</button></div>`,{eyebrow:'CAMPUS ITEMS, LANDMARKS & CO-OP SHOP'});
  document.querySelectorAll('[data-bag-tab]').forEach(b=>b.onclick=()=>{play('click',settings);showBag(b.dataset.bagTab);});
  document.querySelectorAll('[data-use-idx]').forEach(b=>b.onclick=()=>{
   const idx=Number(b.dataset.useIdx),id=p.items[idx];
@@ -241,6 +266,22 @@ function showBag(tab='bag',selectedIdx=null){
    showBag('bag');
   }catch(err){notify(err.message);}
  });
+ document.querySelectorAll('[data-lm-pick]').forEach(b=>b.onclick=()=>{play('click',settings);showBag('landmarks',Number(b.dataset.lmPick));});
+ document.querySelectorAll('[data-apply-lm-room]').forEach(b=>b.onclick=()=>{
+  const rid=b.dataset.applyLmRoom;
+  try{
+   const res=applyLandmarkCard(game,rid,selectedIdx);save();render();play('upgrade',settings);
+   const lm=LANDMARK_MAP[res.landmarkId];notify(`🏛️ 已在${ROOM_MAP[rid].name}布置 ${lm.icon} ${lm.name}！`);
+   showBag('landmarks');
+  }catch(err){notify(err.message);}
+ });
+ if($('buy-gacha-btn'))$('buy-gacha-btn').onclick=()=>{
+  try{
+   const res=buyLandmarkGacha(game);save();render();play('purchase',settings);
+   const lm=LANDMARK_MAP[res.landmarkId];notify(`🎰 大溪金品獎扭蛋抽中 ${lm.icon} ${lm.cardName}（${lm.name}）！`);
+   showBag('shop');
+  }catch(err){notify(err.message);}
+ };
  document.querySelectorAll('[data-buy-item]').forEach(b=>b.onclick=()=>{
   try{
    const res=buyItem(game,b.dataset.buyItem);save();render();play('purchase',settings);
@@ -255,7 +296,9 @@ function showProperties(){
  const draw=()=>{const q=$('property-filter').value.trim();$('property-list').innerHTML=ROOMS.filter(r=>!q||`${r.name}${r.code}${ZONE_MAP[r.zone].name}`.includes(q)).map(r=>{const p=game?.properties[r.id];return `<button data-property="${r.id}" class="atlas-item" style="border-left:4px solid ${ZONE_MAP[r.zone].color}"><b>${r.name}・${r.floor}F</b><small>${ZONE_MAP[r.zone].name}</small><span>${p?`${game.players[p.owner].name}・布置 ${p.level} 級`:`${r.price} 金幣・未購買`}</span></button>`;}).join('');document.querySelectorAll('[data-property]').forEach(b=>b.onclick=()=>showLand(b.dataset.property));};$('property-filter').oninput=draw;draw();
 }
 function showAtlas(){
- if(animating)return;panel('每一站，都有自己的故事。',`<p>沿固定路線探索全部校舍，最後繞操場一圈。點選區域可以欣賞主題布景。</p><div class="atlas-grid">${ZONES.map(z=>`<button class="atlas-item" data-atlas="${z.id}" style="border-top:4px solid ${z.color}"><b>${z.theme}</b>${z.name}<small>${z.tag}</small></button>`).join('')}</div><h3>校園嘉年華・散步小驚喜</h3><p>點選地標看看附近的小攤與花園，角色仍留在原本的遊戲格。</p><div class="atlas-grid">${SCENERY_TYPES.map(t=>`<button class="atlas-item" data-attraction="${t.id}"><b>${t.name}</b><small>${t.category==='food'?'熱鬧小市集':t.category==='game'?'一起玩一玩':t.category==='learning'?'閱讀與分享':'校園小風景'}</small></button>`).join('')}</div>`);
+ if(animating)return;const p=game?.players[game.current];
+ const unlocked=new Set(p?.unlockedLandmarks||[]);
+ panel('每一站，都有自己的故事。',`<p>沿固定路線探索全部校舍，最後繞操場一圈。點選區域可以欣賞主題布景。</p><div class="atlas-grid">${ZONES.map(z=>`<button class="atlas-item" data-atlas="${z.id}" style="border-top:4px solid ${z.color}"><b>${z.theme}</b>${z.name}<small>${z.tag}</small></button>`).join('')}</div><h3>🏆 大溪金品獎・地形卡圖鑑</h3><p>每累計 3 顆行動星、抽到成長大獎或轉動合作社扭蛋即可獲得！布置到自有教室前院即可啟用限定 3D 地標。</p><div class="landmark-atlas-grid">${LANDMARKS.map(l=>`<article class="landmark-atlas-card" style="--lm-color:${l.color}"><div class="landmark-atlas-card-head"><b>${l.icon} ${esc(l.cardName)} → ${esc(l.name)}</b><span class="lm-status ${unlocked.has(l.id)?'unlocked':'locked'}">${unlocked.has(l.id)?'已解鎖':'待收集'}</span></div><small>${esc(l.summary)}</small></article>`).join('')}</div><a href="./models.html" target="_blank" rel="noopener" class="secondary" style="display:inline-block;margin-top:10px">在 3D 模型工坊旋轉欣賞地標 ↗</a><h3>校園嘉年華・散步小驚喜</h3><p>點選地標看看附近的小攤與花園，角色仍留在原本的遊戲格。</p><div class="atlas-grid">${SCENERY_TYPES.map(t=>`<button class="atlas-item" data-attraction="${t.id}"><b>${t.name}</b><small>${t.category==='food'?'熱鬧小市集':t.category==='game'?'一起玩一玩':t.category==='learning'?'閱讀與分享':'校園小風景'}</small></button>`).join('')}</div>`);
  document.querySelectorAll('[data-atlas]').forEach(b=>b.onclick=()=>showZone(b.dataset.atlas));document.querySelectorAll('[data-attraction]').forEach(b=>b.onclick=()=>showAttraction(scene?.findAttraction(b.dataset.attraction)||{type:b.dataset.attraction}));
 }
 const attractionStories={
@@ -280,7 +323,7 @@ function showAttraction(placement){
  $('attraction-focus').onclick=()=>{modal.close();scene?.focusAttraction(placement.id);};$('attraction-back').onclick=()=>modal.close();
 }
 function showGuide(){
- if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪並獲得驚喜道具；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級，最高 3 級。</li><li>右下角「🎒 道具袋」最多攜帶 3 件道具，也可在「合作社補給」每回合買 1 件（停在合作社區域折 5 金幣）。</li><li>按「換下一位」。全部玩家走完 11 棟校舍與操場完整一圈，再一起慶祝。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
+ if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪並獲得驚喜道具；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級，最高 3 級。</li><li>右下角「🎒 道具袋」最多攜帶 3 件道具，也可在「合作社」每回合買 1 件（停在合作社區域折 5 金幣），或花 80 金幣轉「大溪金品獎扭蛋」收集限定 3D 地形卡（每 3 顆行動星也會贈送 1 張！）。</li><li>按「換下一位」。全部玩家走完 11 棟校舍與操場完整一圈，再一起慶祝。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
 }
 function showSettings(){
  if(animating)return;panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器。關閉分頁後，可在首頁繼續旅程；無跨裝置同步。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label><button id="restart-btn" class="secondary">開始新旅程</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。</p>`);

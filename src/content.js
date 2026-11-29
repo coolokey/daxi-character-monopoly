@@ -230,7 +230,7 @@ export const CHANCE = [
   { id: 'chance-cheer', title: '全場最強應援團', story: '你的一句溫暖加油讓失誤的隊友神逆轉進球，大會頒發運動精神補給金！', coins: 60 },
   { id: 'chance-fix', title: '工安雷達即時救場', story: '你搶先通報快鬆脫的椅子和焦味機器，幫全班躲過意外，創客站回贈補給金！', coins: 50 },
   { id: 'chance-share', title: '共用畫具零吵架傳說', story: '你協調大家把特別色麥克筆輪流使用，整組海報提前完工還拿到共用補給！', coins: 40 },
-  { id: 'chance-grow', title: '今天比昨天更厲害', story: '你把上次做錯的觀念徹底問懂訂正完畢，進步神速獲得加碼鼓勵補給！', coins: 80, bonusItem: true },
+  { id: 'chance-grow', title: '看見自己的進步', story: '你把上次做錯的觀念徹底問懂訂正完畢，進步神速獲得加碼鼓勵補給！', coins: 80, bonusItem: true, bonusLandmark: true },
 ];
 
 export const DESTINY = [

@@ -51,7 +51,7 @@ test('validators and class-PIN credential builder enforce safe ranges and zero P
   assert.equal(validateNickname('  <溪羽神算> '), '溪羽神算');
 
   const creds = buildClassPinCredentials('803', 5, '2468');
-  assert.equal(creds.email, 'c803s05@class.daxi.local');
+  assert.equal(creds.email, 'c803s05@daxi-pin.app');
   assert.equal(creds.password, 'daxi-pin-v1:803:05:2468');
   assert.throws(() => buildClassPinCredentials('501', 5, '2468'));
 });

@@ -105,7 +105,7 @@ export function buildClassPinCredentials(classCode, seatNo, pin) {
   }
   const seatStr = String(seat).padStart(2, '0');
   return {
-    email: `c${cls}s${seatStr}@class.daxi.local`,
+    email: `c${cls}s${seatStr}@daxi-pin.app`,
     password: `daxi-pin-v1:${cls}:${seatStr}:${validPin}`,
   };
 }

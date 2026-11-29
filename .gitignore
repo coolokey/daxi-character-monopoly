@@ -3,6 +3,8 @@ dist/
 test-results/
 playwright-report/
 *.log
+.env.local
+.env.*.local
 
 # 本輪保留代表證據，其餘逐座截圖可由專用 QA 腳本重新產生。
 qa/storybook/

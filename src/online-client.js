@@ -277,7 +277,16 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
     } else {
       const signUpRes = await supabase.auth.signUp({ email: creds.email, password: creds.password });
       if (signUpRes.error) {
-        throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
+        if (signUpRes.error.code === 'user_already_exists') {
+          throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
+        }
+        if (signUpRes.error.code === 'over_email_send_rate_limit') {
+          throw new Error('Supabase 目前仍開啟寄信驗證且達每小時寄信上限，請管理員到 Dashboard → Auth → Providers → Email 關閉「Confirm email」即可免寄信 3 秒速登！');
+        }
+        throw new Error(`無法建立帳號（${signUpRes.error.code || signUpRes.error.message}）`);
+      }
+      if (!signUpRes.data?.session) {
+        throw new Error('Supabase 專案預設仍開啟「Confirm email」，請管理員到 Dashboard → Authentication → Providers → Email 關閉「Confirm email」後，即可 3 秒免信箱速登！');
       }
       authUser = signUpRes.data?.user;
     }
@@ -289,6 +298,11 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
       heroId: cleanHero,
       authMode: 'class-pin',
     });
+    const weekKey = getTaipeiWeekKey();
+    await supabase.from('weekly_stats').upsert(
+      { week_key: weekKey, user_id: authUser.id, class_code: cls, league_group: 1 },
+      { onConflict: 'week_key,user_id', ignoreDuplicates: true }
+    );
     return getProfile();
   }
 

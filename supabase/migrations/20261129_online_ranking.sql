@@ -80,6 +80,9 @@ create index if not exists idx_weekly_stats_week_league
 create index if not exists idx_weekly_stats_week_helper
   on public.weekly_stats (week_key, helper_points desc);
 
+create index if not exists idx_weekly_stats_user_id
+  on public.weekly_stats (user_id);
+
 create index if not exists idx_daily_blitz_date
   on public.daily_blitz_runs (blitz_date, user_id);
 

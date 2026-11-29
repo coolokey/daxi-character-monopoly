@@ -21,6 +21,7 @@ const treeTrunk=curvedTube([[0,0,0],[-.17,2.1,0],[.20,4.5,.06]],.33),treeBranch=
 // Property upgrades replace groups. Reuse these immutable shapes instead of
 // allocating unowned GPU buffers whenever an owner's decoration changes.
 const propertyShelf=curvedTube([[1.8,.1,-1.2],[1.8,2.50,-1.2],[1.8,2.95,0],[1.8,2.50,1.2],[1.8,.1,1.2]],.16),propertySeat=planBody('bean',1.2,.8,.65),propertyVase=vessel(.30,1.2,'flask');
+const landmarkRingGeo=new T.TorusGeometry(.92,.08,8,32),landmarkRingMat=new T.MeshStandardMaterial({color:'#ffd966',emissive:'#ffbf3f',emissiveIntensity:.42,roughness:.35});
 function canvasTexture(draw,w=768,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;}
 function sign(text,sub,color,width=24){
  const tex=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.roundRect(5,5,w-10,h-10,35);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=10;ctx.stroke();ctx.textAlign='center';ctx.fillStyle=color;ctx.font='900 64px "Microsoft JhengHei"';ctx.fillText(text,w/2,107);ctx.fillStyle='#4b6c65';ctx.font='bold 39px "Microsoft JhengHei"';ctx.fillText(sub,w/2,185);});
@@ -99,7 +100,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   if(prop.style==='garden'){tree(ornaments,1.6,-1,'#79b27c',.28);for(let i=0;i<prop.level+1;i++){cyl(ornaments,'#d5a273',-2+i*.75,.3,1.9,.3,.5);ball(ornaments,['#f5ad9f','#f3cc78','#a593cb'][i%3],-2+i*.75,.85,1.9,.4);}}
   if(prop.style==='library'){obj(ornaments,propertyShelf,'#a77e54',0,0,0,1,1,1);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);obj(ornaments,propertySeat,'#debb7b',-1.8,.15,1.6,1,1,1);}
   if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);obj(ornaments,treeCrown,'#f4a08f',1.5,1.6,-.55,.4,.32,.15);for(let i=0;i<prop.level;i++)obj(ornaments,propertyVase,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.1,1.8,1,1,1);}
-  if(prop.landmark){const lm=createLandmarkModel(prop.landmark);lm.position.set(r.lotWidth/2-.55,.05,r.lotDepth/2+.35);lm.scale.setScalar(.52);group.add(lm);group.userData.landmarkMesh=lm;}
+  if(prop.landmark){const lm=createLandmarkModel(prop.landmark);lm.position.set(r.lotWidth/2-.32,.06,r.lotDepth/2+.48);const ring=new T.Mesh(landmarkRingGeo,landmarkRingMat);ring.rotation.x=Math.PI/2;ring.position.set(0,.02,0);lm.add(ring);lm.scale.setScalar(settings.reduced?.76:.08);lm.userData.popPending=!settings.reduced;group.add(lm);group.userData.landmarkMesh=lm;}
   group.userData.signature=JSON.stringify(prop)+'|'+g.players[prop.owner].heroId;return group;
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}
@@ -140,7 +141,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   }else{
    canvas._cameraTelemetry={mode,position:bird.position.toArray(),target:controls.target.toArray(),zoom:bird.zoom,t};
   }
- }for(const group of Object.values(decorationGroups))if(group.userData.landmarkMesh)animateLandmark(group.userData.landmarkMesh,t,settings.reduced);campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);}
+ }for(const group of Object.values(decorationGroups)){const lm=group.userData.landmarkMesh;if(!lm)continue;if(lm.userData.popPending){if(settings.reduced){lm.scale.setScalar(.76);lm.userData.popPending=false;}else{const elapsed=(lm.userData.popElapsed=(lm.userData.popElapsed||0)+dt),u=Math.min(1,elapsed/420),k=1+2.70158*Math.pow(u-1,3)+1.70158*Math.pow(u-1,2);lm.scale.setScalar(u>=1?.76:Math.max(.08,.76*k));if(u>=1)lm.userData.popPending=false;}}animateLandmark(lm,t,settings.reduced);}campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);}
  frame=requestAnimationFrame(draw);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});

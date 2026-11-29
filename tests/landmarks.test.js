@@ -22,11 +22,13 @@ import {
   buyRoom,
   decorateRoom,
   getDecorateCost,
+  resolveEvent,
   endTurn,
   drawCard,
   grantLandmarkCard,
   buyLandmarkGacha,
   applyLandmarkCard,
+  getExpectedQuestionBonus,
   restore,
 } from '../src/engine.js';
 
@@ -112,7 +114,7 @@ test('shield waives the fee without cancelling either players wishing-well rewar
   landOnRoom(g, roomId);
 
   assert.equal(g.players[0].coins, ownerBefore + 15, 'owner still receives the wishing reward, with no fee');
-  assert.equal(g.players[1].coins, visitorBefore + 20 + 15, 'visitor receives roll supply and wishing reward');
+  assert.equal(g.players[1].coins, visitorBefore + 20 + 15 + 15, 'visitor receives roll supply, umbrella politeness bonus (+15), and wishing reward (+15)');
   assert.equal(g.players[1].effects.shield, false, 'the fee shield is consumed once');
   assert.equal(g.phase, 'end');
 });
@@ -134,34 +136,70 @@ test('balloon, wood-pavilion, vine-arch and star-dome passives trigger accuratel
     g.properties[rid] = { owner: 0, level: 0, style: null, landmark: lm };
   }
 
-  // wood-pavilion reduces decoration cost from 40 to 30.
+  // wood-pavilion reduces decoration cost from 40 to 30, and at level 3 grants +10 rest coins to visitor & owner.
   assert.equal(getDecorateCost(g, roomA), 30);
   assert.equal(getDecorateCost(g, roomB), 40);
   g.phase = 'end';
   const beforeDec = g.players[0].coins;
   decorateRoom(g, roomA, 'library');
   assert.equal(g.players[0].coins, beforeDec - 30);
+  g.properties[roomA].level = 3;
 
-  // vine-arch grants +10 to owner when landing on own room; balloon grants +20 once per turn in same zone.
+  // vine-arch grants +10 to owner when landing on own room.
   g.phase = 'roll';
   g.turn++;
   const beforeMove = g.players[0].coins;
-  landOnRoom(g, roomB); // +20 roll, +20 balloon (same zone), +10 vine-arch
-  assert.equal(g.players[0].coins, beforeMove + 20 + 20 + 10);
+  landOnRoom(g, roomB); // +20 roll, +10 vine-arch
+  assert.equal(g.players[0].coins, beforeMove + 20 + 10);
+
+  // balloon grants +25 once per turn when passing/landing on any district checkpoint or track quest tile.
+  const cpTile = ROUTE.find(t => t.checkpoint && t.zone !== ROOM_MAP[roomD].zone);
+  assert.ok(cpTile);
+  g.turn++;
+  g.phase = 'roll';
+  g.players[0].position = cpTile.index - 1;
+  const beforeBalloon = g.players[0].coins;
+  roll(g, 1);
+  while (g.phase === 'moving') advance(g);
+  assert.equal(g.players[0].coins, beforeBalloon + 20 + 25);
+
+  const trackQuest = ROUTE.find(t => t.zone === 'track' && t.type === 'quest');
+  assert.ok(trackQuest);
+  g.turn++;
+  g.phase = 'roll';
+  g.players[0].position = trackQuest.index - 1;
+  const beforeTrackBalloon = g.players[0].coins;
+  roll(g, 1);
+  while (g.phase === 'moving') advance(g);
+  assert.equal(g.players[0].coins, beforeTrackBalloon + 20 + 25);
+  resolveEvent(g);
+
+  // Maxed wood-pavilion grants +10 rest coins to both visitor and owner when another player stops by.
+  g.current = 1;
+  g.phase = 'roll';
+  g.turn++;
+  const p0RestBefore = g.players[0].coins;
+  const p1RestBefore = g.players[1].coins;
+  landOnRoom(g, roomA); // +20 roll, -25 fee (lv3), +10 rest coins each
+  assert.equal(g.players[0].coins, p0RestBefore + 25 + 10);
+  assert.equal(g.players[1].coins, p1RestBefore + 20 - 25 + 10);
+  g.current = 0;
 
   // star-dome grants +10 extra coins on first-time room completion, capped at STAR_DOME_CAP.
   const roomE = ROOMS[5].id;
   g.phase = 'roll';
   landOnRoom(g, roomE);
+  assert.deepEqual(getExpectedQuestionBonus(g), { base: 30, starDome: 10, total: 40 });
   const beforeAns = g.players[0].coins;
   answerRoom(g, true);
   assert.equal(g.players[0].coins, beforeAns + 30 + 10);
-  assert.equal(g.players[0].starDomeBonusEarned, 10);
+  assert.equal(g.players[0].starDomeBonusEarned, 20); // +10 from trackQuest resolveEvent +10 from roomE
 
   g.players[0].starDomeBonusEarned = STAR_DOME_CAP;
   const roomF = ROOMS[6].id;
   g.phase = 'roll';
   landOnRoom(g, roomF);
+  assert.deepEqual(getExpectedQuestionBonus(g), { base: 30, starDome: 0, total: 30 });
   const beforeCapped = g.players[0].coins;
   answerRoom(g, true);
   assert.equal(g.players[0].coins, beforeCapped + 30);

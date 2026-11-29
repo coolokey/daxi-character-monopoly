@@ -93,10 +93,15 @@ test('download snapshots contain the current referenced questions and no private
   }
 });
 
-test('all 152 scenarios use grounded campus scenes, balanced options and tailored feedback', () => {
+test('all 232 scenarios use grounded campus scenes, balanced options and tailored feedback', () => {
   const mascotPattern = /精靈・|龍・|企鵝・|貓頭鷹・|機器人・|熊・|兔・|浣熊・|狐狸・/;
   const all = [...QUESTION_BANK, ...Object.values(EVENTS).flat()];
-  assert.equal(all.length, 152);
+  assert.ok(QUESTION_BANK.length >= 200);
+  assert.equal(all.length, 232);
+  assert.ok(roomQuestions.SCHOOL_STANDARD_QUESTIONS.length >= 80);
+  for (const clause of ['伍第 13 款', '拾壹第 12 款', '陸第 3 款', '拾貳第 3 款', '拾壹第 2 款', '拾第 3 款']) {
+    assert.ok(roomQuestions.SCHOOL_STANDARD_QUESTIONS.some(q => q.sourceRef.includes(clause)), `Missing ${clause}`);
+  }
   for (const q of all) {
     assert.ok(!mascotPattern.test(q.speaker), `${q.id} still uses mascot speaker: ${q.speaker}`);
     const good = q.options.find(o => o.good);

@@ -10,7 +10,7 @@ const meta = {
   preparedDate: '2026-11-29',
   questionCount: SCHOOL_STANDARD_QUESTIONS.length,
   totalRoomQuestionCount: QUESTION_BANK.length,
-  notice: '來源文件未標示修訂日期，正式適用版本仍需校方核對。本檔為代表性條款的原創教育改編，非 74 款各一題，非全部校規；不重現真實處分，不承諾嘉獎或銷過，錯選可重試。',
+  notice: '來源文件未標示修訂日期，正式適用版本仍需校方核對。本檔完整涵蓋《記功獎懲標準表.pdf》第 1 頁 6 大類具體生活條款之原創教育改編，非真實處分、不承諾嘉獎或銷過，錯選可重試。',
 };
 
 await fs.writeFile(

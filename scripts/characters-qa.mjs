@@ -63,12 +63,24 @@ try{
     ids.forEach((id,j)=>{const c=chars.find(char=>char.userData.heroId===id);c.visible=true;c.position.set((j-1)*3.7,0,0);});
     cam.position.set(mode==='references-front'?1.0:-1.0,4.8,mode==='references-front'?12.5:-12.5);
     cam.lookAt(0,2.5,0);
+   }else if(mode==='batch1-front'||mode==='batch1-rear'){
+    const ids=['track-sprinter','street-dancer','kendo-captain','science-maker','code-maker'];
+    chars.forEach(c=>{c.visible=false;});
+    ids.forEach((id,j)=>{const c=chars.find(char=>char.userData.heroId===id);c.visible=true;c.position.set((j-2)*3.5,0,0);});
+    cam.position.set(mode==='batch1-front'?1.1:-1.1,5.2,mode==='batch1-front'?17.5:-17.5);
+    cam.lookAt(0,2.5,0);
+   }else if(mode==='batch2-front'||mode==='batch2-rear'){
+    const ids=['math-strategist','astronomy-observer','puzzle-detective','language-magician'];
+    chars.forEach(c=>{c.visible=false;});
+    ids.forEach((id,j)=>{const c=chars.find(char=>char.userData.heroId===id);c.visible=true;c.position.set((j-1.5)*3.6,0,0);});
+    cam.position.set(mode==='batch2-front'?1.1:-1.1,5.0,mode==='batch2-front'?15.2:-15.2);
+    cam.lookAt(0,2.5,0);
    }
    renderer.render(scene,cam);
   };
  });
 
- for(const [mode,file]of [['front','heroes-front.png'],['rear','heroes-rear.png'],['closeup','heroes-closeup.png'],['references-front','references-front.png'],['references-rear','references-rear.png']]){
+ for(const [mode,file]of [['front','heroes-front.png'],['rear','heroes-rear.png'],['closeup','heroes-closeup.png'],['references-front','references-front.png'],['references-rear','references-rear.png'],['batch1-front','batch1-front.png'],['batch1-rear','batch1-rear.png'],['batch2-front','batch2-front.png'],['batch2-rear','batch2-rear.png']]){
   await page.evaluate(m=>window.__renderView(m),mode);
   await page.waitForTimeout(80);
   await page.locator('#showcase').screenshot({path:`${out}/${file}`});

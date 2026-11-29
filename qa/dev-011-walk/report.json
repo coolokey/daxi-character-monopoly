@@ -1,8 +1,8 @@
 {
-  "url": "http://127.0.0.1:4185/",
+  "url": "http://127.0.0.1:4187/",
   "errors": [],
   "startup": {
-    "frames": 10,
+    "frames": 11,
     "maxHeadingDelta": 0,
     "maxCamYDelta": 0,
     "maxQuatStepDeg": 0,
@@ -12,7 +12,7 @@
     "endTile": 0
   },
   "desktopStraight": {
-    "frames": 154,
+    "frames": 171,
     "maxHeadingDelta": 0,
     "maxCamYDelta": 0,
     "maxQuatStepDeg": 0,
@@ -22,7 +22,7 @@
     "endTile": 12
   },
   "desktopUTurn": {
-    "frames": 154,
+    "frames": 165,
     "maxHeadingDelta": 0,
     "maxCamYDelta": 0,
     "maxQuatStepDeg": 0,
@@ -37,7 +37,7 @@
     "maxHeadingDelta": 0
   },
   "reducedWalk": {
-    "frames": 38,
+    "frames": 34,
     "maxHeadingDelta": 0,
     "maxCamYDelta": 0,
     "maxQuatStepDeg": 0,
@@ -47,7 +47,7 @@
     "endTile": 10
   },
   "mobileUTurn": {
-    "frames": 177,
+    "frames": 188,
     "maxHeadingDelta": 0,
     "maxCamYDelta": 0,
     "maxQuatStepDeg": 0,

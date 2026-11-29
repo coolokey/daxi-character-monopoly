@@ -76,7 +76,7 @@ test('remote-dice moves step-by-step along the fixed route and visits checkpoint
   assert.equal(gInvalid.players[0].items.length, 1);
 });
 
-test('umbrella shield blocks negative destiny card and opponent classroom fee once', () => {
+test('umbrella shield blocks negative destiny card and opponent classroom fee once with +15 bonus', () => {
   const g = createGame(2);
   grantItem(g, 0, 'umbrella');
   useItem(g, 0);
@@ -87,8 +87,8 @@ test('umbrella shield blocks negative destiny card and opponent classroom fee on
   const before = g.players[0].coins;
   const cardRes = drawCard(g, penaltyCard);
   assert.equal(cardRes.shielded, true);
-  assert.equal(cardRes.coinsDelta, 0);
-  assert.equal(g.players[0].coins, before);
+  assert.equal(cardRes.coinsDelta, 15);
+  assert.equal(g.players[0].coins, before + 15);
   assert.equal(g.players[0].effects.shield, false);
 
   const roomId = ROOMS[0].id;
@@ -104,7 +104,7 @@ test('umbrella shield blocks negative destiny card and opponent classroom fee on
   landOnRoom(g, roomId);
   assert.equal(g.phase, 'end');
   assert.equal(g.players[1].effects.shield, false);
-  assert.equal(g.players[1].coins, p1CoinsBefore + 20);
+  assert.equal(g.players[1].coins, p1CoinsBefore + 20 + 15);
   assert.equal(g.players[0].coins, p0CoinsBefore);
 });
 
@@ -162,10 +162,18 @@ test('megaphone rewards both players and grants underdog bonus when cheering a b
 
   const res = useItem(g, 0, { targetId: 1 });
   assert.equal(res.underdog, true);
-  assert.equal(res.selfCoins, 45);
-  assert.equal(res.targetCoins, 30);
-  assert.equal(g.players[0].coins, 745);
-  assert.equal(g.players[1].coins, 630);
+  assert.equal(res.selfCoins, 35);
+  assert.equal(res.targetCoins, 35);
+  assert.equal(g.players[0].coins, 735);
+  assert.equal(g.players[1].coins, 635);
+
+  // Non-underdog cheer grants base +25/+35 without runaway net exploit against shop cost (40)
+  g.current = 1;
+  grantItem(g, 1, 'megaphone');
+  const res2 = useItem(g, 0, { targetId: 0 });
+  assert.equal(res2.underdog, false);
+  assert.equal(res2.selfCoins, 25);
+  assert.equal(res2.targetCoins, 35);
 });
 
 test('magnifier can only be used in room/event phase and chance bonusItem cards grant items', () => {
@@ -190,8 +198,8 @@ test('co-op shop limits one purchase per turn, enforces bag cap, and applies hea
   g.players[0].position = healthTile.index;
 
   const res = buyItem(g, 'umbrella');
-  assert.equal(res.price, 40);
-  assert.equal(g.players[0].coins, 560);
+  assert.equal(res.price, 15);
+  assert.equal(g.players[0].coins, 585);
   assert.deepEqual(g.players[0].items, ['umbrella']);
   assert.throws(() => buyItem(g, 'chicken-soup'));
 
@@ -202,7 +210,7 @@ test('co-op shop limits one purchase per turn, enforces bag cap, and applies hea
   assert.equal(g.current, 0);
   assert.throws(() => buyItem(g, 'unknown'));
   const second = buyItem(g, 'chicken-soup');
-  assert.equal(second.price, 30);
+  assert.equal(second.price, 20);
 });
 
 test('restore validates item fields and upgrades legacy v4 saves without item properties', () => {

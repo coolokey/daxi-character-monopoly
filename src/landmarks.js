@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { curvedRoof, curvedTube, planBody, vessel } from './model-shapes.js';
 
 export const LANDMARK_GACHA_PRICE = 80;
-export const STAR_MILESTONE_STEP = 3;
+export const STAR_MILESTONE_STEP = 5;
 export const MAX_LANDMARK_CARDS = 10;
 export const STAR_DOME_CAP = 60;
 
@@ -25,7 +25,7 @@ export const LANDMARKS = [
     icon: '🎈',
     color: '#ff8a75',
     footprint: { width: 2.0, depth: 2.0, height: 3.6 },
-    summary: '擁有者經過或停在本教室所屬校舍時，每回合首次額外獲 ＋20 慶典補給。',
+    summary: '擁有者經過任意校舍入口或操場加油站時，每回合首次額外獲 ＋25 慶典補給。',
     flavor: '搭上校慶限定熱氣球，從高空看見大家一起合作完成的校園！',
   },
   {
@@ -35,7 +35,7 @@ export const LANDMARKS = [
     icon: '🪵',
     color: '#c98f55',
     footprint: { width: 2.2, depth: 2.2, height: 2.8 },
-    summary: '該教室基礎布置升級費減 10 金幣（40 → 30），他人停留時送上歇腳問候。',
+    summary: '該教室基礎布置費減 10 金幣（40 → 30）；達滿級（3 級）時，他人停留額外送雙方各 ＋10 歇腳金幣。',
     flavor: '結合大溪木藝精神的小涼亭，經過這裡的人都想進來乘涼聊天。',
   },
   {

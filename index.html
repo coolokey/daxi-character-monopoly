@@ -4,7 +4,7 @@
  <div id="app">
   <header class="topbar">
    <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園嘉年華 · KINDNESS ADVENTURE</small></span></a>
-   <nav aria-label="遊戲工具"><button id="journey-btn" class="tool" aria-expanded="false" aria-controls="journey-drawer">旅程</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
+   <nav aria-label="遊戲工具"><button id="blitz-btn" class="tool online-pill blitz-pill" aria-label="開啟每日 3 題快閃挑戰">⚡ 快閃<em id="blitz-dot" class="pill-badge">0/3</em></button><button id="rank-btn" class="tool online-pill" aria-label="開啟校園榮譽榜">🏆 排行</button><button id="account-btn" class="tool online-pill account-pill" aria-label="登入或查看帳號">👤 登入</button><button id="journey-btn" class="tool" aria-expanded="false" aria-controls="journey-drawer">旅程</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
   </header>
   <main class="game-layout">
    <section class="board-area" aria-label="校園立體棋盤">
@@ -22,7 +22,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
    </section>
    <aside class="control-panel action-dock" aria-label="回合控制">
-    <button id="bag-btn" class="bag-button" aria-label="開啟道具袋與合作社"><span>🎒 道具袋</span><b id="bag-count">0／3</b></button>
+    <button id="bag-btn" class="bag-button" aria-label="開啟道具袋與合作社"><span>🎒 道具袋</span><em id="lm-badge" class="lm-bag-badge" hidden>🏛️ 0</em><b id="bag-count">0／3</b></button>
     <div class="dice-count-picker" aria-label="選擇骰子顆數"><span>骰子</span><button data-dice-count="1" aria-pressed="true" class="selected">1 顆</button><button data-dice-count="2" aria-pressed="false">2 顆</button></div>
     <button id="roll-btn" class="roll-button"><span class="dice-pair"><span id="dice" class="dice" aria-hidden="true"></span><span id="dice-second" class="dice" aria-hidden="true" hidden></span></span><span class="roll-copy"><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small><small id="dice-total">1 點</small></span><span class="roll-spark" aria-hidden="true">✦</span></button>
     <button id="build-btn" class="build-button" hidden>購買教室土地</button>

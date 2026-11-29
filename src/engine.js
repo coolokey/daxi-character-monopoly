@@ -108,9 +108,9 @@ export function useItem(g,itemIndex,payload={}){
  if(itemId==='megaphone'){
   const targetId=payload.targetId;
   if(!Number.isInteger(targetId)||targetId<0||targetId>=g.players.length||targetId===g.current)throw Error('請選擇一位其他玩家一起加油。');
-  const target=g.players[targetId],underdog=target.position<p.position||target.coins<p.coins,selfCoins=underdog?45:30,targetCoins=30;
+  const target=g.players[targetId],underdog=target.position<p.position||target.coins<p.coins,selfCoins=underdog?35:25,targetCoins=35;
   p.items.splice(itemIndex,1);target.coins+=targetCoins;p.coins+=selfCoins;
-  log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助紅利 ＋15）':''}。`);
+  log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助打平 ＋10）':''}。`);
   return {itemId,effect:'cheer',targetId,selfCoins,targetCoins,underdog};
  }
  throw Error('不支援的道具類型');
@@ -124,6 +124,12 @@ export function roll(g,value){
  const values=value===undefined?Array.from({length:g.diceCount},()=>1+randomInt(6)):Array.isArray(value)?[...value]:g.diceCount===1?[value]:[];
  if(values.length!==g.diceCount||values.some(v=>!Number.isInteger(v)||v<1||v>6))throw Error('每顆骰子必須是 1～6 點，且顆數符合目前設定。');
  const total=values.reduce((sum,v)=>sum+v,0);g.diceValues=values;g.dice=total;g.remaining=total;g.phase='moving';g.permit=null;g.players[g.current].coins+=20;log(g,`擲出 ${values.join('＋')} 點${values.length===2?`，合計 ${total} 點`:''}，獲得 20 枚補給。`);return total;
+}
+export function getExpectedQuestionBonus(g){
+ const p=g.players[g.current],base=p.effects?.doubleReward?60:30;
+ const hasDome=p.starDomeBonusEarned<STAR_DOME_CAP&&Object.values(g.properties).some(pr=>pr.owner===p.id&&pr.landmark==='star-dome');
+ const starDome=hasDome?Math.min(10,STAR_DOME_CAP-p.starDomeBonusEarned):0;
+ return {base,starDome,total:base+starDome};
 }
 function awardQuestProgress(g,p){
  const bonus=p.effects.doubleReward?60:30;
@@ -140,8 +146,8 @@ function awardQuestProgress(g,p){
 export function advance(g){
  requirePhase(g,'moving');const p=g.players[g.current];p.position=Math.min(p.position+1,ROUTE.length-1);g.remaining--;
  const tile=ROUTE[p.position];if(tile.checkpoint&&!p.visited.includes(tile.checkpoint)){p.visited.push(tile.checkpoint);log(g,`經過${ZONE_MAP[tile.checkpoint].name}，登錄校園到訪。`);grantRandomItem(g,p.id);}if(p.position>=TRACK_END)p.trackComplete=true;
- if(p.balloonBonusTurn!==g.turn&&Object.entries(g.properties).some(([rid,pr])=>pr.owner===p.id&&pr.landmark==='balloon'&&ROOM_MAP[rid].zone===tile.zone)){
-  p.balloonBonusTurn=g.turn;p.coins+=20;log(g,`校慶熱氣球迎風祝福！經過${ZONE_MAP[tile.zone].name}獲得 20 枚慶典補給。`);
+ if(p.balloonBonusTurn!==g.turn&&(tile.checkpoint||(tile.zone==='track'&&tile.type==='quest'))&&Object.values(g.properties).some(pr=>pr.owner===p.id&&pr.landmark==='balloon')){
+  p.balloonBonusTurn=g.turn;p.coins+=25;log(g,`校慶熱氣球迎風祝福！經過${ZONE_MAP[tile.zone].name}獲得 25 枚慶典補給。`);
  }
  if(g.remaining<=0||p.position===ROUTE.length-1){
   g.remaining=0;
@@ -150,7 +156,8 @@ export function advance(g){
    if(prop&&prop.owner!==p.id){
     if(p.effects.shield){
      p.effects.shield=false;
-     log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付本次遊戲使用費！`);
+     p.coins+=15;
+     log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付使用費並獲 ＋15 禮貌紅利！`);
     }else{
      const baseFee=10+prop.level*5,amount=Math.min(p.coins,prop.landmark==='wishing-well'?Math.floor(baseFee/2):baseFee);
      p.coins-=amount;g.players[prop.owner].coins+=amount;
@@ -162,6 +169,7 @@ export function advance(g){
      log(g,'校園許願井發光！雙方各獲 15 枚許願金幣。');
     }
     if(prop.landmark==='vine-arch'){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'穿過藤中寶花拱門，雙方各獲 10 枚友善金幣！');}
+    if(prop.landmark==='wood-pavilion'&&prop.level>=3){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'在滿級大溪木藝涼亭歇腳問候，雙方各獲 10 枚歇腳金幣！');}
     g.phase='end';
    }else if(prop){
     if(prop.landmark==='vine-arch'){p.coins+=10;log(g,`回到自己的${ROOM_MAP[tile.roomId].name}藤中寶花拱門，獲得 10 枚友善金幣。`);}
@@ -181,7 +189,7 @@ export function canBuy(g,id){return Boolean(g.phase==='end'&&Object.hasOwn(ROOM_
 export function buyRoom(g,id){if(!canBuy(g,id))throw Error('需在本回合答對目前土地的情境，且金幣足夠，才能購買。');const p=g.players[g.current];p.coins-=ROOM_MAP[id].price;g.properties[id]={owner:p.id,level:0,style:null};g.permit=null;log(g,`以 ${ROOM_MAP[id].price} 金幣取得${ROOM_MAP[id].name}的遊戲土地權。`);}
 export function decorateRoom(g,id,style){requirePhase(g,'end');const prop=g.properties[id],cost=getDecorateCost(g,id);if(!Object.hasOwn(ROOM_MAP,id)||!prop||prop.owner!==g.current||!DECORATIONS.some(d=>d.id===style)||prop.level>=3||g.players[g.current].coins<cost)throw Error(`只能布置自己的土地；每次 ${cost} 金幣，最高 3 級。`);g.players[g.current].coins-=cost;prop.style=style;prop.level++;log(g,`將${ROOM_MAP[id].name}布置為${DECORATIONS.find(d=>d.id===style).name}，提升至 ${prop.level} 級。`);}
 export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
-export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;shielded=true;coinsDelta=0;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚金幣扣除！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
+export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
 export function endTurn(g){requirePhase(g,'end');g.permit=null;if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);g.turn++;g.phase='roll';}
 export function restore(raw){

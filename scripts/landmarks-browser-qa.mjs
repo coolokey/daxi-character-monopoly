@@ -25,10 +25,13 @@ await page.goto(url, { waitUntil: 'networkidle' });
 await page.locator('#start-game').click();
 await page.locator('#launch-game').click();
 
+await expect(page.locator('#lm-badge')).toBeHidden();
 await page.locator('#bag-btn').click();
 await page.locator('[data-bag-tab="shop"]').click();
 await expect(page.locator('#buy-gacha-btn')).toBeVisible();
 await page.locator('#buy-gacha-btn').click();
+await expect(page.locator('#lm-badge')).toBeVisible();
+await expect(page.locator('#lm-badge')).toContainText('1');
 await page.locator('[data-bag-tab="landmarks"]').click();
 await expect(page.locator('.item-card')).toHaveCount(1);
 await page.screenshot({ path: `${out}/desktop-gacha-landmarks.png`, fullPage: true });

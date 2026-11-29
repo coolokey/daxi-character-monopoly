@@ -1,5 +1,6 @@
 /* Phase 1 item bag, co-op shop, active buff badges, and in-question assists. */
 .action-dock .bag-button{
+  position:relative;
   width:166px;
   min-height:36px;
   padding:6px 12px;
@@ -14,6 +15,25 @@
   gap:8px;
   font-size:12px;
   font-weight:900;
+}
+.lm-bag-badge{
+  position:absolute;
+  top:-12px;
+  right:6px;
+  font-style:normal;
+  font-size:10px;
+  font-weight:900;
+  padding:2px 7px;
+  border-radius:999px;
+  background:linear-gradient(135deg,#42c7a7,#1d9886);
+  color:#fff;
+  border:1.5px solid #fffdf5;
+  box-shadow:0 2px 0 #146358;
+  animation:lmPulse 1.8s ease-in-out infinite;
+}
+@keyframes lmPulse{
+  0%,100%{transform:translateY(0) scale(1)}
+  50%{transform:translateY(-2px) scale(1.06)}
 }
 .action-dock .bag-button b{
   background:#fffdf5;
@@ -478,4 +498,106 @@
     padding:3px 8px;
     font-size:8px;
   }
+}
+
+/* Juice overlay: floating score text, lightweight particles, screen pulse & gacha reveal */
+#fx-layer{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:30;
+  overflow:hidden;
+}
+.fx-float{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  font-family:'Noto Sans TC',sans-serif;
+  font-size:24px;
+  font-weight:900;
+  white-space:nowrap;
+  color:#fff6c7;
+  text-shadow:0 3px 0 #173e72,2px 0 0 #173e72,-2px 0 0 #173e72,0 -2px 0 #173e72,0 8px 18px #173e7266;
+  animation:fxFloatUp 1.15s cubic-bezier(.22,1,.36,1) forwards;
+}
+.fx-float.tone-shield{color:#b8f7ff}
+.fx-float.tone-landmark{color:#ffe47a;font-size:26px}
+.fx-float.tone-cheer{color:#ffd0df}
+.fx-float.reduced{animation:none;opacity:1}
+@keyframes fxFloatUp{
+  0%{opacity:0;transform:translate(-50%,-30%) scale(.65)}
+  20%{opacity:1;transform:translate(-50%,-55%) scale(1.16)}
+  45%{opacity:1;transform:translate(-50%,-75%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-135%) scale(.94)}
+}
+.fx-particle{
+  position:absolute;
+  width:9px;
+  height:9px;
+  border-radius:3px;
+  box-shadow:0 2px 4px #173e7233;
+  animation:fxBurst .78s cubic-bezier(.16,1,.3,1) forwards;
+}
+@keyframes fxBurst{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(0deg)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px))) scale(.45) rotate(var(--rot,180deg))}
+}
+.fx-pulse{
+  position:absolute;
+  inset:0;
+  box-shadow:inset 0 0 85px 18px #ffd34e99;
+  animation:fxPulseFade .36s ease-out forwards;
+}
+.fx-pulse.tone-shield{
+  box-shadow:inset 0 0 85px 18px #5ce2f2aa;
+}
+@keyframes fxPulseFade{
+  0%{opacity:1}
+  100%{opacity:0}
+}
+.fx-gacha-reveal{
+  position:absolute;
+  left:50%;
+  top:46%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+  padding:20px 26px;
+  border-radius:24px;
+  background:radial-gradient(circle at top,#fffdf0,#ffeab3);
+  border:4px solid #fff;
+  box-shadow:0 12px 0 #b87e23,0 24px 60px #173e7255;
+  text-align:center;
+}
+.fx-gacha-capsule{
+  font-size:52px;
+  animation:fxShake .32s ease-in-out infinite alternate;
+}
+.fx-gacha-reveal.opened .fx-gacha-capsule{
+  display:none;
+}
+.fx-gacha-result{
+  display:none;
+}
+.fx-gacha-reveal.opened .fx-gacha-result{
+  display:block;
+  animation:fxPop .35s cubic-bezier(.22,1.3,.36,1);
+}
+.fx-gacha-result small{display:block;font-size:11px;font-weight:900;color:#8a521b;margin-bottom:4px}
+.fx-gacha-result b{display:block;font-size:21px;font-weight:900;color:#1f4c7d}
+.fx-gacha-result span{display:block;font-size:13px;font-weight:800;color:#277f71;margin-top:3px}
+@keyframes fxShake{
+  from{transform:rotate(-14deg) scale(1)}
+  to{transform:rotate(14deg) scale(1.12)}
+}
+@keyframes fxPop{
+  from{transform:scale(.6);opacity:0}
+  to{transform:scale(1);opacity:1}
+}
+@media(max-width:760px){
+  .fx-float{font-size:18px}
+  .fx-float.tone-landmark{font-size:20px}
+  .lm-bag-badge{font-size:8px;padding:1px 5px;top:-10px;right:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  .lm-bag-badge,.fx-float,.fx-particle,.fx-pulse,.fx-gacha-capsule,.fx-gacha-result{animation:none!important}
 }

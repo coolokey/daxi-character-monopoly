@@ -102,6 +102,21 @@ test('wishing-well halves opponent fee and awards both players 15 wishing coins'
   assert.equal(g.players[0].coins, p0Before + 7 + 15);
 });
 
+test('shield waives the fee without cancelling either players wishing-well reward', () => {
+  const g = createGame(2), roomId = ROOMS[1].id;
+  g.properties[roomId] = { owner: 0, level: 1, style: 'garden', landmark: 'wishing-well' };
+  g.current = 1;
+  g.players[1].effects.shield = true;
+  const ownerBefore = g.players[0].coins, visitorBefore = g.players[1].coins;
+
+  landOnRoom(g, roomId);
+
+  assert.equal(g.players[0].coins, ownerBefore + 15, 'owner still receives the wishing reward, with no fee');
+  assert.equal(g.players[1].coins, visitorBefore + 20 + 15, 'visitor receives roll supply and wishing reward');
+  assert.equal(g.players[1].effects.shield, false, 'the fee shield is consumed once');
+  assert.equal(g.phase, 'end');
+});
+
 test('balloon, wood-pavilion, vine-arch and star-dome passives trigger accurately', () => {
   const g = createGame(2);
   const roomA = ROOMS[1].id;

@@ -145,7 +145,29 @@ export function advance(g){
  }
  if(g.remaining<=0||p.position===ROUTE.length-1){
   g.remaining=0;
-  if(tile.roomId){const prop=g.properties[tile.roomId];if(prop&&prop.owner!==p.id){if(p.effects.shield){p.effects.shield=false;log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付本次遊戲使用費！`);}else{const baseFee=10+prop.level*5,amount=Math.min(p.coins,prop.landmark==='wishing-well'?Math.floor(baseFee/2):baseFee);p.coins-=amount;g.players[prop.owner].coins+=amount;log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費${prop.landmark==='wishing-well'?'（校園許願井減半）':''}。`);if(prop.landmark==='wishing-well'){p.coins+=15;g.players[prop.owner].coins+=15;log(g,'校園許願井發光！雙方各獲 15 枚許願金幣。');}}if(prop.landmark==='vine-arch'){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'穿過藤中寶花拱門，雙方各獲 10 枚友善金幣！');}g.phase='end';}else if(prop){if(prop.landmark==='vine-arch'){p.coins+=10;log(g,`回到自己的${ROOM_MAP[tile.roomId].name}藤中寶花拱門，獲得 10 枚友善金幣。`);}g.phase='end';}else g.phase='room';}
+  if(tile.roomId){
+   const prop=g.properties[tile.roomId];
+   if(prop&&prop.owner!==p.id){
+    if(p.effects.shield){
+     p.effects.shield=false;
+     log(g,`撐起泡泡晴天傘向${ROOM_MAP[tile.roomId].name}主人禮貌問候，免付本次遊戲使用費！`);
+    }else{
+     const baseFee=10+prop.level*5,amount=Math.min(p.coins,prop.landmark==='wishing-well'?Math.floor(baseFee/2):baseFee);
+     p.coins-=amount;g.players[prop.owner].coins+=amount;
+     log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費${prop.landmark==='wishing-well'?'（校園許願井減半）':''}。`);
+    }
+    // Fee protection does not cancel the independent, positive landmark reward.
+    if(prop.landmark==='wishing-well'){
+     p.coins+=15;g.players[prop.owner].coins+=15;
+     log(g,'校園許願井發光！雙方各獲 15 枚許願金幣。');
+    }
+    if(prop.landmark==='vine-arch'){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'穿過藤中寶花拱門，雙方各獲 10 枚友善金幣！');}
+    g.phase='end';
+   }else if(prop){
+    if(prop.landmark==='vine-arch'){p.coins+=10;log(g,`回到自己的${ROOM_MAP[tile.roomId].name}藤中寶花拱門，獲得 10 枚友善金幣。`);}
+    g.phase='end';
+   }else g.phase='room';
+  }
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
   else if(tile.type==='quest'||tile.type==='coin'){if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});g.phase='event';}
   else{g.phase='end';}

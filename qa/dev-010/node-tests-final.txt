@@ -1,0 +1,668 @@
+
+> daxi-character-monopoly@4.1.0 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: same grade keeps the same theme across buildings and room-name variations
+ok 1 - same grade keeps the same theme across buildings and room-name variations
+  ---
+  duration_ms: 2.3191
+  type: 'test'
+  ...
+# Subtest: support classrooms and kindergarten are not misclassified as ordinary grades
+ok 2 - support classrooms and kindergarten are not misclassified as ordinary grades
+  ---
+  duration_ms: 0.2523
+  type: 'test'
+  ...
+# Subtest: offices and specialist uses receive distinct model identities
+ok 3 - offices and specialist uses receive distinct model identities
+  ---
+  duration_ms: 0.8305
+  type: 'test'
+  ...
+# Subtest: all 95 original spaces have known model metadata and use-sized footprints
+ok 4 - all 95 original spaces have known model metadata and use-sized footprints
+  ---
+  duration_ms: 0.8723
+  type: 'test'
+  ...
+# Subtest: every source room model fits its advertised footprint and stands on the ground
+ok 5 - every source room model fits its advertised footprint and stands on the ground
+  ---
+  duration_ms: 1424.3394
+  type: 'test'
+  ...
+# Subtest: grade models have different geometry while same-grade instances share cached resources
+ok 6 - grade models have different geometry while same-grade instances share cached resources
+  ---
+  duration_ms: 6.1735
+  type: 'test'
+  ...
+# Subtest: specialist and service subtypes have their own geometry without changing room classification
+ok 7 - specialist and service subtypes have their own geometry without changing room classification
+  ---
+  duration_ms: 3.6945
+  type: 'test'
+  ...
+# Subtest: rear windows sit just outside the actual curved wall rather than floating or being buried
+ok 8 - rear windows sit just outside the actual curved wall rather than floating or being buried
+  ---
+  duration_ms: 51.5625
+  type: 'test'
+  ...
+# Subtest: third-person orbit changes viewing direction without moving its subject
+ok 9 - third-person orbit changes viewing direction without moving its subject
+  ---
+  duration_ms: 2.7335
+  type: 'test'
+  ...
+# Subtest: pitch, distance and pan are bounded even for extreme input
+ok 10 - pitch, distance and pan are bounded even for extreme input
+  ---
+  duration_ms: 0.3939
+  type: 'test'
+  ...
+# Subtest: reset returns behind the current heading and wheel directions match zoom
+ok 11 - reset returns behind the current heading and wheel directions match zoom
+  ---
+  duration_ms: 0.2667
+  type: 'test'
+  ...
+# Subtest: only a primary short click selects land; secondary or modified clicks never select
+ok 12 - only a primary short click selects land; secondary or modified clicks never select
+  ---
+  duration_ms: 1.4205
+  type: 'test'
+  ...
+# Subtest: drag returning to its starting point and cancelled gestures never become clicks
+ok 13 - drag returning to its starting point and cancelled gestures never become clicks
+  ---
+  duration_ms: 0.5864
+  type: 'test'
+  ...
+# Subtest: multi-touch suppresses both taps and disposal removes all camera input
+ok 14 - multi-touch suppresses both taps and disposal removes all camera input
+  ---
+  duration_ms: 3.4714
+  type: 'test'
+  ...
+# Subtest: routeHeading reads forward segment direction and falls back cleanly at finish
+ok 15 - routeHeading reads forward segment direction and falls back cleanly at finish
+  ---
+  duration_ms: 0.2837
+  type: 'test'
+  ...
+# Subtest: stepFollowRig locks camera heading and height across straight, 90-deg and 180-deg U-turn steps
+ok 16 - stepFollowRig locks camera heading and height across straight, 90-deg and 180-deg U-turn steps
+  ---
+  duration_ms: 1.6346
+  type: 'test'
+  ...
+# Subtest: stepFollowRig supports reduced motion and turn-switch snap realignment
+ok 17 - stepFollowRig supports reduced motion and turn-switch snap realignment
+  ---
+  duration_ms: 0.678
+  type: 'test'
+  ...
+# Subtest: all 12 HEROES keep exact IDs and existing portrait assets
+ok 18 - all 12 HEROES keep exact IDs and existing portrait assets
+  ---
+  duration_ms: 9.5669
+  type: 'test'
+  ...
+# Subtest: all 12 sculpted characters stand on ground, fit cell bounds and stay distinct
+ok 19 - all 12 sculpted characters stand on ground, fit cell bounds and stay distinct
+  ---
+  duration_ms: 235.5357
+  type: 'test'
+  ...
+# Subtest: animateCharacter preserves root position across walk, idle and reduced motion
+ok 20 - animateCharacter preserves root position across walk, idle and reduced motion
+  ---
+  duration_ms: 114.7915
+  type: 'test'
+  ...
+# Subtest: every zone has reviewed, positive scenarios and a usable correct response
+ok 21 - every zone has reviewed, positive scenarios and a usable correct response
+  ---
+  duration_ms: 1.7272
+  type: 'test'
+  ...
+# Subtest: chance and destiny decks exhaust without repeating before reshuffle
+ok 22 - chance and destiny decks exhaust without repeating before reshuffle
+  ---
+  duration_ms: 4.5741
+  type: 'test'
+  ...
+# Subtest: bundled sound assets have Ogg headers and original CC0 license
+ok 23 - bundled sound assets have Ogg headers and original CC0 license
+  ---
+  duration_ms: 36.2535
+  type: 'test'
+  ...
+# Subtest: every announced face finishes on top and opposite faces sum to seven
+ok 24 - every announced face finishes on top and opposite faces sum to seven
+  ---
+  duration_ms: 11.1399
+  type: 'test'
+  ...
+# Subtest: one or two legal dice are required, including rejection of sparse arrays
+ok 25 - one or two legal dice are required, including rejection of sparse arrays
+  ---
+  duration_ms: 1.9708
+  type: 'test'
+  ...
+# Subtest: both dice land separately with a finite trajectory and their real selected face
+ok 26 - both dice land separately with a finite trajectory and their real selected face
+  ---
+  duration_ms: 2.844
+  type: 'test'
+  ...
+# Subtest: turn lock and pending questions prevent premature handover
+ok 27 - turn lock and pending questions prevent premature handover
+  ---
+  duration_ms: 3.2152
+  type: 'test'
+  ...
+# Subtest: cards alter only game coins and clamp losses to zero
+ok 28 - cards alter only game coins and clamp losses to zero
+  ---
+  duration_ms: 0.4284
+  type: 'test'
+  ...
+# Subtest: invalid save phases and inherited names are rejected
+ok 29 - invalid save phases and inherited names are rejected
+  ---
+  duration_ms: 2.145
+  type: 'test'
+  ...
+# Subtest: completion rewards cannot be collected twice
+ok 30 - completion rewards cannot be collected twice
+  ---
+  duration_ms: 3.0861
+  type: 'test'
+  ...
+# Subtest: hero selection enforces distinct valid characters
+ok 31 - hero selection enforces distinct valid characters
+  ---
+  duration_ms: 0.3706
+  type: 'test'
+  ...
+# Subtest: dice settings default to one and can select either legal count before rolling
+ok 32 - dice settings default to one and can select either legal count before rolling
+  ---
+  duration_ms: 0.4114
+  type: 'test'
+  ...
+# Subtest: single and double rolls retain each face and return the movement total
+ok 33 - single and double rolls retain each face and return the movement total
+  ---
+  duration_ms: 0.3396
+  type: 'test'
+  ...
+# Subtest: random double rolls always produce two individual faces from one to six
+ok 34 - random double rolls always produce two individual faces from one to six
+  ---
+  duration_ms: 2.0763
+  type: 'test'
+  ...
+# Subtest: invalid roll faces, array sizes, or a supplied double total cannot mutate a turn
+ok 35 - invalid roll faces, array sizes, or a supplied double total cannot mutate a turn
+  ---
+  duration_ms: 1.143
+  type: 'test'
+  ...
+# Subtest: dice count cannot be changed to bypass movement, questions, events, or turn ending
+ok 36 - dice count cannot be changed to bypass movement, questions, events, or turn ending
+  ---
+  duration_ms: 0.7515
+  type: 'test'
+  ...
+# Subtest: a double six advances all twelve steps while checking every crossed entrance
+ok 37 - a double six advances all twelve steps while checking every crossed entrance
+  ---
+  duration_ms: 0.4924
+  type: 'test'
+  ...
+# Subtest: a double roll stops at the final tile instead of moving past the route
+ok 38 - a double roll stops at the final tile instead of moving past the route
+  ---
+  duration_ms: 0.443
+  type: 'test'
+  ...
+# Subtest: same-map version four saves without dice fields normalize without losing movement
+ok 39 - same-map version four saves without dice fields normalize without losing movement
+  ---
+  duration_ms: 0.648
+  type: 'test'
+  ...
+# Subtest: new double saves resume the exact remaining steps and validate the sum and count
+ok 40 - new double saves resume the exact remaining steps and validate the sum and count
+  ---
+  duration_ms: 1.106
+  type: 'test'
+  ...
+# Subtest: coin and repeat quest tiles trigger scenario questions
+ok 41 - coin and repeat quest tiles trigger scenario questions
+  ---
+  duration_ms: 0.4384
+  type: 'test'
+  ...
+# Subtest: item catalog metadata and co-op district discount behave consistently
+ok 42 - item catalog metadata and co-op district discount behave consistently
+  ---
+  duration_ms: 2.1601
+  type: 'test'
+  ...
+# Subtest: bag cap is enforced and overflow grants coins instead of dropping rewards
+ok 43 - bag cap is enforced and overflow grants coins instead of dropping rewards
+  ---
+  duration_ms: 1.3048
+  type: 'test'
+  ...
+# Subtest: remote-dice moves step-by-step along the fixed route and visits checkpoints without skipping
+ok 44 - remote-dice moves step-by-step along the fixed route and visits checkpoints without skipping
+  ---
+  duration_ms: 6.9509
+  type: 'test'
+  ...
+# Subtest: umbrella shield blocks negative destiny card and opponent classroom fee once
+ok 45 - umbrella shield blocks negative destiny card and opponent classroom fee once
+  ---
+  duration_ms: 1.7864
+  type: 'test'
+  ...
+# Subtest: chicken-soup doubles first-time question coins without affecting repeat completions
+ok 46 - chicken-soup doubles first-time question coins without affecting repeat completions
+  ---
+  duration_ms: 0.7782
+  type: 'test'
+  ...
+# Subtest: toolkit upgrades own classroom for free up to level 3 and rejects invalid phases
+ok 47 - toolkit upgrades own classroom for free up to level 3 and rejects invalid phases
+  ---
+  duration_ms: 2.2621
+  type: 'test'
+  ...
+# Subtest: megaphone rewards both players and grants underdog bonus when cheering a behind partner
+ok 48 - megaphone rewards both players and grants underdog bonus when cheering a behind partner
+  ---
+  duration_ms: 0.3444
+  type: 'test'
+  ...
+# Subtest: magnifier can only be used in room/event phase and chance bonusItem cards grant items
+ok 49 - magnifier can only be used in room/event phase and chance bonusItem cards grant items
+  ---
+  duration_ms: 0.614
+  type: 'test'
+  ...
+# Subtest: co-op shop limits one purchase per turn, enforces bag cap, and applies health-zone discount
+ok 50 - co-op shop limits one purchase per turn, enforces bag cap, and applies health-zone discount
+  ---
+  duration_ms: 0.8734
+  type: 'test'
+  ...
+# Subtest: restore validates item fields and upgrades legacy v4 saves without item properties
+ok 51 - restore validates item fields and upgrades legacy v4 saves without item properties
+  ---
+  duration_ms: 1.95
+  type: 'test'
+  ...
+# Subtest: all 5 landmark 3D models stand on ground, fit footprints, share geometry and reset on reduced motion
+ok 52 - all 5 landmark 3D models stand on ground, fit footprints, share geometry and reset on reduced motion
+  ---
+  duration_ms: 73.853
+  type: 'test'
+  ...
+# Subtest: gacha unlocks all 5 unique landmarks before repeating and respects coin and album caps
+ok 53 - gacha unlocks all 5 unique landmarks before repeating and respects coin and album caps
+  ---
+  duration_ms: 6.9041
+  type: 'test'
+  ...
+# Subtest: wishing-well halves opponent fee and awards both players 15 wishing coins
+ok 54 - wishing-well halves opponent fee and awards both players 15 wishing coins
+  ---
+  duration_ms: 1.4869
+  type: 'test'
+  ...
+# Subtest: shield waives the fee without cancelling either players wishing-well reward
+ok 55 - shield waives the fee without cancelling either players wishing-well reward
+  ---
+  duration_ms: 0.3023
+  type: 'test'
+  ...
+# Subtest: balloon, wood-pavilion, vine-arch and star-dome passives trigger accurately
+ok 56 - balloon, wood-pavilion, vine-arch and star-dome passives trigger accurately
+  ---
+  duration_ms: 0.433
+  type: 'test'
+  ...
+# Subtest: star milestone and bonusLandmark chance card award landmark cards and saves stay compatible
+ok 57 - star milestone and bonusLandmark chance card award landmark cards and saves stay compatible
+  ---
+  duration_ms: 0.739
+  type: 'test'
+  ...
+# Subtest: applyLandmarkCard and restore validation enforce ownership, phases and legacy compatibility
+ok 58 - applyLandmarkCard and restore validation enforce ownership, phases and legacy compatibility
+  ---
+  duration_ms: 2.5351
+  type: 'test'
+  ...
+# Subtest: different-sized parcels never overlap each other
+ok 59 - different-sized parcels never overlap each other
+  ---
+  duration_ms: 2.2127
+  type: 'test'
+  ...
+# Subtest: every route segment leaves the actual buildings clear of the road
+ok 60 - every route segment leaves the actual buildings clear of the road
+  ---
+  duration_ms: 28.8813
+  type: 'test'
+  ...
+# Subtest: all rooms retain a road frontage beyond their model footprint
+ok 61 - all rooms retain a road frontage beyond their model footprint
+  ---
+  duration_ms: 0.257
+  type: 'test'
+  ...
+# Subtest: all 95 source spaces become distinct purchasable classroom tiles
+ok 62 - all 95 source spaces become distinct purchasable classroom tiles
+  ---
+  duration_ms: 2.7548
+  type: 'test'
+  ...
+# Subtest: outdoor tiles do not visually overlap a classroom land tile
+ok 63 - outdoor tiles do not visually overlap a classroom land tile
+  ---
+  duration_ms: 6.9405
+  type: 'test'
+  ...
+# Subtest: save permits must correspond to a completed classroom answer
+ok 64 - save permits must correspond to a completed classroom answer
+  ---
+  duration_ms: 3.5734
+  type: 'test'
+  ...
+# Subtest: buying requires a correct answer on the current tile in the same turn
+ok 65 - buying requires a correct answer on the current tile in the same turn
+  ---
+  duration_ms: 8.0968
+  type: 'test'
+  ...
+# Subtest: only the owner can decorate, charging once per tier with a cap
+ok 66 - only the owner can decorate, charging once per tier with a cap
+  ---
+  duration_ms: 0.8387
+  type: 'test'
+  ...
+# Subtest: ownership and decoration survive versioned save, old saves stay separate
+ok 67 - ownership and decoration survive versioned save, old saves stay separate
+  ---
+  duration_ms: 6.5393
+  type: 'test'
+  ...
+# Subtest: visitor fee is capped to available coins and never creates debt
+ok 68 - visitor fee is capped to available coins and never creates debt
+  ---
+  duration_ms: 0.5105
+  type: 'test'
+  ...
+# Subtest: all players finish after every district and full track lap
+ok 69 - all players finish after every district and full track lap
+  ---
+  duration_ms: 4.0191
+  type: 'test'
+  ...
+# Subtest: double dice preserve correct-answer purchasing and expiring turn permits
+ok 70 - double dice preserve correct-answer purchasing and expiring turn permits
+  ---
+  duration_ms: 3.5417
+  type: 'test'
+  ...
+# Subtest: expanded bank offers four per purpose and at least twenty-four universal situations
+ok 71 - expanded bank offers four per purpose and at least twenty-four universal situations
+  ---
+  duration_ms: 3.0973
+  type: 'test'
+  ...
+# Subtest: sixty multiplayer room turns never repeat a question within the preceding twenty
+ok 72 - sixty multiplayer room turns never repeat a question within the preceding twenty
+  ---
+  duration_ms: 12.3497
+  type: 'test'
+  ...
+# Subtest: reopening and save restore keep the active question and shared history
+ok 73 - reopening and save restore keep the active question and shared history
+  ---
+  duration_ms: 4.4951
+  type: 'test'
+  ...
+# Subtest: exhausted suitable room pool falls back to universal without violating cooldown
+ok 74 - exhausted suitable room pool falls back to universal without violating cooldown
+  ---
+  duration_ms: 0.4152
+  type: 'test'
+  ...
+# Subtest: outdoor questions participate in the same shared cooldown and resume stably
+ok 75 - outdoor questions participate in the same shared cooldown and resume stably
+  ---
+  duration_ms: 0.6361
+  type: 'test'
+  ...
+# Subtest: missing legacy state normalizes while malformed or unknown question metadata rejects
+ok 76 - missing legacy state normalizes while malformed or unknown question metadata rejects
+  ---
+  duration_ms: 1.4646
+  type: 'test'
+  ...
+# Subtest: room questions have complete safe education metadata and one clear good option
+ok 77 - room questions have complete safe education metadata and one clear good option
+  ---
+  duration_ms: 6.4854
+  type: 'test'
+  ...
+# Subtest: specialist rooms select suitable questions by their actual purpose
+ok 78 - specialist rooms select suitable questions by their actual purpose
+  ---
+  duration_ms: 4.9959
+  type: 'test'
+  ...
+# Subtest: room name takes priority over generic metadata and legacy zone
+ok 79 - room name takes priority over generic metadata and legacy zone
+  ---
+  duration_ms: 0.4201
+  type: 'test'
+  ...
+# Subtest: selection is deterministic, varies across turns, and does not share mutable options
+ok 80 - selection is deterministic, varies across turns, and does not share mutable options
+  ---
+  duration_ms: 2.2479
+  type: 'test'
+  ...
+# Subtest: missing or malformed room input safely selects a classroom question
+ok 81 - missing or malformed room input safely selects a classroom question
+  ---
+  duration_ms: 0.7253
+  type: 'test'
+  ...
+# Subtest: school PDF adaptations retain exact page/clause references without private paths
+ok 82 - school PDF adaptations retain exact page/clause references without private paths
+  ---
+  duration_ms: 1.2376
+  type: 'test'
+  ...
+# Subtest: fire equipment room does not select computer-account scenarios
+ok 83 - fire equipment room does not select computer-account scenarios
+  ---
+  duration_ms: 0.326
+  type: 'test'
+  ...
+# Subtest: download snapshots contain the current referenced questions and no private source path
+ok 84 - download snapshots contain the current referenced questions and no private source path
+  ---
+  duration_ms: 19.6886
+  type: 'test'
+  ...
+# Subtest: all 232 scenarios use grounded campus scenes, balanced options and tailored feedback
+ok 85 - all 232 scenarios use grounded campus scenes, balanced options and tailored feedback
+  ---
+  duration_ms: 1.8779
+  type: 'test'
+  ...
+# Subtest: v2 room identities survive a changed route and retain owned land and learning
+ok 86 - v2 room identities survive a changed route and retain owned land and learning
+  ---
+  duration_ms: 4.0626
+  type: 'test'
+  ...
+# Subtest: outdoor connectors anchor to their preceding stable classroom instead of reusing indices
+ok 87 - outdoor connectors anchor to their preceding stable classroom instead of reusing indices
+  ---
+  duration_ms: 0.6655
+  type: 'test'
+  ...
+# Subtest: all 49 track points preserve complete-loop progress and exit connectors stay after the loop
+ok 88 - all 49 track points preserve complete-loop progress and exit connectors stay after the loop
+  ---
+  duration_ms: 6.141
+  type: 'test'
+  ...
+# Subtest: movement, events and room permits are validated, then safely restart at roll
+ok 89 - movement, events and room permits are validated, then safely restart at roll
+  ---
+  duration_ms: 0.8005
+  type: 'test'
+  ...
+# Subtest: finished players map to the new endpoint and are skipped when resuming another player
+ok 90 - finished players map to the new endpoint and are skipped when resuming another player
+  ---
+  duration_ms: 0.6991
+  type: 'test'
+  ...
+# Subtest: malformed old values cannot be hidden by resetting phase, queue or permit
+ok 91 - malformed old values cannot be hidden by resetting phase, queue or permit
+  ---
+  duration_ms: 1.6321
+  type: 'test'
+  ...
+# Subtest: deterministic pocket layout covers all fourteen models with at least two instances
+ok 92 - deterministic pocket layout covers all fourteen models with at least two instances
+  ---
+  duration_ms: 86.6594
+  type: 'test'
+  ...
+# Subtest: every rotated footprint clears all road segments and classroom parcels
+ok 93 - every rotated footprint clears all road segments and classroom parcels
+  ---
+  duration_ms: 114.7862
+  type: 'test'
+  ...
+# Subtest: entrance has five to eight different models near the third-person arrival, without blocking gate pillars
+ok 94 - entrance has five to eight different models near the third-person arrival, without blocking gate pillars
+  ---
+  duration_ms: 14.8735
+  type: 'test'
+  ...
+# Subtest: scenery stays on the campus board and outside the complete stadium interior
+ok 95 - scenery stays on the campus board and outside the complete stadium interior
+  ---
+  duration_ms: 42.8169
+  type: 'test'
+  ...
+# Subtest: real rotated model bounds stay inside the metadata footprints used by placement
+ok 96 - real rotated model bounds stay inside the metadata footprints used by placement
+  ---
+  duration_ms: 904.9078
+  type: 'test'
+  ...
+# Subtest: empty or unusable metadata does not create invalid placements
+ok 97 - empty or unusable metadata does not create invalid placements
+  ---
+  duration_ms: 0.8104
+  type: 'test'
+  ...
+# Subtest: fourteen original scenery types have distinct footprints and complete metadata
+ok 98 - fourteen original scenery types have distinct footprints and complete metadata
+  ---
+  duration_ms: 1.5573
+  type: 'test'
+  ...
+# Subtest: all scenery models fit their declared footprints, stand on y=0 and stay below 18 draw calls
+ok 99 - all scenery models fit their declared footprints, stand on y=0 and stay below 18 draw calls
+  ---
+  duration_ms: 856.8916
+  type: 'test'
+  ...
+# Subtest: models are distinct while repeat instances share immutable cached geometry
+ok 100 - models are distinct while repeat instances share immutable cached geometry
+  ---
+  duration_ms: 15.6875
+  type: 'test'
+  ...
+# Subtest: 66 scenery objects share instanced rendering and retain their individual pick identities
+ok 101 - 66 scenery objects share instanced rendering and retain their individual pick identities
+  ---
+  duration_ms: 727.6564
+  type: 'test'
+  ...
+# Subtest: nine licensed Casper clips match their recorded sources and hashes
+ok 102 - nine licensed Casper clips match their recorded sources and hashes
+  ---
+  duration_ms: 8.9262
+  type: 'test'
+  ...
+# Subtest: v4 owns a separate save key and cannot directly restore obsolete route indices
+ok 103 - v4 owns a separate save key and cannot directly restore obsolete route indices
+  ---
+  duration_ms: 1.8403
+  type: 'test'
+  ...
+# Subtest: v3 rooms retain stable identity, assets, dice faces and recent questions on the shorter route
+ok 104 - v3 rooms retain stable identity, assets, dice faces and recent questions on the shorter route
+  ---
+  duration_ms: 2.4499
+  type: 'test'
+  ...
+# Subtest: old connectors use a preceding room or entrance while all track points retain lap progress
+ok 105 - old connectors use a preceding room or entrance while all track points retain lap progress
+  ---
+  duration_ms: 17.268
+  type: 'test'
+  ...
+# Subtest: valid in-flight dice, classroom and queued events validate before restarting safely
+ok 106 - valid in-flight dice, classroom and queued events validate before restarting safely
+  ---
+  duration_ms: 0.9054
+  type: 'test'
+  ...
+# Subtest: v3 deployments before question history normalize without losing their existing progress
+ok 107 - v3 deployments before question history normalize without losing their existing progress
+  ---
+  duration_ms: 0.4824
+  type: 'test'
+  ...
+# Subtest: completed v3 players reach the new endpoint and are skipped or finish together
+ok 108 - completed v3 players reach the new endpoint and are skipped or finish together
+  ---
+  duration_ms: 1.2201
+  type: 'test'
+  ...
+# Subtest: malformed v3 phase, permit, dice, history and endpoint cannot be hidden by migration
+ok 109 - malformed v3 phase, permit, dice, history and endpoint cannot be hidden by migration
+  ---
+  duration_ms: 3.084
+  type: 'test'
+  ...
+1..109
+# tests 109
+# suites 0
+# pass 109
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4949.6465

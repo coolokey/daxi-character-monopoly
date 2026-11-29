@@ -1,0 +1,23 @@
+
+> daxi-character-monopoly@4.1.0 build
+> vite build --base=./
+
+vite v6.4.6 building for production...
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/models.html                     4.53 kB │ gzip:   2.41 kB
+dist/index.html                      5.71 kB │ gzip:   2.62 kB
+dist/assets/models-BR3hS8OI.css     13.22 kB │ gzip:   3.74 kB
+dist/assets/main-D-nM83Kx.css       79.78 kB │ gzip:  17.88 kB
+dist/assets/models-B69Q4YYm.js       9.50 kB │ gzip:   4.77 kB
+dist/assets/buildings-BNY1hsEq.js   46.20 kB │ gzip:  18.46 kB
+dist/assets/main-DE6DE6Fo.js       485.48 kB │ gzip: 191.89 kB
+dist/assets/three-2zqg4NlR.js      546.74 kB │ gzip: 139.35 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.71s

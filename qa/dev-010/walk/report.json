@@ -1,0 +1,59 @@
+{
+  "url": "http://127.0.0.1:4183/",
+  "errors": [],
+  "startup": {
+    "frames": 6,
+    "maxHeadingDelta": 0,
+    "maxCamYDelta": 0,
+    "maxQuatStepDeg": 0,
+    "maxLag": 0,
+    "tokenHeadingSpan": 0,
+    "startTile": 0,
+    "endTile": 0
+  },
+  "desktopStraight": {
+    "frames": 137,
+    "maxHeadingDelta": 0,
+    "maxCamYDelta": 0,
+    "maxQuatStepDeg": 0,
+    "maxLag": 3.92,
+    "tokenHeadingSpan": 0,
+    "startTile": 0,
+    "endTile": 12
+  },
+  "desktopUTurn": {
+    "frames": 111,
+    "maxHeadingDelta": 0,
+    "maxCamYDelta": 0,
+    "maxQuatStepDeg": 0,
+    "maxLag": 3.92,
+    "tokenHeadingSpan": 3.14,
+    "startTile": 20,
+    "endTile": 30
+  },
+  "turnSwitch": {
+    "current": 1,
+    "yaw": 0,
+    "maxHeadingDelta": 0
+  },
+  "reducedWalk": {
+    "frames": 34,
+    "maxHeadingDelta": 0,
+    "maxCamYDelta": 0,
+    "maxQuatStepDeg": 0,
+    "maxLag": 0,
+    "tokenHeadingSpan": 0,
+    "startTile": 0,
+    "endTile": 10
+  },
+  "mobileUTurn": {
+    "frames": 153,
+    "maxHeadingDelta": 0,
+    "maxCamYDelta": 0,
+    "maxQuatStepDeg": 0,
+    "maxLag": 3.92,
+    "tokenHeadingSpan": 3.142,
+    "startTile": 20,
+    "endTile": 30
+  }
+}

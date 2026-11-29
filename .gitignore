@@ -21,3 +21,19 @@ qa/storybook-final/*
 !qa/storybook-final/scenery-takoyaki.png
 !qa/storybook-final/campus-follow.png
 !qa/storybook-final/mobile-game.png
+
+# DEV-010 保留報告與代表圖；其餘模擬存檔及逐步截圖可重建。
+qa/dev-010/**
+!qa/dev-010/**/
+!qa/dev-010/**/report.json
+!qa/dev-010/**/browser-report.json
+!qa/dev-010/**/supplement-report.json
+!qa/dev-010/node-tests-final.txt
+!qa/dev-010/build-final.txt
+!qa/dev-010/characters/heroes-front.png
+!qa/dev-010/walk/desktop-uturn.png
+!qa/dev-010/layout/mobile.png
+!qa/dev-010/landmarks/desktop-land-applied.png
+!qa/dev-010/landmarks/gallery-landmarks.png
+!qa/dev-010/final-journey/completed-journey.png
+!qa/dev-010/final-landmarks/gallery-landmarks.png

@@ -57,12 +57,18 @@ try{
     chars.forEach(c=>{c.visible=false;});
     picks.forEach((c,j)=>{c.visible=true;c.position.set((j-1.5)*3.4,0,0);});
     cam.position.set(1.2,4.5,12.5);cam.lookAt(0,2.4,0);
+   }else if(mode==='references-front'||mode==='references-rear'){
+    const ids=['basketball-ace','chess-tactician','nature-researcher'];
+    chars.forEach(c=>{c.visible=false;});
+    ids.forEach((id,j)=>{const c=chars.find(char=>char.userData.heroId===id);c.visible=true;c.position.set((j-1)*3.7,0,0);});
+    cam.position.set(mode==='references-front'?1.0:-1.0,4.8,mode==='references-front'?12.5:-12.5);
+    cam.lookAt(0,2.5,0);
    }
    renderer.render(scene,cam);
   };
  });
 
- for(const [mode,file]of [['front','heroes-front.png'],['rear','heroes-rear.png'],['closeup','heroes-closeup.png']]){
+ for(const [mode,file]of [['front','heroes-front.png'],['rear','heroes-rear.png'],['closeup','heroes-closeup.png'],['references-front','references-front.png'],['references-rear','references-rear.png']]){
   await page.evaluate(m=>window.__renderView(m),mode);
   await page.waitForTimeout(80);
   await page.locator('#showcase').screenshot({path:`${out}/${file}`});

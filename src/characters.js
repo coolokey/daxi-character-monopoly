@@ -234,16 +234,29 @@ function addFace(head,hero){
 
 function addHair(head,hero,parts){
  // Smooth base scalp cap & rear volume
- const cap=new THREE.Mesh(new THREE.SphereGeometry(1,28,16,0,Math.PI*2,0,1.68),material(hero.hair,{roughness:.58}));
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(1,28,16,0,Math.PI*2,0,1.26),material(hero.hair,{roughness:.58}));
  cap.scale.set(1.07,1.09,.96);cap.position.y=.12;cap.castShadow=true;head.add(cap);
  ball(head,hero.hair,0,.10,-.32,1.05,1.00,.72,{roughness:.58});
 
- // Layered curved anime bangs starting cleanly from the crown
- const bangCount=7;
- for(let i=0;i<bangCount;i++){
-  const u=i-(bangCount-1)/2,x=u*.24,hl=i===2||i===5?hero.highlight:hero.hair;
-  const sideBias=hero.style==='parted'?(u<0?-.18:.18):hero.style==='spiky-code'?.14:0;
-  strand(head,hl,[[x*.45,1.04,.16],[x*.92+sideBias,.74,.82],[x*1.04+sideBias,.28-Math.abs(u)*.04,.94],[x*1.06+sideBias*1.15,-.02-Math.abs(u)*.03,.80]],.165,.028);
+ // Leave the brow and eyes visible. Each focal silhouette gets its own fringe.
+ if(hero.style==='parted'){
+  for(const s of [-1,1])for(let i=0;i<4;i++){
+   const x=s*(.08+i*.20),tip=s*(.30+i*.20);
+   strand(head,i===1?hero.highlight:hero.hair,[[x*.58,1.05,.17],[x,.79,.70],[tip,.55-i*.045,.86],[tip+s*.07,.38-i*.045,.76]],.15,.026);
+  }
+  strand(head,hero.highlight,[[0,1.08,.18],[-.13,.85,.67],[-.24,.66,.78]],.075,.018);
+ }else if(hero.style==='curly'){
+  for(const [x,y,z,r] of [[-.72,.72,.52,.32],[-.38,.95,.62,.30],[.05,1.04,.57,.32],[.43,.94,.59,.31],[.77,.71,.52,.29],[-.89,.36,.33,.25],[.88,.33,.35,.24]]){
+   ball(head,hero.hair,x,y,z,r,r*.82,r*.78,{roughness:.76});
+  }
+  for(const [x,y,z] of [[-.74,.85,.72],[.12,1.13,.54],[.68,.88,.70]])ball(head,hero.highlight,x,y,z,.10,.08,.075,{roughness:.75});
+ }else{
+  const bangCount=hero.style==='ponytail'?5:7;
+  for(let i=0;i<bangCount;i++){
+   const u=i-(bangCount-1)/2,x=u*(hero.style==='ponytail'?.27:.24),hl=i===1||i===bangCount-2?hero.highlight:hero.hair;
+   const sweep=hero.style==='ponytail'?.18:hero.style==='spiky-code'?.12:0;
+   strand(head,hl,[[x*.42,1.05,.16],[x*.9+sweep,.80,.70],[x+sweep,.57-Math.abs(u)*.035,.84],[x+sweep*.7,.39-Math.abs(u)*.035,.75]],.145,.025);
+  }
  }
  // Side framing locks
  for(const s of [-1,1]){
@@ -266,12 +279,12 @@ function addHair(head,hero,parts){
   parts.ponytail=ponyGroup;
   ring(ponyGroup,hero.color,0,0,0,.20,.055).rotation.x=Math.PI*.35;
   if(hero.style==='ponytail'){
-   // Flowing fiery-ribbon orange-accented ponytail
-   for(const [dx,dz,r,len] of [[0,0,.28,-1.55],[.22,-.10,.20,-1.35],[-.20,-.08,.18,-1.25]]){
-    strand(ponyGroup,dx<0?hero.highlight:hero.hair,[[0,0,0],[dx*1.4+.35,-.28,-.45+dz],[dx*1.9+.58,-.92,-.55+dz],[dx*2.2+.38,len,-.28+dz]],r,.03);
+   // A high, sweeping ponytail remains identifiable from the follow camera.
+   for(const [dx,dz,r,len] of [[0,0,.30,-1.45],[.19,-.10,.23,-1.25],[-.17,-.08,.22,-1.34]]){
+    strand(ponyGroup,dx<0?hero.highlight:hero.hair,[[0,0,0],[dx-.24,-.28,-.43+dz],[dx-.54,-.74,-.73+dz],[dx-.82,len,-.43+dz]],r,.03);
    }
-   strand(ponyGroup,hero.color,[[0,0,0],[.28,-.22,-.34],[.48,-.78,-.28]],.09,.02);
-   strand(ponyGroup,hero.accent,[[0,0,0],[.18,-.26,-.28],[.32,-.70,-.18]],.06,.015);
+   strand(ponyGroup,hero.color,[[0,0,0],[-.24,-.23,-.39],[-.62,-.83,-.57]],.09,.02);
+   strand(ponyGroup,hero.accent,[[0,0,0],[-.15,-.25,-.31],[-.43,-.75,-.38]],.06,.015);
   }else if(hero.style==='side-pony'){
    star(ponyGroup,hero.accent,-.06,.08,.14,.16);
    for(const [dx,r,len] of [[0,.26,-1.65],[.24,.18,-1.40],[-.18,.17,-1.30]]){
@@ -319,6 +332,7 @@ function addHair(head,hero,parts){
    strand(head,i===1||i===5?hero.highlight:hero.hair,[[x0,y0,z0],[(x0+x1)/2,(y0+y1)/2+.1,(z0+z1)/2],[x1,y1,z1]],.20,.028);
   }
   for(let i=-2;i<=2;i++)strand(head,hero.hair,[[i*.28,.02,-.76],[i*.32,-.36,-.84],[i*.26,-.64,-.72]],.17,.03);
+  if(hero.style==='curly')for(const [x,y,z,r] of [[-.85,.33,-.54,.30],[-.50,.55,-.79,.30],[0,.47,-.89,.34],[.50,.55,-.79,.30],[.85,.33,-.54,.30]])ball(head,hero.hair,x,y,z,r,r*.9,r*.8,{roughness:.76});
  }
 }
 
@@ -355,6 +369,13 @@ function addOutfit(body,hero,parts){
    box(body,'#202533',s*.22,1.44,0,.38,.26,.46);
   }
   box(body,hero.color,0,2.30,.35,.12,.24,.03);
+  // Wide armholes, a round number badge and a bright waist tie read at board scale.
+  ring(body,hero.color,0,2.48,.37,.16,.035).rotation.x=.12;
+  star(body,hero.color,0,2.48,.41,.09);
+  for(const s of [-1,1]){
+   box(body,'#fffaf0',s*.35,2.75,.13,.20,.12,.34);
+   box(body,'#ffffff',s*.27,1.92,.33,.36,.055,.09);
+  }
  }else if(hero.outfit==='sport'){
   box(body,hero.color,0,2.38,.24,.84,.88,.24);
   for(const s of [-1,1]){
@@ -418,14 +439,34 @@ function addOutfit(body,hero,parts){
   if(hero.outfit==='cape-chess'){
    box(body,hero.color,0,2.46,.36,.12,.80,.06);
    for(const s of [-1,1]){box(body,'#1c2e59',s*.23,1.54,0,.44,.72,.50);box(body,'#ffffff',s*.45,1.54,.04,.06,.66,.10);}
+   for(const s of [-1,1]){
+    const lapel=box(body,'#dcecff',s*.27,2.70,.40,.18,.58,.07);lapel.rotation.z=s*.36;
+    box(body,hero.accent,s*.42,2.37,.40,.08,.32,.05);
+   }
   }else{
    for(const s of [-1,1])box(body,'#27224d',s*.23,1.72,0,.44,.44,.52);
    box(body,hero.accent,0,1.94,.34,.72,.08,.08);
   }
   const capeGroup=new THREE.Group();capeGroup.position.set(0,2.82,-.14);body.add(capeGroup);parts.cape=capeGroup;
   const capeColor=hero.outfit==='cape-star'?'#252968':hero.outfit==='magician'?'#ffffff':'#273866';
-  const cape=new THREE.Mesh(new THREE.CylinderGeometry(.56,1.02,1.58,18,1,true,Math.PI*.30,Math.PI*1.40),material(capeColor,{roughness:.62,side:THREE.DoubleSide}));
-  cape.position.set(0,-.74,-.04);cape.rotation.y=Math.PI;cape.scale.z=.72;cape.castShadow=true;capeGroup.add(cape);
+  let cape;
+  if(hero.outfit==='cape-chess'){
+   const cloth=new THREE.Shape();
+   cloth.moveTo(-.52,0);cloth.quadraticCurveTo(0,-.10,.52,0);
+   cloth.lineTo(.89,-1.51);cloth.quadraticCurveTo(0,-1.68,-.89,-1.51);cloth.closePath();
+   cape=new THREE.Mesh(new THREE.ExtrudeGeometry(cloth,{depth:.055,bevelEnabled:true,bevelSize:.04,bevelThickness:.025,bevelSegments:2,curveSegments:12}),material(capeColor,{roughness:.62,side:THREE.DoubleSide}));
+   cape.position.z=-.42;
+  }else{
+   cape=new THREE.Mesh(new THREE.CylinderGeometry(.56,1.02,1.58,18,1,true,Math.PI*.30,Math.PI*1.40),material(capeColor,{roughness:.62,side:THREE.DoubleSide}));
+   cape.position.set(0,-.74,-.04);cape.rotation.y=Math.PI;cape.scale.z=.72;
+  }
+  cape.castShadow=true;capeGroup.add(cape);
+  if(hero.outfit==='cape-chess'){
+   for(const s of [-1,1]){
+    strand(capeGroup,'#8edaf2',[[s*.47,-.10,-.48],[s*.73,-.65,-.49],[s*.83,-1.46,-.48]],.035,.018);
+    star(capeGroup,'#ecf7ff',s*.45,-1.22,-.50,.10).rotation.y=Math.PI;
+   }
+  }
   // Clasp brooch + decorative inner/hem trim
   ball(capeGroup,hero.accent,0,-.02,.48,.11,{metalness:.4});
   if(hero.outfit==='cape-star'){
@@ -454,6 +495,14 @@ function addOutfit(body,hero,parts){
   const pack=box(body,'#7b5835',0,2.38,-.44,.72,.82,.38);
   tube(pack,'#efe1bc',.20,.44,0,.11,.46).rotation.z=-.28;
   ball(pack,'#62a646',-.14,.48,0,.18);
+  // The bedroll, canteen and trailing jacket knot distinguish the back view.
+  tube(body,'#b7cf84',0,2.94,-.58,.25,.78).rotation.z=Math.PI/2;
+  for(const s of [-1,1]){
+   ring(body,'#456e37',s*.23,2.94,-.58,.11,.025).rotation.z=Math.PI/2;
+   strand(body,hero.color,[[s*.32,1.93,-.28],[s*.48,1.68,-.34],[s*.65,1.35,-.28]],.12,.024);
+  }
+  ball(body,'#7c9875',.56,2.22,-.28,.16,.23,.14);
+  tube(body,'#d6c5a0',.56,2.47,-.28,.085,.10);
  }
 }
 
@@ -579,7 +628,7 @@ export function createCharacter(heroId){
 
  // Sculpted neck & contoured chibi head
  tube(body,'#f7cda9',0,3.06,0,.19,.34,{roughness:.78});
- const head=new THREE.Group();head.position.set(0,3.92,0);body.add(head);
+ const head=new THREE.Group();head.position.set(0,3.86,0);head.scale.setScalar(.90);body.add(head);
  parts.head=head;
  addMesh(head,headGeo,material('#ffdfc2',{roughness:.8,emissive:'#e8ae8a',emissiveIntensity:.18}),0,0,0,1,1,1);
  addFace(head,hero);

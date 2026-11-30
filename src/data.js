@@ -12,11 +12,20 @@ export const ZONES = [
  {id:'multi',building:true,sourceId:'multi-building',name:'綜合大樓・圖書室',theme:'魔法閱讀塔',color:'#c4a3ed',dark:'#79549f',x:-14,z:0,style:'magic',tag:'尊重・成長',intro:'魔法書不替你施法，而是陪你找到下一次能做到的行動。'},
  {id:'recycle',building:true,sourceId:'recycle-bld',name:'資源回收室',theme:'森林再生所',color:'#9cce67',dark:'#577d3b',x:-28,z:0,style:'forest',tag:'環保・公益',intro:'落葉國王正在招募夥伴，讓資源回到合適的位置。'},
  {id:'gym',building:true,sourceId:'gym-bld',name:'學生活動中心',theme:'陽光運動城',color:'#ffbc65',dark:'#a16a36',x:-29,z:25,style:'sports',tag:'公平・互助',intro:'真正精采的比賽，是每個人都有機會參加、努力並被鼓勵。'},
+ {id:'basketball',building:false,name:'籃球場群',theme:'熱血籃球廣場',color:'#4aa8f0',dark:'#2667a8',x:68,z:-104,style:'sports',tag:'團隊・運動家',intro:'三座籃球場熱鬧開打！快攻傳球之外，更要記得互相擊掌與輪流上場。'},
+ {id:'pavilion',building:false,name:'蘭亭・訓平池',theme:'蘭亭靜心池畔',color:'#54c6b8',dark:'#2d7c74',x:-4,z:-168,style:'garden',tag:'愛護環境・靜心',intro:'紅瓦蘭亭與清澈訓平池是校園最美的角落，一起放慢腳步守護自然。'},
+ {id:'volleyball',building:false,name:'戶外排球場',theme:'飛躍排球沙龍',color:'#ef8c5c',dark:'#a8512b',x:-18,z:-98,style:'sports',tag:'互助・接球補位',intro:'排球是一場不能靠一個人的比賽，大聲喊出「我來！」就是最棒的默契。'},
  {id:'track',building:false,name:'操場完整一圈',theme:'奇想運動嘉年華',color:'#f49579',dark:'#a15d55',x:8,z:27,style:'track',tag:'運動精神・合作',intro:'跑道沒有捷徑！一起經過叢林、冰雪、太空與海洋加油區。'}
 ];
 export const MAP_SCALE=2.5;
 export const CAMPUS_SOURCE=SOURCE;
 export const STADIUM={x:-84*MAP_SCALE,z:-25*MAP_SCALE,straight:25*MAP_SCALE,radius:30*MAP_SCALE};
+export const CAMPUS_LANDMARKS={
+ basketball:{x:68,z:-104,width:76,depth:64,bleacherZ:-139.5},
+ pavilion:{x:-4,z:-168,width:58,depth:34,gazeboX:-20,pondX:10},
+ volleyball:{x:-18,z:-98,width:40,depth:58},
+ platform:{x:-148,z:26,width:28,depth:16}
+};
 export const ROOMS=[];
 for(const zone of ZONES.filter(z=>z.building)){
  const b=SOURCE.buildings.find(b=>b.id===zone.sourceId);zone.x=(b.bounds.x0+b.bounds.x1)/2*MAP_SCALE;zone.z=(b.bounds.z0+b.bounds.z1)/2*MAP_SCALE;
@@ -42,7 +51,13 @@ export const ROOM_MAP=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
 const points=[];
 function add(x,z,zone,type,more={}){points.push({x,z,zone,type:type||(['coin','chance','quest','coin','destiny','coin'][points.length%6]),...more});}
 export const PARCEL_BOUNDS=ROOMS.map(r=>({id:r.id,x0:r.parcelX-(ZONE_MAP[r.zone].horizontal?r.lotWidth:r.lotDepth)/2,x1:r.parcelX+(ZONE_MAP[r.zone].horizontal?r.lotWidth:r.lotDepth)/2,z0:r.parcelZ-(ZONE_MAP[r.zone].horizontal?r.lotDepth:r.lotWidth)/2,z1:r.parcelZ+(ZONE_MAP[r.zone].horizontal?r.lotDepth:r.lotWidth)/2}));
-const obstacles=ZONES.filter(z=>z.building).map(z=>{const lots=PARCEL_BOUNDS.filter(r=>ROOM_MAP[r.id].zone===z.id);return{x0:Math.min(...z.cells.map(c=>c.x-3),...lots.map(r=>r.x0))-2.7,x1:Math.max(...z.cells.map(c=>c.x+3),...lots.map(r=>r.x1))+2.7,z0:Math.min(...z.cells.map(c=>c.z-3),...lots.map(r=>r.z0))-2.7,z1:Math.max(...z.cells.map(c=>c.z+3),...lots.map(r=>r.z1))+2.7};});
+const obstacles=[
+ ...ZONES.filter(z=>z.building).map(z=>{const lots=PARCEL_BOUNDS.filter(r=>ROOM_MAP[r.id].zone===z.id);return{x0:Math.min(...z.cells.map(c=>c.x-3),...lots.map(r=>r.x0))-2.7,x1:Math.max(...z.cells.map(c=>c.x+3),...lots.map(r=>r.x1))+2.7,z0:Math.min(...z.cells.map(c=>c.z-3),...lots.map(r=>r.z0))-2.7,z1:Math.max(...z.cells.map(c=>c.z+3),...lots.map(r=>r.z1))+2.7};}),
+ {x0:CAMPUS_LANDMARKS.basketball.x-CAMPUS_LANDMARKS.basketball.width/2-3,x1:CAMPUS_LANDMARKS.basketball.x+CAMPUS_LANDMARKS.basketball.width/2+3,z0:CAMPUS_LANDMARKS.basketball.bleacherZ-4,z1:CAMPUS_LANDMARKS.basketball.z+CAMPUS_LANDMARKS.basketball.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.pavilion.x-CAMPUS_LANDMARKS.pavilion.width/2-3,x1:CAMPUS_LANDMARKS.pavilion.x+CAMPUS_LANDMARKS.pavilion.width/2+3,z0:CAMPUS_LANDMARKS.pavilion.z-CAMPUS_LANDMARKS.pavilion.depth/2-3,z1:CAMPUS_LANDMARKS.pavilion.z+CAMPUS_LANDMARKS.pavilion.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.volleyball.x-CAMPUS_LANDMARKS.volleyball.width/2-3,x1:CAMPUS_LANDMARKS.volleyball.x+CAMPUS_LANDMARKS.volleyball.width/2+3,z0:CAMPUS_LANDMARKS.volleyball.z-CAMPUS_LANDMARKS.volleyball.depth/2-3,z1:CAMPUS_LANDMARKS.volleyball.z+CAMPUS_LANDMARKS.volleyball.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.platform.x-CAMPUS_LANDMARKS.platform.width/2-3,x1:CAMPUS_LANDMARKS.platform.x+CAMPUS_LANDMARKS.platform.width/2+3,z0:CAMPUS_LANDMARKS.platform.z-CAMPUS_LANDMARKS.platform.depth/2-3,z1:CAMPUS_LANDMARKS.platform.z+CAMPUS_LANDMARKS.platform.depth/2+3}
+];
 function blocked(a,b){return obstacles.some(r=>{let lo=0,hi=1;for(const axis of ['x','z']){const delta=b[axis]-a[axis],min=r[axis+'0'],max=r[axis+'1'];if(Math.abs(delta)<1e-8){if(a[axis]<min||a[axis]>max)return false;}else{let s=(min-a[axis])/delta,t=(max-a[axis])/delta;if(s>t)[s,t]=[t,s];lo=Math.max(lo,s);hi=Math.min(hi,t);if(lo>hi)return false;}}return true;});}
 function pathBetween(a,b){
  if(!blocked(a,b))return[a,b];const nodes=[a,b,...obstacles.flatMap(r=>[{x:r.x0-.4,z:r.z0-.4},{x:r.x0-.4,z:r.z1+.4},{x:r.x1+.4,z:r.z0-.4},{x:r.x1+.4,z:r.z1+.4}])].filter((p,i)=>i<2||!obstacles.some(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1));
@@ -52,8 +67,7 @@ function pathBetween(a,b){
 }
 // Shorter transfer stretches: preserve the campus path while reducing filler stops.
 function connect(x,z,zone){const start=points.at(-1);if(!start)return;const path=pathBetween(start,{x,z});for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/13));for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;add(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}}}
-add(-43*MAP_SCALE,88*MAP_SCALE,'admin','start');
-for(const id of ['admin','grade8front','grade8mid','grade9','health','tech','art','multi','new7','gym','recycle']){
+function addBuilding(id){
  const zone=ZONE_MAP[id];const order=[];for(let f=1;f<=zone.floors;f++){const row=zone.cells.filter(c=>c.floor===f);order.push(...(f%2?row:[...row].reverse()));}
  const edge=zone.pitchAlong/2+5.2,first=order[0],entry={x:first.x-(zone.horizontal?edge:0),z:first.z-(zone.horizontal?0:edge)};connect(entry.x,entry.z,zone.id);add(entry.x,entry.z,zone.id,'coin');
  for(const [i,r]of order.entries()){
@@ -62,6 +76,38 @@ for(const id of ['admin','grade8front','grade8mid','grade9','health','tech','art
  }
  const last=order.at(-1),direction=zone.floors%2?1:-1;add(last.x+(zone.horizontal?edge*direction:0),last.z+(zone.horizontal?0:edge*direction),zone.id,'coin');
 }
+// Main Gate plaza south of central courtyard -> counterclockwise campus loop.
+add(-68,220,'admin','start');
+connect(-54,38,'admin');add(-54,38,'admin','coin');
+for(const id of ['admin','grade9','grade8mid','grade8front','art','tech','multi','new7']){
+ addBuilding(id);
+}
+// Northern sports & scenic belt: Basketball Courts -> Lanting Pavilion & Pond -> Volleyball Courts.
+connect(226,-166,'basketball');add(226,-166,'basketball','chance');
+connect(148,-166,'basketball');add(148,-166,'basketball','coin');
+connect(106,-151,'basketball');
+add(106,-151,'basketball','quest',{checkpoint:'basketball'});
+add(86,-151,'basketball','coin');
+add(66,-151,'basketball','chance');
+add(46,-151,'basketball','quest');
+connect(24,-146,'pavilion');
+add(24,-146,'pavilion','quest',{checkpoint:'pavilion'});
+add(2,-146,'pavilion','coin');
+add(-20,-146,'pavilion','destiny');
+add(-38,-146,'pavilion','quest');
+connect(-47,-128,'volleyball');
+add(-47,-128,'volleyball','quest',{checkpoint:'volleyball'});
+add(-47,-104,'volleyball','coin');
+add(-47,-80,'volleyball','chance');
+add(-42,-56,'volleyball','quest');
+// Health & Co-op -> Southwest Gym & Recycling -> Grand Track Finale -> Celebration Plaza.
+addBuilding('health');
+connect(-66,22,'gym');add(-66,22,'gym','destiny');
+connect(-118,66,'gym');add(-118,66,'gym','coin');
+addBuilding('gym');
+addBuilding('recycle');
+connect(-325,130,'track');add(-325,130,'track','coin');
+connect(-358,30,'track');add(-358,30,'track','chance');
 connect(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z,'track');add(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z,'track','chance');
 export const TRACK_START=points.length;
 for(let i=0;i<=48;i++){
@@ -70,6 +116,7 @@ for(let i=0;i<=48;i++){
  add(x,z,'track',i%12===0?'quest':undefined,i===0?{checkpoint:'track'}:{});
 }
 export const TRACK_END=points.length-1;
+connect(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z+22,'track');add(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z+22,'track','coin');
 connect(STADIUM.x-80,70,'track');add(STADIUM.x-80,70,'track','finish');
 export const ROUTE=points.map((p,i)=>({...p,index:i}));
 export const AVATARS=[{name:'溪羽',heroId:'basketball-ace',color:'#f47a48'},{name:'崁迅',heroId:'track-sprinter',color:'#5aafcf'},{name:'桃樂',heroId:'street-dancer',color:'#c18ae2'},{name:'嵙森',heroId:'nature-researcher',color:'#74b879'}];

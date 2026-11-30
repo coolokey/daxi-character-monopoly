@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,STADIUM,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
+import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
 import {createCharacter,animateCharacter,HEROES} from './characters.js';
 import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput,routeHeading,createFollowRig,snapFollowRig,stepFollowRig} from './camera-controls.js';
 import {createRoomBuilding} from './buildings.js';
@@ -55,11 +55,79 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const ellipse=(rx,rz,color)=>{const sh=new T.Shape();sh.absellipse(0,0,rx,rz,0,Math.PI*2,false,0);const m=new T.Mesh(new T.ShapeGeometry(sh,80),material(color));m.rotation.x=-Math.PI/2;stadium.add(m);return m;};
  ellipse(STADIUM.straight+STADIUM.radius-5,STADIUM.radius-4,'#cf765e');const grass=ellipse(STADIUM.straight+STADIUM.radius-15,STADIUM.radius-14,'#79b48b');grass.position.y=.15;
  for(let lane=0;lane<5;lane++){const a=STADIUM.straight+STADIUM.radius-5-lane*2,b=STADIUM.radius-4-lane*2;line(stadium,Array.from({length:81},(_,i)=>({x:Math.cos(i/80*Math.PI*2)*a,z:Math.sin(i/80*Math.PI*2)*b,y:.2})),'#fff6e0',.16);}
+ for(const dz of [-13,13]){box(stadium,'#d95b54',28,.22,dz,42,.12,19);box(stadium,'#fff5db',28,.29,dz,40,.04,.32);}
  for(let s of [-1,1]){box(stadium,'#fff5d5',s*50,1.8,0,.4,3.5,12);box(stadium,'#fff5d5',s*50,3.6,0,.4,.4,12.3);}
  const trackSign=sign('操場環遊一圈','冰雪・叢林・太空・海洋','#8a5749',40);trackSign.position.set(STADIUM.x,3,STADIUM.z);world.add(trackSign);
- for(let i=0;i<4;i++){const x=15+(i%2)*24,z=-91+Math.floor(i/2)*32;box(scenery,'#679fbd',x,1,z,20,.3,27);box(scenery,'#e28e70',x,1.2,z,15,.1,23);box(scenery,'#fff2d6',x,1.3,z,.2,.04,23);}
- cyl(scenery,'#8ed9d2',-4,1,-119,13,.5);for(let i=0;i<6;i++)ball(scenery,'#b0df91',-10+i*2.4,1.4,-120,1);
- const pond=sign('蘭亭・訓平池','一起照顧校園環境','#458b87',23);pond.position.set(-4,7,-120);scenery.add(pond);
+ // Landmark 1: 籃球場群 (3 full courts, 6 hoops, north bleachers)
+ const bball=CAMPUS_LANDMARKS.basketball,hoopRingGeo=new T.TorusGeometry(.55,.08,6,18),courtRingGeo=new T.TorusGeometry(3.6,.14,6,28);
+ box(world,'#3e88c9',bball.x,.84,bball.z,bball.width,.28,bball.depth);
+ for(const dx of [-23,0,23]){
+  const cx=bball.x+dx,cz=bball.z;
+  box(world,'#499be0',cx,1.01,cz,19,.08,52);
+  box(world,'#fff8e6',cx,1.06,cz,19,.03,.32);
+  const ring=new T.Mesh(courtRingGeo,material('#fff8e6'));ring.rotation.x=Math.PI/2;ring.position.set(cx,1.08,cz);world.add(ring);
+  for(const endDir of [-1,1]){
+   box(world,'#e37555',cx,1.05,cz+endDir*18.5,8,.06,13);
+   const hz=cz+endDir*26.6;
+   cyl(world,'#384e63',cx,4.1,hz,.24,6.4);
+   box(world,'#384e63',cx,7.1,hz-endDir*1.0,.28,.28,2.2);
+   box(world,'#fffdf7',cx,7.1,hz-endDir*2.1,4.4,2.8,.22);
+   box(world,'#e65d48',cx,6.65,hz-endDir*1.95,1.4,1.0,.08);
+   const hoop=new T.Mesh(hoopRingGeo,material('#f4782e'));hoop.rotation.x=Math.PI/2;hoop.position.set(cx,6.1,hz-endDir*2.75);world.add(hoop);
+  }
+ }
+ for(let tier=0;tier<3;tier++){
+  box(world,tier%2?'#cbd8e3':'#e4ecf2',bball.x,1.25+tier*.85,bball.bleacherZ-tier*2.1,54,.75,2.2);
+ }
+ const bballSign=sign('籃球場群','熱血籃球廣場',ZONE_MAP.basketball.dark,26);bballSign.position.set(bball.x,13.5,bball.z);world.add(bballSign);
+ // Landmark 2: 蘭亭・訓平池 (traditional red octagonal gazebo & lotus pond)
+ const pav=CAMPUS_LANDMARKS.pavilion;
+ box(world,'#68be84',pav.x,.82,pav.z,pav.width,.24,pav.depth);
+ box(world,'#e2d4b8',pav.x,.96,pav.z+pav.depth/2-.8,pav.width-4,.12,2.2);
+ const gx=pav.gazeboX,gz=pav.z;
+ cyl(world,'#e5d9bf',gx,1.2,gz,9.4,.75);cyl(world,'#d8caa8',gx,1.65,gz,7.8,.45);
+ for(let i=0;i<6;i++){
+  const a=i/6*Math.PI*2,px=gx+Math.cos(a)*6.0,pz=gz+Math.sin(a)*6.0;
+  cyl(world,'#c84639',px,4.55,pz,.34,5.6);
+  const bx=gx+Math.cos(a+.52)*5.3,bz=gz+Math.sin(a+.52)*5.3;
+  box(world,'#be8652',bx,2.3,bz,2.8,.32,1.1);
+ }
+ cone(world,'#c84639',gx,8.65,gz,9.8,3.2);cone(world,'#d95a4b',gx,10.65,gz,5.2,2.7);
+ ball(world,'#f4c552',gx,12.25,gz,.72);
+ const px=pav.pondX,pz=pav.z;
+ cyl(world,'#dfd3bc',px,1.12,pz,13.8,.65);cyl(world,'#4ec4cf',px,1.28,pz,12.3,.52);cyl(world,'#2f9fae',px,1.36,pz,7.6,.42);
+ box(world,'#b9834e',px,1.52,pz+12.8,9.6,.38,3.4);
+ for(let i=0;i<7;i++){
+  const a=i*1.1+.4,r=3.4+(i%3)*2.5,lx=px+Math.cos(a)*r,lz=pz+Math.sin(a)*r;
+  cyl(world,'#7ad076',lx,1.64,lz,1.2+(i%2)*.4,.12);
+  if(i%2===0)ball(world,'#ffaec2',lx+.3,1.8,lz,.42);
+ }
+ const pavSign=sign('蘭亭・訓平池','蘭亭靜心池畔',ZONE_MAP.pavilion.dark,24);pavSign.position.set(pav.x,14.5,pav.z);world.add(pavSign);
+ // Landmark 3: 戶外排球場 (2 stacked courts + nets & poles)
+ const vball=CAMPUS_LANDMARKS.volleyball;
+ box(world,'#d17d72',vball.x,.84,vball.z,vball.width,.26,vball.depth);
+ for(const dz of [-13.5,13.5]){
+  const cz=vball.z+dz;
+  box(world,'#6cb882',vball.x,1.02,cz,29,.08,21.5);
+  box(world,'#fff8e6',vball.x,1.07,cz,29,.03,.24);
+  for(const side of [-1,1])cyl(world,'#2e5470',vball.x+side*15,3.2,cz,.22,4.4);
+  box(world,'#fffdf7',vball.x,5.0,cz,30,.26,.26);
+  box(world,'#e5eff0',vball.x,4.0,cz,29.4,1.7,.08);
+ }
+ const vballSign=sign('戶外排球場','飛躍排球沙龍',ZONE_MAP.volleyball.dark,24);vballSign.position.set(vball.x,12.5,vball.z);world.add(vballSign);
+ // Landmark 4: 司令台 & 三座升旗台 (south of stadium, facing north)
+ const plat=CAMPUS_LANDMARKS.platform;
+ box(world,'#e2d7be',plat.x,1.25,plat.z,plat.width,1.1,plat.depth);
+ box(world,'#85b3cb',plat.x,4.5,plat.z+1.5,23.5,5.8,10.5);
+ for(let s=-1;s<=1;s++)box(world,'#d8e6ef',plat.x+s*8.2,4.5,plat.z-3.5,1.5,5.8,1.2);
+ for(let st=0;st<3;st++)box(world,'#ebe2cd',plat.x,1.1+st*.35,plat.z-5.6-st*1.1,10,.35,1.2);
+ box(world,'#c95d4c',plat.x,8.2,plat.z+1.5,25.5,1.8,12.2);box(world,'#b24a3b',plat.x,9.4,plat.z+1.5,23.5,.8,7.2);
+ for(let f=0;f<3;f++){
+  const fx=plat.x+15.5+f*2.8,fz=plat.z-3;
+  cyl(world,'#d7dfe4',fx,1.3,fz,1.1,.7);cyl(world,'#ffffff',fx,7.8,fz,.18,12.5);
+  box(world,['#ee5e53','#ffca4f','#3bb5b1'][f],fx+1.3,12.9,fz,2.4,1.3,.12);
+ }
+ const platSign=sign('司令台','校園升旗與典禮廣場','#8a5749',19);platSign.position.set(plat.x,13.5,plat.z);world.add(platSign);
  const clickable=[],roomGroups={},decorationGroups={},districtSigns=[];
  // Room parcels sit alongside the walking road; buildings keep their authored scale.
  for(const z of ZONES.filter(z=>z.building)){

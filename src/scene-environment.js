@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {curvedTube,organicCrown} from './model-shapes.js';
+import {CAMPUS_LANDMARKS} from './data.js';
 
 export function createLawnTexture(){
  if(typeof document==='undefined')return null;
@@ -144,8 +145,10 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
  const reservedBoxes=[
   {x:-65*S,z:145*S,hw:182*S,hd:12*S},
   {x:88*S,z:20*S,hw:12*S,hd:138*S},
-  {x:27*S,z:-75*S,hw:26*S,hd:34*S},
-  {x:-4*S,z:-119*S,hw:18*S,hd:18*S},
+  {x:CAMPUS_LANDMARKS.basketball.x,z:CAMPUS_LANDMARKS.basketball.z-3,hw:CAMPUS_LANDMARKS.basketball.width/2+3,hd:CAMPUS_LANDMARKS.basketball.depth/2+8},
+  {x:CAMPUS_LANDMARKS.pavilion.x,z:CAMPUS_LANDMARKS.pavilion.z,hw:CAMPUS_LANDMARKS.pavilion.width/2+3,hd:CAMPUS_LANDMARKS.pavilion.depth/2+3},
+  {x:CAMPUS_LANDMARKS.volleyball.x,z:CAMPUS_LANDMARKS.volleyball.z,hw:CAMPUS_LANDMARKS.volleyball.width/2+3,hd:CAMPUS_LANDMARKS.volleyball.depth/2+3},
+  {x:CAMPUS_LANDMARKS.platform.x+4,z:CAMPUS_LANDMARKS.platform.z,hw:CAMPUS_LANDMARKS.platform.width/2+8,hd:CAMPUS_LANDMARKS.platform.depth/2+3},
   {x:ROUTE[0].x,z:ROUTE[0].z,hw:22,hd:22},
  ];
  function isClear(x,z,margin){

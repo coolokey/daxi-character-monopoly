@@ -36,11 +36,12 @@ function migrate(raw,version,legacy){
   if(old.phase==='room'&&(!oldRoom||Object.hasOwn(old.properties||{},oldRoom)))return null;
   if(old.permit!==null&&(!old.permit||old.permit.roomId!==oldRoom))return null;
   if(old.phase!=='moving'&&old.remaining!==0)return null;
-  for(const player of old.players)if(player.position===legacy.length-1&&(!player.trackComplete||!Array.isArray(player.visited)||!Object.keys(ZONE_MAP).every(id=>player.visited.includes(id))))return null;
+  const legacyCheckpoints=new Set(legacy.flatMap(t=>t.checkpoint?[t.checkpoint]:[]));
+  for(const player of old.players)if(player.position===legacy.length-1&&(!player.trackComplete||!Array.isArray(player.visited)||![...legacyCheckpoints].every(id=>player.visited.includes(id))))return null;
   if(current.position===legacy.length-1&&!['end','finished'].includes(old.phase))return null;
   if(old.phase==='finished'&&!old.players.every(p=>p.position===legacy.length-1))return null;
 
-  const candidate={...old,version:4,...(version===2?{diceCount:1,diceValues:[old.dice]}:{}),players:old.players.map(p=>({...p,position:mapPosition(p.position,legacy)}))};
+  const candidate={...old,version:4,...(version===2?{diceCount:1,diceValues:[old.dice]}:{}),players:old.players.map(p=>({...p,position:mapPosition(p.position,legacy),visited:p.position===legacy.length-1?Object.keys(ZONE_MAP):p.visited}))};
   // Full restore validates dice, pending events, permits, properties, history and questions.
   // Keep those values until validation succeeds so invalid data cannot be hidden.
   const valid=restore(JSON.stringify(candidate));

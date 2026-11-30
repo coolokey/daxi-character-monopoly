@@ -1,4 +1,4 @@
-import {ROUTE,PARCEL_BOUNDS,STADIUM,MAP_SCALE} from './data.js';
+import {ROUTE,PARCEL_BOUNDS,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE} from './data.js';
 
 const SCALE=MAP_SCALE/1.8,ROAD_CLEARANCE=4.1;
 const WORLD={x0:-430,x1:360,z0:-255,z1:280};
@@ -10,8 +10,10 @@ const roads=ROUTE.slice(1).map((b,i)=>{const a=ROUTE[i];return{a,b,x0:Math.min(a
 const reserved=[
  rect(-65*SCALE,145*SCALE,355*SCALE+2,15*SCALE+2),
  rect(88*SCALE,20*SCALE,16*SCALE+2,265*SCALE+2),
- rect(27*SCALE,-75*SCALE,44*SCALE+2,59*SCALE+2),
- rect(-4*SCALE,-119*SCALE,29*SCALE,29*SCALE),
+ {x0:CAMPUS_LANDMARKS.basketball.x-CAMPUS_LANDMARKS.basketball.width/2-2,x1:CAMPUS_LANDMARKS.basketball.x+CAMPUS_LANDMARKS.basketball.width/2+2,z0:CAMPUS_LANDMARKS.basketball.bleacherZ-4,z1:CAMPUS_LANDMARKS.basketball.z+CAMPUS_LANDMARKS.basketball.depth/2+2},
+ rect(CAMPUS_LANDMARKS.pavilion.x,CAMPUS_LANDMARKS.pavilion.z,CAMPUS_LANDMARKS.pavilion.width+4,CAMPUS_LANDMARKS.pavilion.depth+4),
+ rect(CAMPUS_LANDMARKS.volleyball.x,CAMPUS_LANDMARKS.volleyball.z,CAMPUS_LANDMARKS.volleyball.width+4,CAMPUS_LANDMARKS.volleyball.depth+4),
+ rect(CAMPUS_LANDMARKS.platform.x+4,CAMPUS_LANDMARKS.platform.z,CAMPUS_LANDMARKS.platform.width+14,CAMPUS_LANDMARKS.platform.depth+4),
  ...[-1,1].map(side=>rect(start.x+side*13*SCALE,151*SCALE,8,8)),
  rect(STADIUM.x-106*SCALE,STADIUM.z,19,16),
  rect(STADIUM.x,STADIUM.z-62*SCALE,23,18),

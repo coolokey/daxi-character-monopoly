@@ -40,7 +40,7 @@ test('visitor fee is capped to available coins and never creates debt',()=>{
 });
 test('all players finish after every district and full track lap',()=>{
  const g=createGame(2);let turn=0;while(g.phase!=='finished'&&turn++<700){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
- assert.equal(g.phase,'finished');for(const p of g.players){assert.equal(p.position,ROUTE.length-1);assert.equal(p.visited.length,12);assert.equal(p.trackComplete,true);}
+ assert.equal(g.phase,'finished');for(const p of g.players){assert.equal(p.position,ROUTE.length-1);assert.equal(p.visited.length,ZONES.length);assert.equal(p.trackComplete,true);}
 });
 
 test('double dice preserve correct-answer purchasing and expiring turn permits',()=>{

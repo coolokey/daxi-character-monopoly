@@ -53,6 +53,30 @@ const supabase = SUPABASE_URL && SUPABASE_KEY
 
 let currentProfile = null;
 let activityQueue = Promise.resolve();
+let googleAuthEnabled = !supabase;
+
+async function refreshAuthCapabilities() {
+  if (!supabase) {
+    googleAuthEnabled = true;
+    return { email: true, google: true };
+  }
+  if (typeof fetch !== 'function') return { email: true, google: googleAuthEnabled };
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_KEY },
+    });
+    if (!res.ok) return { email: true, google: googleAuthEnabled };
+    const json = await res.json();
+    googleAuthEnabled = Boolean(json?.external?.google);
+    return { email: Boolean(json?.external?.email), google: googleAuthEnabled };
+  } catch {
+    return { email: true, google: googleAuthEnabled };
+  }
+}
+
+export function isGoogleAuthEnabled() {
+  return googleAuthEnabled;
+}
 
 function sanitizeHeroId(heroId) {
   return VALID_HERO_IDS.has(heroId) ? heroId : HEROES[0].id;
@@ -224,7 +248,10 @@ export async function initOnline() {
   if (supabase) {
     let authError = null;
     try {
-      const { data: { session }, error: sessErr } = await supabase.auth.getSession();
+      const [{ data: { session }, error: sessErr }] = await Promise.all([
+        supabase.auth.getSession(),
+        refreshAuthCapabilities(),
+      ]);
       authError = consumeOAuthUrlFeedback() || sessErr?.message || null;
       if (session?.user) {
         let pending = {};
@@ -266,6 +293,12 @@ export async function signInWithGoogle({ classCode = '803', nickname = '', heroI
   const cleanHero = sanitizeHeroId(heroId);
 
   if (supabase) {
+    if (!googleAuthEnabled) {
+      await refreshAuthCapabilities();
+      if (!googleAuthEnabled) {
+        throw new Error('目前尚未啟用 Google 一鍵登入，請改用「🏫 班級座號速登」，免信箱 3 秒就能完成！');
+      }
+    }
     try {
       localStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify({ classCode: cls, nickname: nick, heroId: cleanHero, authMode: 'google' }));
     } catch {

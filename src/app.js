@@ -21,7 +21,7 @@ import {drawRoomQuestion,drawZoneQuestion} from './question-deck.js';
 import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
-import {initOnline,getOnlineMode,getProfile,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
+import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -510,10 +510,15 @@ function showAccountModal(tab='pin'){
   return;
  }
  let selectedHero=HEROES[0].id;
- const formHtml=tab==='pin'
+ const googleOn=isGoogleAuthEnabled();
+ const activeTab=(tab==='google'&&googleOn)?'google':'pin';
+ const tabsHtml=googleOn
+  ?`<div class="online-tabs"><button type="button" data-acct-tab="pin" class="${activeTab==='pin'?'selected':''}">🏫 班級座號速登（推薦）</button><button type="button" data-acct-tab="google" class="${activeTab==='google'?'selected':''}">🔑 Google 一鍵登入</button></div>`
+  :'';
+ const formHtml=activeTab==='pin'
   ?`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="pin-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">座號（1～45）<input id="pin-seat" type="number" min="1" max="45" placeholder="例：12"></label><label class="online-field">自訂 4 碼 PIN<input id="pin-code" type="password" inputmode="numeric" maxlength="4" placeholder="例：2468"></label></div><p class="online-hint">💡 首次輸入即自動建檔；記住這組「班級＋座號＋4 碼 PIN」，下次換手機或平板也能直接登入續玩。</p><label class="online-field">排行榜暱稱（勿填真實姓名）<input id="pin-nick" type="text" maxlength="16" placeholder="例：溪羽神算"></label><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="pin-submit-btn" class="primary">3 秒建檔 / 登入</button></div>`
   :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="google-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
- panel('加入校園榮譽週榜',`${modeBannerHtml()}<div class="online-tabs"><button type="button" data-acct-tab="pin" class="${tab==='pin'?'selected':''}">🏫 班級座號速登（推薦）</button><button type="button" data-acct-tab="google" class="${tab==='google'?'selected':''}">🔑 Google 一鍵登入</button></div>${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">${game?'訪客先逛逛':'← 返回遊戲首頁'}</button>`,{eyebrow:'DUAL-TRACK SIGN IN'});
+ panel('加入校園榮譽週榜',`${modeBannerHtml()}${tabsHtml}${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">${game?'訪客先逛逛':'← 返回遊戲首頁'}</button>`,{eyebrow:googleOn?'DUAL-TRACK SIGN IN':'CLASS PIN SIGN IN'});
  document.querySelectorAll('[data-acct-tab]').forEach(b=>b.onclick=()=>showAccountModal(b.dataset.acctTab));
  document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
  if($('pin-submit-btn'))$('pin-submit-btn').onclick=async()=>{
@@ -655,5 +660,6 @@ void initOnline().then(async res=>{
  await refreshCloudSave();
  renderOnlineHeader();
  if(!game&&(getProfile()||cloudSaveInfo?.game)&&modal.open&&$('start-game'))setup();
+ else if(modal.open&&$('pin-submit-btn')&&isGoogleAuthEnabled()&&!document.querySelector('[data-acct-tab="google"]'))showAccountModal('pin');
 });
 render();setup();

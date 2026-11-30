@@ -161,12 +161,23 @@ east=addStep(east,-47,-80,'volleyball','chance');
 east=addStep(east,-42,-58,'volleyball','quest');
 // Intersection 2: North Sports Hub (-46, -42) -> 2 branches (Health/Co-op vs Track 49-tile loop & Podium).
 const j2Idx=addStep(east,-46,-42,'health','junction',{junction:'junc-sports'});
-// Branch 2A: Health & Co-op Wing -> back to J2.
+// Branch 2A: Health & Co-op -> South Basketball Lawn (Right Red Circle) -> Volleyball-Basketball Promenade (Left Red Circle) -> back to J2.
 let b2a=addBuildingFrom(j2Idx,'health');
 const b2aEntry=points[j2Idx].next;
-b2a=connectFrom(b2a,-12,-24,'health');
-b2a=addStep(b2a,-12,-24,'health','coin');
-b2a=addStep(b2a,-32,-34,'health','chance',{next:j2Idx,completesBranch:{junction:'junc-sports',branch:'health'}});
+b2a=connectFrom(b2a,24,10,'health');b2a=addStep(b2a,24,10,'health','coin');
+b2a=connectFrom(b2a,62,6,'health');b2a=addStep(b2a,62,6,'health','chance');
+b2a=connectFrom(b2a,88,-12,'basketball');b2a=addStep(b2a,88,-12,'basketball','quest');
+b2a=connectFrom(b2a,94,-36,'basketball');b2a=addStep(b2a,94,-36,'basketball','coin');
+b2a=connectFrom(b2a,80,-56,'basketball');b2a=addStep(b2a,80,-56,'basketball','destiny');
+b2a=connectFrom(b2a,50,-58,'basketball');b2a=addStep(b2a,50,-58,'basketball','coin');
+b2a=connectFrom(b2a,23,-62,'volleyball');b2a=addStep(b2a,23,-62,'volleyball','chance');
+b2a=connectFrom(b2a,23,-84,'volleyball');b2a=addStep(b2a,23,-84,'volleyball','coin');
+b2a=addStep(b2a,23,-102,'volleyball','quest');
+b2a=addStep(b2a,11,-102,'volleyball','coin');
+b2a=addStep(b2a,11,-80,'volleyball','chance');
+b2a=addStep(b2a,11,-58,'volleyball','coin');
+b2a=connectFrom(b2a,-16,-52,'volleyball');b2a=addStep(b2a,-16,-52,'volleyball','quest');
+b2a=addStep(b2a,-31,-47,'volleyball','coin',{next:j2Idx,completesBranch:{junction:'junc-sports',branch:'health'}});
 addEdge(b2a,j2Idx);
 // Branch 2B: Stadium Track 49 tiles counter-clockwise from East gate -> back to J2.
 let b2bGate=addTile(-58,-54,'track','chance');addEdge(j2Idx,b2bGate);
@@ -211,7 +222,7 @@ export const JUNCTIONS=[
   z:points[j2Idx].z,
   exitIndex:j2Exit,
   branches:[
-   {id:'health',label:'🏥 健康中心・合作社線',subtitle:'健康中心 → 員生合作社（回到此交叉口）',entryIndex:b2aEntry,zones:['health']},
+   {id:'health',label:'🏥 健康中心・球場綠帶線',subtitle:'健康中心 → 合作社 → 球場南側草坪 → 排籃球中廊（回到此交叉口）',entryIndex:b2aEntry,zones:['health']},
    {id:'track',label:'🏟️ 操場完整一圈・司令台線',subtitle:'49 格標準操場跑道＋司令台（回到此交叉口）',entryIndex:b2bEntry,zones:['track']}
   ]
  }

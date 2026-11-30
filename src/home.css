@@ -1,0 +1,637 @@
+/* 首頁專用：桌遊開場舞台。其他對話框沿用原樣式。 */
+dialog.home-dialog {
+  width: min(1160px, calc(100vw - 28px));
+  height: min(760px, calc(100dvh - 28px));
+  max-height: none;
+  border: 3px solid #ffedaf;
+  border-radius: 28px;
+  background: #fffaf0;
+  overflow: hidden;
+  box-shadow: 0 12px 0 #072e57a8, 0 34px 100px #071a3c9c;
+}
+
+dialog.home-dialog::backdrop {
+  background: #0d315bb8;
+  backdrop-filter: blur(1px);
+}
+
+.home-dialog #modal-content,
+.home-dialog .modal-body {
+  height: 100%;
+}
+
+.home-dialog .modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1fr);
+  padding: 0;
+  background: #fffaf0;
+  overflow: hidden;
+}
+
+.home-dialog .modal-body > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.home-dialog .modal-top {
+  position: absolute;
+  z-index: 8;
+  top: 10px;
+  right: 10px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
+.home-dialog .modal-top .eyebrow {
+  display: none;
+}
+
+.home-dialog .modal-top .close-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #fff2c7;
+  border-radius: 50%;
+  background: #153d64;
+  color: #fff;
+  box-shadow: 0 3px 0 #092640;
+}
+
+.home-dialog .welcome-banner {
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0 !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #2f826e;
+}
+
+.home-dialog .welcome-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #072f5d9c 0%, #0b4f6a40 40%, #0a3e5e28 67%, #0a285ec9 100%),
+    linear-gradient(90deg, #0a326764 0%, transparent 75%);
+}
+
+.home-dialog .welcome-banner > img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto !important;
+  object-fit: cover;
+  object-position: 46% center;
+  filter: saturate(1.18) contrast(1.05);
+}
+
+.home-dialog .welcome-banner-chip {
+  z-index: 2;
+  top: 27px;
+  bottom: auto;
+  left: 36px;
+  padding: 7px 13px;
+  border: 1px solid #ffedb3b0;
+  background: #163e65d9;
+  color: #fff4c3;
+  font-size: 11px;
+  box-shadow: 0 4px 14px #102b4a40;
+}
+
+.home-scene-title {
+  position: absolute;
+  z-index: 3;
+  top: 89px;
+  left: 40px;
+  right: 28px;
+  color: #fff;
+  text-shadow: 0 3px 12px #072947b8;
+}
+
+.home-scene-title > span {
+  display: block;
+  margin-bottom: 12px;
+  color: #fff0ad;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.home-scene-title strong {
+  display: block;
+  max-width: 480px;
+  font-family: 'Noto Serif TC', serif;
+  font-size: clamp(34px, 3.8vw, 57px);
+  font-weight: 900;
+  line-height: 1.18;
+  letter-spacing: .015em;
+}
+
+.home-scene-title p {
+  max-width: 355px;
+  margin: 18px 0 16px;
+  color: #f7fffa;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.home-scene-title em {
+  display: inline-block;
+  padding: 8px 13px;
+  border: 1px solid #ffe6a8c2;
+  border-radius: 999px;
+  background: #0d3a66c7;
+  color: #fff0bb;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: .03em;
+}
+
+.home-dialog .home-hero-cutout {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  height: auto !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 13px 10px #082f5480);
+  pointer-events: none;
+}
+
+.home-dialog .home-hero-cutout.lead {
+  width: min(62%, 326px) !important;
+  right: -2%;
+  bottom: 6%;
+  transform: rotate(-4deg);
+}
+
+.home-dialog .home-hero-cutout.side {
+  width: min(47%, 246px) !important;
+  left: 0;
+  bottom: 8%;
+  transform: rotate(6deg);
+}
+
+.home-menu {
+  grid-column: 2;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 32px 25px;
+  background:
+    radial-gradient(circle at 100% 0%, #fff1ca 0, transparent 36%),
+    #fffaf0;
+  scrollbar-color: #d7ba80 transparent;
+}
+
+.home-menu-heading {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 13px;
+}
+
+.home-menu-heading span {
+  color: #bf7547;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .13em;
+}
+
+.home-menu-heading strong {
+  color: #173e72;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.home-dialog .welcome-auth-card {
+  gap: 7px;
+  margin: 0 0 13px;
+  padding: 13px 16px;
+  border: 1px solid #b8d9e7;
+  border-radius: 15px;
+  background: #f3fbff;
+  box-shadow: 0 3px 0 #b9dbe0;
+}
+
+.home-dialog .welcome-auth-card.signed-in {
+  background: #effaf3;
+  border-color: #a8d8b5;
+}
+
+.home-dialog .welcome-auth-head {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+}
+
+.home-dialog .welcome-status-pill,
+.home-dialog .welcome-time-pill {
+  font-size: 10px;
+}
+
+.home-dialog .welcome-auth-card > b {
+  color: #17436b;
+  font-size: 15px;
+}
+
+.home-dialog .welcome-auth-card > p {
+  margin: 0;
+  color: #3d6582;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.home-dialog .welcome-login-cta {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #7598e3;
+  border-radius: 10px;
+  background: #2455c5;
+  box-shadow: 0 3px 0 #173782;
+  font-size: 13px;
+}
+
+.home-dialog .welcome-quick-row {
+  gap: 7px;
+}
+
+.home-dialog .welcome-quick-row button {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #c4e5e9;
+  background: #e7f6f7;
+  color: #245b76;
+  font-size: 11.5px;
+  box-shadow: none;
+}
+
+.home-dialog .welcome-board-section {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 17px 20px 18px;
+  overflow: hidden;
+  border: 2px solid #3565a5;
+  border-radius: 19px;
+  background:
+    radial-gradient(circle at 92% 6%, #4d80bd80 0, transparent 35%),
+    linear-gradient(135deg, #174772, #17386c 72%);
+  box-shadow: 0 5px 0 #082b50;
+}
+
+.home-dialog .welcome-board-section::after {
+  content: '⚄';
+  position: absolute;
+  top: -23px;
+  right: 13px;
+  color: #ffffff16;
+  font-size: 144px;
+  line-height: 1;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+.home-dialog .welcome-board-section > * {
+  position: relative;
+  z-index: 1;
+}
+
+.home-dialog .welcome-board-head {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.home-dialog .welcome-board-head b {
+  display: block;
+  color: #fff6d0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.home-dialog .welcome-board-head span {
+  display: block;
+  margin-top: 3px;
+  color: #d3e7f3;
+  font-size: 11px;
+}
+
+.home-dialog .welcome-board-section .player-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 11px;
+}
+
+.home-dialog .welcome-board-section .player-picker button {
+  min-height: 41px;
+  padding: 7px 4px;
+  border: 1px solid #9eb6d1;
+  border-radius: 10px;
+  background: #eff6f9;
+  color: #245170;
+  font-size: 13px;
+  box-shadow: 0 2px 0 #0b2c50;
+}
+
+.home-dialog .welcome-board-section .player-picker button.selected {
+  border-color: #f9cf54;
+  background: #ffe293;
+  color: #6b3d12;
+  box-shadow: 0 2px 0 #bb851e;
+}
+
+.home-dialog .welcome-board-section #start-game {
+  min-height: 48px;
+  padding: 9px 14px;
+  border: 2px solid #fff1a4;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffd96c, #f9ad3f);
+  color: #663812;
+  font-size: 19px;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #a65d27;
+}
+
+.home-dialog .welcome-board-section #resume-game,
+.home-dialog .welcome-board-section #resume-cloud-game {
+  min-height: 34px;
+  margin-top: 9px !important;
+  border: 1px solid #a7c6e5;
+  background: #e8f5ff;
+  color: #174772;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.home-dialog .welcome-mode-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.home-dialog .mode-card {
+  min-height: 142px;
+  padding: 12px 13px;
+  border-width: 1px;
+  border-radius: 15px;
+  box-shadow: 0 3px 0 #c4d5cd;
+}
+
+.home-dialog .mode-card.is-practice {
+  border-color: #9acdaf;
+  background: #ecf8ed;
+}
+
+.home-dialog .mode-card.is-battle {
+  border-color: #e7b08d;
+  background: #fff1e5;
+  box-shadow: 0 3px 0 #dfb696;
+}
+
+.home-dialog .mode-card b {
+  color: #214c55;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.home-dialog .mode-card small {
+  color: #506d73;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.home-dialog .mode-card button {
+  min-height: 37px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.home-dialog .mode-card.is-practice button {
+  border: 1px solid #77b89a;
+  background: #d2efdc;
+  color: #215b43;
+}
+
+.home-dialog .mode-card.is-battle .primary {
+  border: 1px solid #e88667;
+  background: #ee775b;
+  color: #fff;
+  box-shadow: none;
+}
+
+.home-dialog .mode-card.is-battle .secondary {
+  border: 1px solid #ebc2aa;
+  background: #fffaf3;
+  color: #925232;
+}
+
+.home-dialog .mode-card-actions {
+  gap: 5px;
+}
+
+.home-dialog .fineprint {
+  margin: 13px 2px 0;
+  color: #6a7475 !important;
+  font-size: 10.5px !important;
+  line-height: 1.55 !important;
+}
+
+@media (max-width: 900px) and (min-width: 761px) {
+  .home-dialog .modal-body {
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1fr);
+  }
+  .home-menu {
+    padding: 22px;
+  }
+  .home-scene-title {
+    left: 26px;
+    right: 18px;
+  }
+  .home-scene-title strong {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 760px) {
+  dialog.home-dialog {
+    width: calc(100vw - 12px);
+    height: min(96dvh, 920px);
+    border-width: 2px;
+    border-radius: 21px;
+  }
+  .home-dialog .modal-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-dialog .welcome-banner {
+    flex: 0 0 172px;
+    height: 172px;
+    min-height: 0;
+    margin: 0 !important;
+    border-radius: 0;
+  }
+  .home-dialog .welcome-banner > img:first-child {
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto !important;
+    object-position: center 43%;
+  }
+  .home-dialog .welcome-banner-chip {
+    top: 11px;
+    left: 17px;
+    bottom: auto;
+    font-size: 8px;
+    padding: 4px 8px;
+  }
+  .home-scene-title {
+    top: 42px;
+    left: 19px;
+    right: 112px;
+  }
+  .home-scene-title > span {
+    margin-bottom: 4px;
+    font-size: 9px;
+    letter-spacing: .05em;
+  }
+  .home-scene-title strong {
+    font-size: clamp(22px, 6.6vw, 30px);
+    line-height: 1.17;
+  }
+  .home-scene-title p,
+  .home-scene-title em,
+  .home-dialog .home-hero-cutout.side {
+    display: none;
+  }
+  .home-dialog .home-hero-cutout.lead {
+    width: 156px !important;
+    right: -14px;
+    bottom: -16px;
+  }
+  .home-menu {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 15px 16px 18px;
+    overflow-y: auto;
+  }
+  .home-menu-heading {
+    margin-bottom: 9px;
+  }
+  .home-menu-heading span {
+    font-size: 9px;
+  }
+  .home-menu-heading strong {
+    font-size: 22px;
+  }
+  .home-dialog .welcome-auth-card {
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 10px 11px;
+  }
+  .home-dialog .welcome-auth-head,
+  .home-dialog .welcome-auth-card > p {
+    display: none;
+  }
+  .home-dialog .welcome-auth-card > b {
+    font-size: 13px;
+  }
+  .home-dialog .welcome-login-cta {
+    min-height: 40px;
+    font-size: 12.5px;
+  }
+  .home-dialog .welcome-quick-row button {
+    min-height: 33px;
+    font-size: 11px;
+  }
+  .home-dialog .welcome-board-section {
+    margin-bottom: 10px;
+    padding: 13px 14px 15px;
+  }
+  .home-dialog .welcome-board-head b {
+    font-size: 17px;
+  }
+  .home-dialog .welcome-board-head span {
+    display: none;
+  }
+  .home-dialog .welcome-board-section .player-picker {
+    margin: 8px 0 9px;
+  }
+  .home-dialog .welcome-board-section .player-picker button {
+    min-height: 37px;
+    font-size: 12px;
+  }
+  .home-dialog .welcome-board-section #start-game {
+    min-height: 43px;
+    font-size: 16px;
+  }
+  .home-dialog .welcome-mode-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .home-dialog .mode-card {
+    min-height: 159px;
+    padding: 10px 9px;
+    gap: 5px;
+  }
+  .home-dialog .mode-card b {
+    font-size: 13px;
+  }
+  .home-dialog .mode-card small {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .home-dialog .mode-card-actions {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .home-dialog .mode-card button {
+    min-height: 31px;
+    font-size: 10.5px;
+  }
+  .home-dialog .fineprint {
+    font-size: 9.5px !important;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 761px) {
+  .home-menu {
+    padding-top: 15px;
+  }
+  .home-menu-heading {
+    margin-bottom: 8px;
+  }
+  .home-dialog .welcome-auth-card {
+    margin-bottom: 8px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .home-dialog .welcome-board-section {
+    padding-top: 12px;
+    padding-bottom: 13px;
+  }
+  .home-dialog .mode-card {
+    min-height: 126px;
+  }
+}

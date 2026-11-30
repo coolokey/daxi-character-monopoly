@@ -5,6 +5,7 @@ import './carnival.css';
 import './dice-stage.css';
 import './items.css';
 import './online.css';
+import './home.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
@@ -149,6 +150,7 @@ function closeModalOrHome(){
 }
 function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true}={}){
  setJourneyOpen(false);
+ modal.classList.remove('home-dialog');
  lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
  if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=closeModalOrHome;
 }
@@ -217,6 +219,33 @@ function setup(){
  const modeCardsHtml=`<div class="welcome-mode-cards"><article class="mode-card is-practice"><b>🎓 單機單人練習版</b><small>預設從校門口出發，練習全校 238 題與路線（不計入週榜）。</small><button type="button" id="start-practice-btn" class="secondary">校門口出發練習</button></article><article class="mode-card is-battle"><b>🌐 網路多人對戰版</b><small>輪流 2～6 人／全班同步限時 3～60 分，分散 6 大起點！</small><div class="mode-card-actions"><button type="button" id="open-create-room-btn" class="primary">🏟️ 建立對戰房</button><button type="button" id="open-join-room-btn" class="secondary">🔑 輸入房號</button></div></article></div>`;
  const cloudBtn=cloudSaveInfo?.game?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
  panel('校園品德大冒險！',`<div class="welcome-banner"><img src="${import.meta.env.BASE_URL}art/welcome-banner.png" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div>${authCardHtml}${modeCardsHtml}<div class="welcome-board-section"><div class="welcome-board-head"><b>👥 同機 2～4 人共玩（教室投影）</b><span>適合小組共用一台螢幕</span></div><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">同機多人啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:10px">繼續上次的校園旅程</button>':''}${cloudBtn}</div><p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。排行榜僅公開「班級代碼＋自訂暱稱」，絕不顯示姓名與座號。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:!!game,locked:!game});
+ modal.classList.add('home-dialog');
+ const homeBanner=document.querySelector('.welcome-banner');
+ const homeTitle=document.createElement('div');
+ homeTitle.className='home-scene-title';
+ homeTitle.setAttribute('aria-hidden','true');
+ homeTitle.innerHTML='<span>大溪國中・校園桌遊嘉年華</span><strong>擲出好運，<br>走出友善校園！</strong><p>沿著真實校園路線，答題、買教室、抽機會與命運。</p><em>95 個校園空間　／　49 格操場環線</em>';
+ homeBanner.append(homeTitle);
+ for(const [heroId,position] of [['basketball-ace','lead'],['science-maker','side']]){
+  const hero=HEROES.find(h=>h.id===heroId);
+  const cutout=document.createElement('img');
+  cutout.src=import.meta.env.BASE_URL+hero.portrait;
+  cutout.alt='';
+  cutout.className='home-hero-cutout '+position;
+  homeBanner.append(cutout);
+ }
+ const homeMenu=document.createElement('div');
+ homeMenu.className='home-menu';
+ const menuHeading=document.createElement('div');
+ menuHeading.className='home-menu-heading';
+ menuHeading.innerHTML='<span>選擇玩法・CHOOSE YOUR JOURNEY</span><strong>今天，從哪一格出發？</strong>';
+ homeMenu.append(menuHeading);
+ for(const selector of ['.welcome-auth-card','.welcome-board-section','.welcome-mode-cards','.fineprint']){
+  const section=document.querySelector('#modal-content '+selector);
+  if(section)homeMenu.append(section);
+ }
+ homeBanner.after(homeMenu);
+ $('start-game').textContent='擲骰出發！';
  document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
  if($('welcome-login-btn'))$('welcome-login-btn').onclick=()=>showAccountModal('pin');
  if($('welcome-account-btn'))$('welcome-account-btn').onclick=()=>showAccountModal('pin');

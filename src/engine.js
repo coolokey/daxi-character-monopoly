@@ -37,7 +37,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
    helperCount:Number.isInteger(pl.helperCount)?pl.helperCount:0,
   });
  });
- const safeLocal=mode==='battle-realtime'?Math.max(0,Math.min(Number(localIndex)||0,mapped.length-1)):0;
+ const safeLocal=Math.max(0,Math.min(Number(localIndex)||0,mapped.length-1));
  return {
   version:4,
   mode,
@@ -49,7 +49,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   endsAt,
   localIndex:safeLocal,
   players:mapped,
-  current:safeLocal,
+  current:mode==='battle-realtime'?safeLocal:0,
   phase:'roll',
   pendingJunction:null,
   diceCount:1,

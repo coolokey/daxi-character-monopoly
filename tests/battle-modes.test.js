@@ -65,6 +65,10 @@ test('createBattleGame handles 2-6 player turn battle with loop wrapping and max
   assert.equal(g.ranked, true);
   assert.equal(new Set(g.players.map(p => p.spawnId)).size, 4);
 
+  const guestView = createBattleGame({ mode: 'battle-turn', players, maxTurns: 5, roomCode: '8A3K9', localIndex: 2 });
+  assert.equal(guestView.localIndex, 2, 'guest client must sync its own player row');
+  assert.equal(guestView.current, 0, 'turn order still starts from the first player');
+
   // Loop wrap from ROUTE.length - 1 -> 0 increments laps and awards lap bonus
   g.players[0].position = ROUTE.length - 2;
   const startCoins = g.players[0].coins;

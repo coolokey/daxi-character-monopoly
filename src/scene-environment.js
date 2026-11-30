@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {curvedTube,organicCrown} from './model-shapes.js';
 import {CAMPUS_LANDMARKS} from './data.js';
+import {addCampusFlowers} from './campus-flowers.js';
 
 export function createLawnTexture(){
  if(typeof document==='undefined')return null;
@@ -274,6 +275,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   });
  }
 
+ const flowerMeadow=addCampusFlowers(world,{ROUTE,PARCEL_BOUNDS,STADIUM,CAMPUS_LANDMARKS,S,sceneryPlacements});
  return {
   update(t,reduced){
    if(reduced)return;
@@ -293,6 +295,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
    }
   },
   dispose(){
+   flowerMeadow.dispose();
    for(const d of disposables)d.dispose?.();
    scene.remove(env);
   }

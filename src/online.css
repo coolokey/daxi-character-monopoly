@@ -508,3 +508,260 @@
     bottom: auto !important;
   }
 }
+
+/* QR 首頁學生登入卡與清楚動線設計（依 signup / onboarding UX 規範） */
+.welcome-banner {
+  margin: -4px 0 12px !important;
+}
+
+.welcome-banner img {
+  aspect-ratio: 16 / 5.4 !important;
+  max-height: 170px;
+}
+
+.welcome-auth-card {
+  display: grid;
+  gap: 8px;
+  padding: 13px 14px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eff6ff, #fff9db);
+  border: 2px solid #93c5fd;
+  box-shadow: 0 5px 0 #1d4ed81f;
+}
+
+.welcome-auth-card.signed-in {
+  background: linear-gradient(135deg, #ecfdf5, #fffbeb);
+  border-color: #6ee7b7;
+  box-shadow: 0 5px 0 #0478571f;
+}
+
+.welcome-auth-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.welcome-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.welcome-time-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.welcome-auth-card > b {
+  font-size: 15px;
+  color: #173e72;
+  line-height: 1.35;
+}
+
+.welcome-auth-card > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #33597d;
+  font-weight: 600;
+}
+
+.welcome-login-cta {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border: 2px solid #bfdbfe;
+  box-shadow: 0 4px 0 #1e3a8a;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.welcome-login-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.welcome-login-cta:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 3px;
+}
+
+.welcome-auth-user {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.welcome-auth-user img {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 0 #173e7226;
+  flex-shrink: 0;
+}
+
+.welcome-auth-user > div {
+  flex: 1;
+  min-width: 150px;
+}
+
+.welcome-auth-user b {
+  display: block;
+  font-size: 15px;
+  color: #173e72;
+}
+
+.welcome-auth-user small {
+  display: block;
+  font-size: 11.5px;
+  color: #47688a;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.welcome-quick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.welcome-quick-row.is-signed {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.welcome-quick-row button {
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+}
+
+.welcome-board-section {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: #fff8e2b8;
+  border: 1.5px solid #f5dfa2;
+}
+
+.welcome-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.welcome-board-head b {
+  font-size: 14px;
+  color: #173e72;
+}
+
+.welcome-board-head span {
+  font-size: 11.5px;
+  color: #647ca1;
+  font-weight: 700;
+}
+
+.welcome-board-section .feature-pills {
+  margin-bottom: 10px;
+}
+
+.welcome-board-section .player-picker {
+  margin: 8px 0 10px;
+}
+
+.welcome-board-section #start-game {
+  width: 100%;
+  min-height: 46px;
+}
+
+.online-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #365c82;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .welcome-banner {
+    margin: -2px 0 9px !important;
+  }
+
+  .welcome-banner img {
+    aspect-ratio: 16 / 4.6 !important;
+    max-height: 102px;
+  }
+
+  .welcome-auth-card {
+    padding: 11px 12px;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .welcome-auth-card > b {
+    font-size: 14px;
+  }
+
+  .welcome-auth-card > p {
+    font-size: 12px;
+  }
+
+  .welcome-login-cta {
+    font-size: 13.5px;
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+
+  .welcome-quick-row {
+    gap: 6px;
+  }
+
+  .welcome-quick-row.is-signed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .welcome-quick-row.is-signed button:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .welcome-quick-row button {
+    font-size: 12px;
+    padding: 8px 6px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .welcome-board-section {
+    padding: 10px 11px;
+  }
+
+  .welcome-board-section .feature-pills {
+    display: none;
+  }
+}

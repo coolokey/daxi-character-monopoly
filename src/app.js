@@ -70,15 +70,20 @@ function heroFor(i){return HEROES.find(h=>h.id===(game?.players[i]?.heroId||AVAT
 function portrait(i){const h=heroFor(i);return `<span class="hero-portrait" style="--avatar:${h.color}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"></span>`;}
 function fullscreen(){if(document.fullscreenElement)return;const el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().catch(()=>notify('瀏覽器未啟用全螢幕，仍可正常遊玩；可按右上角全螢幕重試。'));else notify('這個瀏覽器不支援自動全螢幕，可使用裝置的全螢幕或橫向模式。');}
 function dicePips(value){const spots={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};return spots[value].map(n=>`<i class="pip" style="left:${22+n%3*24}%;top:${22+Math.floor(n/3)*24}%"></i>`).join('');}
+function closeModalOrHome(){
+ lockedModal=false;
+ if(!game)setup();
+ else modal.close();
+}
 function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true}={}){
  setJourneyOpen(false);
  lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
- if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=()=>{lockedModal=false;modal.close();};
+ if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=closeModalOrHome;
 }
 function setJourneyOpen(open){$('journey-drawer').hidden=!open;$('journey-btn').setAttribute('aria-expanded',String(open));}
 modal.addEventListener('close',()=>{lockedModal=false;});
-modal.addEventListener('cancel',e=>{if(lockedModal)e.preventDefault();});
-modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();}});
+modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')){e.preventDefault();setup();}});
+modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
 
 try{scene=createScene($('board'),showLand,settings,showAttraction);}catch(error){$('board').hidden=true;$('fallback').hidden=false;console.warn('3D unavailable; accessible route view enabled.',error.message);}
 function updateFallback(){
@@ -113,9 +118,17 @@ function startResumedGame(candidate){
 }
 function setup(){
  let count=2;
+ const profile=getProfile(),doneToday=profile&&profile.lastBlitzDate===getTaipeiDateKey();
+ const authCardHtml=profile
+  ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
+  :`<div class="welcome-auth-card"><div class="welcome-auth-head"><span class="welcome-status-pill">訪客模式・尚未登入</span><span class="welcome-time-pill">⏱️ 只需 3 秒</span></div><b>🏫 學生雲端通行證（參加班級榮譽週榜）</b><p>免填信箱！輸入「班級＋座號＋自訂 4 碼 PIN」即可上榜並跨裝置續玩。</p><button type="button" id="welcome-login-btn" class="welcome-login-cta">🎓 立即登入／建檔（班級＋座號＋PIN）</button><div class="welcome-quick-row"><button type="button" id="welcome-blitz-btn" class="secondary">⚡ 每日快閃 <em class="pill-badge">0/3</em></button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button></div></div>`;
  const cloudBtn=cloudSaveInfo?.game?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
- panel('校園大冒險，<br>今天你當主角！',`<div class="welcome-banner"><img src="${import.meta.env.BASE_URL}art/welcome-banner.png" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div><p class="hero-description">沿原校園布局探索 95 個教室與空間，揪夥伴一起，讓校園發生好玩的好事。</p><div class="feature-pills"><span>🎲 多人輪流擲骰</span><span>🃏 機會 × 命運</span><span>🏫 答題 × 購地布置</span><span>🏟️ 操場完整一圈</span></div><label>這次有幾位夥伴？</label><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">一起啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:12px">繼續上次的校園旅程</button>':''}${cloudBtn}<p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。<br>單機遊玩不需登入；點右上「👤 登入」可參與週榜與雲端備份。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:!!game,locked:!game});
+ panel('校園品德大冒險！',`<div class="welcome-banner"><img src="${import.meta.env.BASE_URL}art/welcome-banner.png" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div>${authCardHtml}<div class="welcome-board-section"><div class="welcome-board-head"><b>🎲 2～4 人同機校園大富翁</b><span>免登入也能立刻揪夥伴開局</span></div><div class="feature-pills"><span>🎲 輪流擲骰</span><span>🏫 95 空間答題購地</span><span>🏟️ 操場一圈</span></div><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">一起啟程・選擇角色</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:10px">繼續上次的校園旅程</button>':''}${cloudBtn}</div><p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。排行榜僅公開「班級代碼＋自訂暱稱」，絕不顯示姓名與座號。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:!!game,locked:!game});
  document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
+ if($('welcome-login-btn'))$('welcome-login-btn').onclick=()=>showAccountModal('pin');
+ if($('welcome-account-btn'))$('welcome-account-btn').onclick=()=>showAccountModal('pin');
+ if($('welcome-blitz-btn'))$('welcome-blitz-btn').onclick=()=>showDailyBlitzModal();
+ if($('welcome-rank-btn'))$('welcome-rank-btn').onclick=()=>showLeaderboardModal('class');
  $('start-game').onclick=()=>selectHeroes(count);
  if($('resume-game'))$('resume-game').onclick=()=>startResumedGame(saved);
  if($('resume-cloud-game'))$('resume-cloud-game').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
@@ -457,18 +470,20 @@ function showAccountModal(tab='pin'){
  if(profile){
   const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0],doneToday=profile.lastBlitzDate===getTaipeiDateKey();
   const cloudBtn=cloudSaveInfo?.game?`<button id="acct-load-cloud" class="secondary">☁️ 載入雲端棋盤進度（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
-  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-card"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button><button id="acct-logout" class="secondary">登出切換帳號</button></div>`,{eyebrow:'STUDENT HONOR CARD'});
+  const backHomeBtn=!game?'<button id="acct-back-home" class="secondary">🎲 回到首頁開局</button>':'';
+  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-card"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}<button id="acct-logout" class="secondary">登出切換帳號</button></div>`,{eyebrow:'STUDENT HONOR CARD'});
   $('acct-go-blitz').onclick=()=>showDailyBlitzModal();
   if($('acct-load-cloud'))$('acct-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
   $('acct-go-rank').onclick=()=>showLeaderboardModal('class');
+  if($('acct-back-home'))$('acct-back-home').onclick=setup;
   $('acct-logout').onclick=async()=>{await signOut();cloudSaveInfo=null;renderOnlineHeader();notify('已登出帳號，回到訪客模式。');showAccountModal('pin');};
   return;
  }
  let selectedHero=HEROES[0].id;
  const formHtml=tab==='pin'
-  ?`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼）<input id="pin-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803" value="803"></label><label class="online-field">座號（1～45）<input id="pin-seat" type="number" min="1" max="45" placeholder="例：12"></label><label class="online-field">4 碼 PIN<input id="pin-code" type="password" inputmode="numeric" maxlength="4" placeholder="例：2468"></label></div><label class="online-field">排行榜暱稱（勿填真實姓名）<input id="pin-nick" type="text" maxlength="16" placeholder="例：溪羽神算"></label><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="pin-submit-btn" class="primary">3 秒建檔 / 登入</button></div>`
-  :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼）<input id="google-class" type="text" inputmode="numeric" maxlength="3" value="803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
- panel('加入校園榮譽週榜',`${modeBannerHtml()}<div class="online-tabs"><button type="button" data-acct-tab="pin" class="${tab==='pin'?'selected':''}">🏫 班級座號速登</button><button type="button" data-acct-tab="google" class="${tab==='google'?'selected':''}">🔑 Google 一鍵登入</button></div>${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">訪客先逛逛</button>`,{eyebrow:'DUAL-TRACK SIGN IN'});
+  ?`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="pin-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">座號（1～45）<input id="pin-seat" type="number" min="1" max="45" placeholder="例：12"></label><label class="online-field">自訂 4 碼 PIN<input id="pin-code" type="password" inputmode="numeric" maxlength="4" placeholder="例：2468"></label></div><p class="online-hint">💡 首次輸入即自動建檔；記住這組「班級＋座號＋4 碼 PIN」，下次換手機或平板也能直接登入續玩。</p><label class="online-field">排行榜暱稱（勿填真實姓名）<input id="pin-nick" type="text" maxlength="16" placeholder="例：溪羽神算"></label><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="pin-submit-btn" class="primary">3 秒建檔 / 登入</button></div>`
+  :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="google-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
+ panel('加入校園榮譽週榜',`${modeBannerHtml()}<div class="online-tabs"><button type="button" data-acct-tab="pin" class="${tab==='pin'?'selected':''}">🏫 班級座號速登（推薦）</button><button type="button" data-acct-tab="google" class="${tab==='google'?'selected':''}">🔑 Google 一鍵登入</button></div>${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">${game?'訪客先逛逛':'← 返回遊戲首頁'}</button>`,{eyebrow:'DUAL-TRACK SIGN IN'});
  document.querySelectorAll('[data-acct-tab]').forEach(b=>b.onclick=()=>showAccountModal(b.dataset.acctTab));
  document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
  if($('pin-submit-btn'))$('pin-submit-btn').onclick=async()=>{
@@ -488,7 +503,7 @@ function showAccountModal(tab='pin'){
    if(!res.redirected){await refreshCloudSave();renderOnlineHeader();play('correct',settings);notify(`🎉 Google 帳號已登入：${res.profile.classCode} 班・${res.profile.nickname}！`);showAccountModal('google');}
   }catch(err){if($('google-submit-btn'))$('google-submit-btn').disabled=false;notify(err.message);}
  };
- $('acct-guest-close').onclick=()=>modal.close();
+ $('acct-guest-close').onclick=closeModalOrHome;
 }
 
 async function showDailyBlitzModal(){
@@ -501,9 +516,9 @@ async function showDailyBlitzModal(){
  if(animating)return;
  const profile=getProfile();
  if(data.completedRun){
-  panel('⚡ 今日 3 題快閃已完成！',`${modeBannerHtml()}<div class="blitz-summary"><b>📅 日期：${data.dateKey}（台北時間）</b><span>✅ 今日 3 題生活情境打卡達成，獲得 ＋${data.completedRun.pointsAwarded ?? data.completedRun.points_awarded ?? 120} 本週榮譽分！</span><span class="streak-chip">🔥 目前連勝 ${profile?.streakDays||1} 天</span></div><p class="story">每天只需 3 分鐘！明天再回來解鎖全新 3 道校園趣味情境，繼續替 ${profile?`${esc(profile.classCode)} 班`:'校園'} 添光加彩。</p><div class="button-row"><button id="blitz-to-rank" class="primary">🏆 查看本週班級排行</button><button id="blitz-close" class="secondary">回到棋盤</button></div>`,{eyebrow:'DAILY 3-QUESTION BLITZ'});
+  panel('⚡ 今日 3 題快閃已完成！',`${modeBannerHtml()}<div class="blitz-summary"><b>📅 日期：${data.dateKey}（台北時間）</b><span>✅ 今日 3 題生活情境打卡達成，獲得 ＋${data.completedRun.pointsAwarded ?? data.completedRun.points_awarded ?? 120} 本週榮譽分！</span><span class="streak-chip">🔥 目前連勝 ${profile?.streakDays||1} 天</span></div><p class="story">每天只需 3 分鐘！明天再回來解鎖全新 3 道校園趣味情境，繼續替 ${profile?`${esc(profile.classCode)} 班`:'校園'} 添光加彩。</p><div class="button-row"><button id="blitz-to-rank" class="primary">🏆 查看本週班級排行</button><button id="blitz-close" class="secondary">${game?'回到棋盤':'← 返回首頁'}</button></div>`,{eyebrow:'DAILY 3-QUESTION BLITZ'});
   $('blitz-to-rank').onclick=()=>showLeaderboardModal('class');
-  $('blitz-close').onclick=()=>modal.close();
+  $('blitz-close').onclick=closeModalOrHome;
   return;
  }
  let qIdx=0,firstTryCount=0,hadWrongOnCurrent=false,qOpenedAt=Date.now(),totalElapsedMs=0,submittingBlitz=false;
@@ -536,11 +551,11 @@ async function showDailyBlitzModal(){
       if(game){game.players[game.current].coins+=res.coinsAwarded;save();render();}
       renderOnlineHeader();play('victory',settings);spawnParticles(18,{reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});
       spawnFloatText(`⚡ ＋${res.coinsAwarded} 金幣 / ＋${res.pointsAwarded} 週分`,{tone:'gold',reduced:settings.reduced});
-      panel('⚡ 今日 3 題快閃過關！',`<div class="blitz-summary"><b>🎉 一次答對 ${res.firstTryCount}／3 題</b><span>● 獲得 <b>${res.coinsAwarded}</b> 枚金幣（${game?'已入帳目前棋盤角色':'登入後累計於個人檔案'}）</span><span>🏆 獲得 <b>＋${res.pointsAwarded}</b> 本週榮譽分</span>${res.guest?'<span>👤 訪客模式試玩完成！登入班級帳號就能參加週榜衝榜。</span>':`<span class="streak-chip">🔥 連勝火苗：${res.streakDays} 天${res.usedFreeze?'（☂️ 晴天傘幫你自動補簽保住連勝！）':''}</span>`}</div><div class="button-row">${res.guest?'<button id="blitz-done-login" class="primary">👤 立即登入登記班級</button>':'<button id="blitz-done-rank" class="primary">🏆 查看班級榮譽榜</button>'}<button id="blitz-done-close" class="secondary">回到校園</button></div>`,{eyebrow:'BLITZ COMPLETE',locked:false,close:true});
+      panel('⚡ 今日 3 題快閃過關！',`<div class="blitz-summary"><b>🎉 一次答對 ${res.firstTryCount}／3 題</b><span>● 獲得 <b>${res.coinsAwarded}</b> 枚金幣（${game?'已入帳目前棋盤角色':'登入後累計於個人檔案'}）</span><span>🏆 獲得 <b>＋${res.pointsAwarded}</b> 本週榮譽分</span>${res.guest?'<span>👤 訪客模式試玩完成！登入班級帳號就能參加週榜衝榜。</span>':`<span class="streak-chip">🔥 連勝火苗：${res.streakDays} 天${res.usedFreeze?'（☂️ 晴天傘幫你自動補簽保住連勝！）':''}</span>`}</div><div class="button-row">${res.guest?'<button id="blitz-done-login" class="primary">👤 立即登入登記班級</button>':'<button id="blitz-done-rank" class="primary">🏆 查看班級榮譽榜</button>'}<button id="blitz-done-close" class="secondary">${game?'回到校園':'← 返回首頁'}</button></div>`,{eyebrow:'BLITZ COMPLETE',locked:false,close:true});
       if($('blitz-done-login'))$('blitz-done-login').onclick=()=>showAccountModal('pin');
       if($('blitz-done-rank'))$('blitz-done-rank').onclick=()=>showLeaderboardModal('class');
-      $('blitz-done-close').onclick=()=>{lockedModal=false;modal.close();};
-     }catch(err){lockedModal=false;notify(err.message);modal.close();}
+      $('blitz-done-close').onclick=closeModalOrHome;
+     }catch(err){lockedModal=false;notify(err.message);closeModalOrHome();}
     };
    }else{
     hadWrongOnCurrent=true;b.classList.add('wrong');fb.className='feedback';fb.textContent=opt.feedback;play('retry',settings);
@@ -583,11 +598,11 @@ async function showLeaderboardModal(activeTab='class'){
  const summaryHtml=board.myRankSummary
   ?`<div class="rank-summary-bar"><span>👤 ${esc(board.myRankSummary.classCode)}・${esc(board.myRankSummary.nickname)}</span><span>班級第 <b>${board.myRankSummary.classRank||'-'}</b> 名 · 小聯盟第 <b>${board.myRankSummary.leagueRank||'-'}</b> 名（${board.myRankSummary.weeklyPoints} 分）</span></div>`
   :`<div class="rank-summary-bar"><span>尚未登入帳號</span><button type="button" id="rank-quick-login" class="secondary">👤 3 秒登入參加週榜</button></div>`;
- panel('🏆 大溪校園榮譽週榜',`${modeBannerHtml()}<div class="rank-countdown"><span>📅 ${esc(board.weekKey)} 賽季</span><span>⏳ ${esc(board.countdown.label)}</span></div>${summaryHtml}<div class="rank-tabs">${tabs.map(t=>`<button type="button" data-rank-tab="${t.id}" class="${activeTab===t.id?'selected':''}">${t.label}</button>`).join('')}</div><div class="rank-list">${listHtml}</div><div class="button-row" style="margin-top:12px"><button id="rank-go-blitz" class="primary">⚡ 去打每日快閃衝分</button><button id="rank-close" class="secondary">回到校園</button></div>`,{eyebrow:'WEEKLY CLASS & LEAGUE RANKINGS'});
+ panel('🏆 大溪校園榮譽週榜',`${modeBannerHtml()}<div class="rank-countdown"><span>📅 ${esc(board.weekKey)} 賽季</span><span>⏳ ${esc(board.countdown.label)}</span></div>${summaryHtml}<div class="rank-tabs">${tabs.map(t=>`<button type="button" data-rank-tab="${t.id}" class="${activeTab===t.id?'selected':''}">${t.label}</button>`).join('')}</div><div class="rank-list">${listHtml}</div><div class="button-row" style="margin-top:12px"><button id="rank-go-blitz" class="primary">⚡ 去打每日快閃衝分</button><button id="rank-close" class="secondary">${game?'回到校園':'← 返回首頁'}</button></div>`,{eyebrow:'WEEKLY CLASS & LEAGUE RANKINGS'});
  document.querySelectorAll('[data-rank-tab]').forEach(b=>b.onclick=()=>showLeaderboardModal(b.dataset.rankTab));
  if($('rank-quick-login'))$('rank-quick-login').onclick=()=>showAccountModal('pin');
  $('rank-go-blitz').onclick=()=>showDailyBlitzModal();
- $('rank-close').onclick=()=>modal.close();
+ $('rank-close').onclick=closeModalOrHome;
 }
 
 $('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(game&&!animating)showLand(ROUTE[game.players[game.current].position].roomId);};
@@ -609,6 +624,6 @@ void initOnline().then(async res=>{
  if(res.authError)notify(`登入通知：${res.authError}`);
  await refreshCloudSave();
  renderOnlineHeader();
- if(!game&&cloudSaveInfo?.game&&modal.open&&$('start-game'))setup();
+ if(!game&&(getProfile()||cloudSaveInfo?.game)&&modal.open&&$('start-game'))setup();
 });
 render();setup();

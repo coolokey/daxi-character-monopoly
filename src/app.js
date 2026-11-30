@@ -22,7 +22,7 @@ import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -846,7 +846,7 @@ function enterActiveBattle(state){
  const engineMode=room.mode==='turn'?'battle-turn':'battle-realtime';
  game=createBattleGame({
   mode:engineMode,
-  players:players.map(p=>({...p,position:p.position||p.spawnTile})),
+  players:toBattleGamePlayers(players),
   maxTurns:room.maxTurns,
   durationMinutes:room.durationMinutes,
   roomCode:room.roomCode,

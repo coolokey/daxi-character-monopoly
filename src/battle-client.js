@@ -94,6 +94,10 @@ export function normalizeBattlePlayerRow(row) {
   };
 }
 
+export function toBattleGamePlayers(players) {
+  return players.map(player => ({ ...player, position: player.position ?? player.spawnTile }));
+}
+
 export async function getBattleRoomState(roomCode) {
   const code = normalizeRoomCode(roomCode);
   if (code.length !== 5) throw new Error('請輸入 5 碼英數字對戰房號。');

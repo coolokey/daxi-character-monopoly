@@ -4,7 +4,7 @@ import {getSceneryPlacements} from '../src/scenery-layout.js';
 import {SCENERY_TYPES} from '../src/scenery-props.js';
 import {createSceneryProp} from '../src/scenery-props.js';
 import * as THREE from 'three';
-import {ROUTE,PARCEL_BOUNDS,STADIUM} from '../src/data.js';
+import {ROUTE,ROUTE_EDGES,PARCEL_BOUNDS,STADIUM} from '../src/data.js';
 
 function shape(p,margin=0){const f=SCENERY_TYPES.find(t=>t.id===p.type).footprint,c=Math.cos(p.yaw),s=Math.sin(p.yaw),u={x:c,z:-s},v={x:s,z:c};return{center:p,u,v,hw:f.width/2+margin,hd:f.depth/2+margin};}
 function project(a,axis){return{center:a.center.x*axis.x+a.center.z*axis.z,r:a.hw*Math.abs(a.u.x*axis.x+a.u.z*axis.z)+a.hd*Math.abs(a.v.x*axis.x+a.v.z*axis.z)};}
@@ -21,7 +21,7 @@ test('deterministic pocket layout covers all fourteen models with at least two i
 test('every rotated footprint clears all road segments and classroom parcels',()=>{
  const a=getSceneryPlacements(SCENERY_TYPES);
  for(const p of a){
-  for(let i=1;i<ROUTE.length;i++)assert.ok(!roadIntersects(p,ROUTE[i-1],ROUTE[i]),`${p.id} road ${i}`);
+  for(const [ia,ib]of ROUTE_EDGES)assert.ok(!roadIntersects(p,ROUTE[ia],ROUTE[ib]),`${p.id} road ${ia}->${ib}`);
   for(const lot of PARCEL_BOUNDS){const b={center:{x:(lot.x0+lot.x1)/2,z:(lot.z0+lot.z1)/2},u:{x:1,z:0},v:{x:0,z:1},hw:(lot.x1-lot.x0)/2,hd:(lot.z1-lot.z0)/2};assert.ok(!overlaps(shape(p,1.2),b),`${p.id} parcel ${lot.id}`);}
  }
  for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)assert.ok(!overlaps(shape(a[i],.4),shape(a[j],.4)),`${a[i].id} overlaps ${a[j].id}`);

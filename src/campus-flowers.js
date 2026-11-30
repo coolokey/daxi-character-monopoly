@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { ROUTE_EDGES } from './data.js';
+
 /** Cohesive 8-color storybook garden petal palette. */
 export const FLOWER_PALETTE = [
   '#ff7ea8', // 櫻花粉
@@ -118,20 +120,24 @@ function pointToSegmentDist(px, pz, a, b) {
 
 /** Deterministic clustered multi-color 3D flower layout across open campus lawns. */
 export function getCampusFlowerPlacements({ ROUTE, PARCEL_BOUNDS, STADIUM, CAMPUS_LANDMARKS, S, sceneryPlacements = [] }) {
-  const roadSegs = ROUTE.slice(1).map((b, i) => ({ a: ROUTE[i], b }));
+  const roadSegs = ROUTE_EDGES.map(([ia, ib]) => ({ a: ROUTE[ia], b: ROUTE[ib] }));
   const reserved = [
     { x: -65 * S, z: 145 * S, hw: 182 * S, hd: 12 * S },
     { x: 88 * S, z: 20 * S, hw: 12 * S, hd: 138 * S },
     { x: ROUTE[0].x, z: ROUTE[0].z, hw: 24, hd: 24 },
   ];
   if (CAMPUS_LANDMARKS) {
-    const { basketball, pavilion, volleyball, platform } = CAMPUS_LANDMARKS;
+    const { basketball, pavilion, volleyball, platform, guardhouse, scooterPark, bikePark, eastParking, frontParking, statuePlaza } = CAMPUS_LANDMARKS;
     reserved.push(
       { x: basketball.x, z: basketball.z - 3, hw: basketball.width / 2 + 3, hd: basketball.depth / 2 + 8 },
       { x: pavilion.x, z: pavilion.z, hw: pavilion.width / 2 + 3, hd: pavilion.depth / 2 + 3 },
       { x: volleyball.x, z: volleyball.z, hw: volleyball.width / 2 + 3, hd: volleyball.depth / 2 + 3 },
       { x: platform.x + 4, z: platform.z, hw: platform.width / 2 + 8, hd: platform.depth / 2 + 3 },
     );
+    for (const lm of [guardhouse, scooterPark, eastParking, frontParking, statuePlaza]) {
+      if (lm) reserved.push({ x: lm.x, z: lm.z, hw: lm.width / 2 + 3, hd: lm.depth / 2 + 3 });
+    }
+    if (bikePark) reserved.push({ x: bikePark.x, z: bikePark.z + 4, hw: bikePark.width / 2 + 3, hd: bikePark.depth / 2 + 8 });
   }
 
   function isClear(x, z, margin = 2.6) {

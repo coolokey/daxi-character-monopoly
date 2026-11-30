@@ -53,6 +53,12 @@ dialog{border:4px solid #fff9d9;border-radius:27px;background:#fffdf4;box-shadow
 .hero-speech-bubble.show{opacity:1;transform:translateY(0) scale(1)}
 .hero-speech-bubble b{flex:0 0 auto;padding:2px 7px;border-radius:999px;background:var(--speaker-color,#ff9d3b);color:#fff;font-size:11px;font-weight:900;text-shadow:0 1px 1px #00000033}
 .hero-speech-bubble span{min-width:0;word-break:break-word}
+.branch-choices{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+.branch-card{display:flex;flex-direction:column;gap:5px;text-align:left;padding:15px 17px;border-radius:16px;border:2.5px solid #ffd57a;background:linear-gradient(135deg,#fffef7,#fff4d9);color:#204775;box-shadow:0 4px 0 #d6a44b3d;cursor:pointer;transition:transform .14s ease,box-shadow .14s ease,border-color .14s ease}
+.branch-card:hover{transform:translateY(-2px);border-color:#f08b36;box-shadow:0 6px 0 #d6853b4d}
+.branch-card b{font-size:17px;font-weight:900;color:#1b4372}
+.branch-card small{font-size:13px;color:#4a6b8a;line-height:1.45}
+.branch-card .branch-cta{align-self:flex-end;font-size:12px;font-weight:900;color:#b85814;background:#ffe4a8;padding:4px 10px;border-radius:999px;margin-top:2px}
 @media(max-height:740px) and (min-width:761px){.hero-speech-bubble{top:266px}}
 @media(max-width:760px){.hero-speech-bubble{left:13px;top:330px;max-width:min(250px,calc(100vw - 26px));padding:7px 10px;font-size:11.5px;border-radius:13px;border-top-left-radius:4px}.hero-speech-bubble b{font-size:10px;padding:2px 6px}}
 @media(max-height:520px) and (max-width:900px){.hero-speech-bubble{top:226px}}

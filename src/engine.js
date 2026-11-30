@@ -1,4 +1,4 @@
-import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS} from './data.js';
+import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP} from './data.js';
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
@@ -7,7 +7,25 @@ export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
- return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0})),current:0,phase:'roll',diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+ return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0,completedBranches:{},activeBranch:null})),current:0,phase:'roll',pendingJunction:null,diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+}
+export function getAvailableBranches(g,playerIndex=g.current){
+ const p=g.players?.[playerIndex],tile=p&&ROUTE[p.position];
+ if(!tile?.junction)return [];
+ const done=p.completedBranches?.[tile.junction]||[];
+ return JUNCTION_MAP[tile.junction].branches.filter(b=>!done.includes(b.id));
+}
+export function chooseBranch(g,branchId){
+ requirePhase(g,'branch');
+ const p=g.players[g.current],jId=g.pendingJunction,tile=ROUTE[p.position];
+ if(!jId||tile?.junction!==jId)throw Error('目前不在交叉口');
+ const avail=getAvailableBranches(g),branch=avail.find(b=>b.id===branchId);
+ if(!branch)throw Error('這條支線已經走過或不在此交叉口');
+ p.activeBranch={junctionId:jId,branchId};
+ g.pendingJunction=null;
+ g.phase='moving';
+ log(g,`在${JUNCTION_MAP[jId].name}選擇先探索「${branch.label}」！`);
+ return branch;
 }
 function requirePhase(g,phase){if(g.phase!==phase)throw Error('目前不能進行這個動作');}
 function logFor(g,player,text){g.history.push({turn:g.turn,player:player.name,text});if(g.history.length>1500)g.history.shift();}
@@ -144,8 +162,37 @@ function awardQuestProgress(g,p){
  return bonus;
 }
 export function advance(g){
- requirePhase(g,'moving');const p=g.players[g.current];p.position=Math.min(p.position+1,ROUTE.length-1);g.remaining--;
- const tile=ROUTE[p.position];if(tile.checkpoint&&!p.visited.includes(tile.checkpoint)){p.visited.push(tile.checkpoint);log(g,`經過${ZONE_MAP[tile.checkpoint].name}，登錄校園到訪。`);grantRandomItem(g,p.id);}if(p.position>=TRACK_END)p.trackComplete=true;
+ requirePhase(g,'moving');const p=g.players[g.current],curr=ROUTE[p.position];
+ let nextIndex;
+ if(curr.junction){
+  const j=JUNCTION_MAP[curr.junction],unvisited=getAvailableBranches(g);
+  if(p.activeBranch?.junctionId===curr.junction){
+   const picked=j.branches.find(b=>b.id===p.activeBranch.branchId);
+   nextIndex=picked?picked.entryIndex:j.exitIndex;
+  }else if(unvisited.length>=2){
+   g.phase='branch';g.pendingJunction=curr.junction;return curr;
+  }else if(unvisited.length===1){
+   const only=unvisited[0];
+   p.activeBranch={junctionId:curr.junction,branchId:only.id};
+   log(g,`回到${j.name}！接著一定走另一條還沒逛過的「${only.label}」。`);
+   nextIndex=only.entryIndex;
+  }else{
+   p.activeBranch=null;
+   log(g,`${j.name}兩條支線都繞完囉，繼續往下一區前進！`);
+   nextIndex=j.exitIndex;
+  }
+ }else{
+  nextIndex=curr.next!==undefined?curr.next:Math.min(p.position+1,ROUTE.length-1);
+  if(curr.completesBranch){
+   const cb=curr.completesBranch;
+   if(!p.completedBranches)p.completedBranches={};
+   if(!Array.isArray(p.completedBranches[cb.junction]))p.completedBranches[cb.junction]=[];
+   if(!p.completedBranches[cb.junction].includes(cb.branch))p.completedBranches[cb.junction].push(cb.branch);
+   p.activeBranch=null;
+  }
+ }
+ p.position=nextIndex;g.remaining--;
+ const tile=ROUTE[p.position];if(tile.checkpoint&&!p.visited.includes(tile.checkpoint)){p.visited.push(tile.checkpoint);log(g,`經過${ZONE_MAP[tile.checkpoint].name}，登錄校園到訪。`);grantRandomItem(g,p.id);}if(p.position===TRACK_END)p.trackComplete=true;
  if(p.balloonBonusTurn!==g.turn&&(tile.checkpoint||(tile.zone==='track'&&tile.type==='quest'))&&Object.values(g.properties).some(pr=>pr.owner===p.id&&pr.landmark==='balloon')){
   p.balloonBonusTurn=g.turn;p.coins+=25;log(g,`校慶熱氣球迎風祝福！經過${ZONE_MAP[tile.zone].name}獲得 25 枚慶典補給。`);
  }
@@ -176,6 +223,7 @@ export function advance(g){
     g.phase='end';
    }else g.phase='room';
   }
+  else if(tile.type==='junction'){p.coins+=15;log(g,`停在${JUNCTION_MAP[tile.junction].name}，獲得 ＋15 校園探索補給！`);g.phase='end';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
   else if(tile.type==='quest'||tile.type==='coin'){if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});g.phase='event';}
   else{g.phase='end';}
@@ -199,7 +247,9 @@ export function restore(raw){
   const hasCount=Object.hasOwn(g,'diceCount'),hasValues=Object.hasOwn(g,'diceValues');
   if(!hasCount&&!hasValues){g.diceCount=1;g.diceValues=[g.dice];}else if(!hasCount||!hasValues)return null;
   if(![1,2].includes(g.diceCount)||!Array.isArray(g.diceValues)||g.diceValues.length!==g.diceCount||g.diceValues.some(v=>!Number.isInteger(v)||v<1||v>6)||!Number.isInteger(g.dice)||g.dice!==g.diceValues.reduce((sum,v)=>sum+v,0))return null;
-  if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>g.dice)return null;
+  if(!Number.isInteger(g.current)||g.current<0||g.current>=g.players.length||!['roll','moving','branch','event','room','end','finished'].includes(g.phase)||!Number.isInteger(g.turn)||g.turn<1||!Number.isInteger(g.remaining)||g.remaining<0||g.remaining>g.dice)return null;
+  if(!Object.hasOwn(g,'pendingJunction'))g.pendingJunction=null;
+  else if(g.pendingJunction!==null&&!Object.hasOwn(JUNCTION_MAP,g.pendingJunction))return null;
   for(const [i,p]of g.players.entries()){
    if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>450||p.completed.some(id=>typeof id!=='string'))return null;
    if(!Object.hasOwn(p,'items'))p.items=[];else if(!Array.isArray(p.items)||p.items.length>MAX_BAG_SIZE||p.items.some(id=>!ITEM_IDS.includes(id)))return null;
@@ -209,10 +259,16 @@ export function restore(raw){
    if(!Object.hasOwn(p,'unlockedLandmarks'))p.unlockedLandmarks=[];else if(!Array.isArray(p.unlockedLandmarks)||p.unlockedLandmarks.length>LANDMARK_IDS.length||p.unlockedLandmarks.some(id=>!LANDMARK_IDS.includes(id)))return null;
    if(!Object.hasOwn(p,'starDomeBonusEarned'))p.starDomeBonusEarned=0;else if(!Number.isInteger(p.starDomeBonusEarned)||p.starDomeBonusEarned<0||p.starDomeBonusEarned>STAR_DOME_CAP)return null;
    if(!Object.hasOwn(p,'balloonBonusTurn'))p.balloonBonusTurn=0;else if(!Number.isInteger(p.balloonBonusTurn)||p.balloonBonusTurn<0||p.balloonBonusTurn>g.turn)return null;
+   if(!Object.hasOwn(p,'completedBranches'))p.completedBranches={};
+   else if(!p.completedBranches||typeof p.completedBranches!=='object'||Array.isArray(p.completedBranches)||Object.entries(p.completedBranches).some(([jid,arr])=>!Object.hasOwn(JUNCTION_MAP,jid)||!Array.isArray(arr)||new Set(arr).size!==arr.length||arr.some(bid=>!JUNCTION_MAP[jid].branches.some(b=>b.id===bid))))return null;
+   if(!Object.hasOwn(p,'activeBranch'))p.activeBranch=null;
+   else if(p.activeBranch!==null&&(!p.activeBranch||typeof p.activeBranch!=='object'||!Object.hasOwn(JUNCTION_MAP,p.activeBranch.junctionId)||!JUNCTION_MAP[p.activeBranch.junctionId].branches.some(b=>b.id===p.activeBranch.branchId)))return null;
   }
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
   if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;
-  if(g.phase==='moving'&&g.remaining<1||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;
+  if(g.phase==='branch'&&(!g.pendingJunction||ROUTE[g.players[g.current].position].junction!==g.pendingJunction||g.remaining<1))return null;
+  if(g.phase!=='branch'&&g.pendingJunction!==null)return null;
+  if((g.phase==='moving'||g.phase==='branch')&&g.remaining<1||!['moving','branch'].includes(g.phase)&&g.remaining!==0||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;
   if(g.phase==='room'&&(!ROUTE[g.players[g.current].position].roomId||Object.hasOwn(g.properties||{},ROUTE[g.players[g.current].position].roomId)))return null;
   if(!g.properties||typeof g.properties!=='object'||Array.isArray(g.properties)||Object.entries(g.properties).some(([id,p])=>!Object.hasOwn(ROOM_MAP,id)||!p||!Number.isInteger(p.owner)||p.owner<0||p.owner>=g.players.length||!Number.isInteger(p.level)||p.level<0||p.level>3||(p.level===0?p.style!==null:!DECORATIONS.some(d=>d.id===p.style))||(Object.hasOwn(p,'landmark')&&p.landmark!==null&&!LANDMARK_IDS.includes(p.landmark))))return null;
   if(g.permit!==null&&(!g.permit||g.phase!=='end'||!Object.hasOwn(ROOM_MAP,g.permit.roomId)||g.permit.player!==g.current||g.permit.turn!==g.turn||ROUTE[g.players[g.current].position].roomId!==g.permit.roomId||!g.players[g.current].completed.includes(`room-${g.permit.roomId}`)))return null;

@@ -6,10 +6,10 @@ import './dice-stage.css';
 import './items.css';
 import './online.css';
 import {createDiceStage} from './dice-stage.js';
-import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE} from './data.js';
+import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,roll,setDiceCount,advance,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,pulseScreen,playGachaReveal} from './juice.js';
 import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
@@ -92,19 +92,19 @@ function updateFallback(){
 function render(){
  const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);renderMinimap(view);
  $('turn-number').textContent=game?`第 ${game.turn} 回合`:'邀請夥伴，一起出發';
- $('phase-label').textContent=game?({roll:'準備擲骰',moving:'沿路線前進',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]):'2～4 人・同機輪流';
+ $('phase-label').textContent=game?({roll:'準備擲骰',moving:'沿路線前進',branch:'選擇前進路線',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]):'2～4 人・同機輪流';
  $('active-player').innerHTML=`${portrait(view.current)}<div><h2>${game?heroFor(view.current).name:'準備好冒險了嗎？'}</h2><p>${game?`${p.name}・金幣 ${p.coins}・行動星 ${p.stars}`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
- $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
+ $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:tile.junction?JUNCTION_MAP[tile.junction].name:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  document.querySelectorAll('[data-dice-count]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.diceCount)===view.diceCount);b.setAttribute('aria-pressed',String(Number(b.dataset.diceCount)===view.diceCount));b.disabled=animating||!!game&&game.phase!=='roll';});
  $('bag-count').textContent=`${p.items?.length||0}／${MAX_BAG_SIZE}`;
  const lmCount=p.landmarkCards?.length||0;
  $('lm-badge').hidden=!game||lmCount<1;
  $('lm-badge').textContent=`🏛️ ${lmCount}`;
- $('bag-btn').disabled=!game||animating||game.phase==='moving'||game.phase==='finished';
+ $('bag-btn').disabled=!game||animating||game.phase==='moving'||game.phase==='branch'||game.phase==='finished';
  $('bag-btn').classList.toggle('has-buff',Boolean(game&&(p.effects?.shield||p.effects?.doubleReward)));
- $('roll-label').textContent=!game?'開始冒險':({roll:'擲骰出發',moving:'正在走格',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
- $('roll-hint').textContent=!game?'選擇 2～4 位社團英雄':({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,event:'完成互動，再交棒給夥伴',room:'答對後，可以購買這一格',end:'可先購地或布置，再換人',finished:'我們一起點亮了校園'}[game.phase]);
+ $('roll-label').textContent=!game?'開始冒險':({roll:'擲骰出發',moving:'正在走格',branch:'選擇分岔路線',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
+ $('roll-hint').textContent=!game?'選擇 2～4 位社團英雄':({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,branch:`剩餘 ${game.remaining} 格・請選方向`,event:'完成互動，再交棒給夥伴',room:'答對後，可以購買這一格',end:'可先購地或布置，再換人',finished:'我們一起點亮了校園'}[game.phase]);
  $('roll-btn').disabled=animating||game?.phase==='moving';$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
  const canBuild=game?.phase==='end'&&room&&(canBuy(game,room.id)||game.properties[room.id]?.owner===game.current);$('build-btn').hidden=!canBuild;$('build-btn').disabled=false;$('build-btn').textContent=canBuild?(game.properties[room.id]?'布置我的教室土地':`${room.price} 金幣 · 購買這格土地`):'';
  const built=Object.keys(view.properties).length;$('shared-count').textContent=`${built}／95`;$('shared-meter').style.width=`${built/95*100}%`;
@@ -114,7 +114,7 @@ function render(){
 
 function startResumedGame(candidate){
  fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
- if(game.phase==='moving')continueMove(runId);else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();
+ if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();
 }
 function setup(){
  let count=2;
@@ -151,6 +151,7 @@ async function presentRollAndMove(token,labelPrefix='',cue='roll'){
 async function takeTurn(){
  if(!game){setup();return;}if(animating)return;
  if(game.phase==='finished'){showConclusion();return;}
+ if(game.phase==='branch'){presentBranchChoice();return;}
  if(game.phase==='event'||game.phase==='room'){presentEvent();return;}
  if(game.phase==='end'){endTurn(game);save();render();if(game.phase==='finished'){play('victory',settings);say('win');showConclusion();}else{play('turn',settings);say('turn');notify(`換 ${game.players[game.current].name} 擲骰。`);}return;}
  if(game.phase!=='roll')return;
@@ -160,8 +161,19 @@ async function continueMove(token){
  animating=true;render();
  while(game?.phase==='moving'&&token===runId){
   await pause(300);if(token!==runId){animating=false;return;}
-  const p=game.players[game.current],prevItems=p.items.length,prevCoins=p.coins,prevShield=p.effects.shield,prevBalloon=p.balloonBonusTurn;
-  const tile=advance(game);play('step',settings);save();render();
+  const p=game.players[game.current],prevPos=p.position,prevItems=p.items.length,prevCoins=p.coins,prevShield=p.effects.shield,prevBalloon=p.balloonBonusTurn,prevBranchId=p.activeBranch?.branchId||null;
+  const tile=advance(game);
+  if(game.phase==='branch'){
+   animating=false;save();render();presentBranchChoice();return;
+  }
+  play('step',settings);save();render();
+  const prevTile=ROUTE[prevPos];
+  if(prevTile?.junction&&p.activeBranch&&prevBranchId!==p.activeBranch.branchId){
+   const b=JUNCTION_MAP[prevTile.junction]?.branches.find(x=>x.id===p.activeBranch.branchId);
+   if(b){notify(`🔀 回到${JUNCTION_MAP[prevTile.junction].name}！改走另一條還沒探索的「${b.label}」`);spawnFloatText('🔀 探索另一條支線！',{tone:'gold',reduced:settings.reduced});}
+  }else if(prevTile?.junction&&!p.activeBranch){
+   notify(`✅ ${JUNCTION_MAP[prevTile.junction].name}兩條支線皆已繞完，繼續前往下一區！`);
+  }
   if(tile.checkpoint&&p.items.length>prevItems){const item=ITEM_MAP[p.items.at(-1)];notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！驚喜寶箱送你 ${item.icon} ${item.name}！`);spawnFloatText(`🎁 ${item.icon} ${item.name}`,{tone:'gold',reduced:settings.reduced});}
   else if(tile.checkpoint&&p.coins>prevCoins){notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！道具袋已滿，驚喜寶箱改贈 ＋${OVERFLOW_COINS} 金幣！`);spawnFloatText(`🎁 ＋${OVERFLOW_COINS} 🪙`,{tone:'gold',reduced:settings.reduced});}
   else if(tile.checkpoint){notify(`抵達 ${ZONE_MAP[tile.checkpoint].theme}！`);}
@@ -183,6 +195,22 @@ async function continueMove(token){
  }else{
   animating=false;render();notify('這回合完成了，可以查看土地布置，或換下一位。');
  }
+}
+function presentBranchChoice(){
+ if(!game||game.phase!=='branch')return;
+ const j=JUNCTION_MAP[game.pendingJunction],avail=getAvailableBranches(game);
+ if(!j||!avail.length)return;
+ play('card',settings);
+ panel(`🔀 ${j.name}`,`<span class="intro-badge">剩餘 ${game.remaining} 步・先選擇想走的路線</span><p class="story">這是你第一次來到<b>${esc(j.name)}</b>！先選擇想前往探索的支線；等繞完一圈回到這裡時，系統會自動帶你走另一條沒走過的路，這樣每棟建築跟設施都能完整走透透！</p><div class="branch-choices">${avail.map(b=>`<button type="button" class="branch-card" data-branch="${esc(b.id)}"><b>${esc(b.label)}</b><small>${esc(b.subtitle)}</small><span class="branch-cta">選這條先出發 →</span></button>`).join('')}</div>`,{eyebrow:`${game.players[game.current].name} 來到校園分岔口`,locked:true,close:false});
+ document.querySelectorAll('[data-branch]').forEach(btn=>btn.onclick=()=>{
+  try{
+   const branch=chooseBranch(game,btn.dataset.branch);
+   play('click',settings);say('special');
+   lockedModal=false;modal.close();save();render();
+   notify(`🔀 前往「${branch.label}」！`);
+   void continueMove(runId);
+  }catch(err){notify(err.message);}
+ });
 }
 function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
 function presentEvent(){
@@ -264,8 +292,10 @@ function showZone(id){
 function renderMinimap(g){
  if(!$('minimap'))return;
  const s=MAP_SCALE/1.8,bb=CAMPUS_LANDMARKS.basketball,pv=CAMPUS_LANDMARKS.pavilion,vb=CAMPUS_LANDMARKS.volleyball,pl=CAMPUS_LANDMARKS.platform;
- const xmin=Math.min(...ROUTE.map(t=>t.x),STADIUM.x-STADIUM.straight-STADIUM.radius)-18,zmin=Math.min(...ROUTE.map(t=>t.z),pv.z-pv.depth/2)-20,xmax=Math.max(...ROUTE.map(t=>t.x))+20,zmax=Math.max(...ROUTE.map(t=>t.z))+25;
- $('minimap').innerHTML=`<svg viewBox="${xmin} ${zmin} ${xmax-xmin} ${zmax-zmin}" role="img" aria-label="校園方位小地圖"><rect x="${xmin}" y="${zmin}" width="${xmax-xmin}" height="${zmax-zmin}" fill="#d6e7be" rx="18"/><rect x="${(-65-355/2)*s}" y="${(145-15/2)*s}" width="${355*s}" height="${15*s}" fill="#dca083" rx="3"/><rect x="${(88-16/2)*s}" y="${(20-265/2)*s}" width="${16*s}" height="${265*s}" fill="#dca083" rx="3"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius}" ry="${STADIUM.radius}" fill="#cd8e78"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius-14}" ry="${STADIUM.radius-14}" fill="#9dc392"/><rect x="${bb.x-bb.width/2}" y="${bb.z-bb.depth/2}" width="${bb.width}" height="${bb.depth}" fill="#499be0" stroke="#2667a8" stroke-width="1.2" rx="3"/><line x1="${bb.x-11.5}" y1="${bb.z-26}" x2="${bb.x-11.5}" y2="${bb.z+26}" stroke="#dceeff" stroke-width="1"/><line x1="${bb.x+11.5}" y1="${bb.z-26}" x2="${bb.x+11.5}" y2="${bb.z+26}" stroke="#dceeff" stroke-width="1"/><rect x="${vb.x-vb.width/2}" y="${vb.z-vb.depth/2}" width="${vb.width}" height="${vb.depth}" fill="#d17d72" stroke="#a8512b" stroke-width="1.2" rx="3"/><rect x="${vb.x-14}" y="${vb.z-24}" width="28" height="20" fill="#78bf8c"/><rect x="${vb.x-14}" y="${vb.z+4}" width="28" height="20" fill="#78bf8c"/><rect x="${pv.x-pv.width/2}" y="${pv.z-pv.depth/2}" width="${pv.width}" height="${pv.depth}" fill="#7ec994" stroke="#2d7c74" stroke-width="1.2" rx="4"/><circle cx="${pv.gazeboX}" cy="${pv.z}" r="8" fill="#c84639"/><circle cx="${pv.pondX}" cy="${pv.z}" r="11" fill="#4ec4cf" stroke="#dfd3bc" stroke-width="1.5"/><rect x="${pl.x-pl.width/2}" y="${pl.z-pl.depth/2}" width="${pl.width}" height="${pl.depth}" fill="#c95d4c" stroke="#8a5749" stroke-width="1.2" rx="2"/>${ZONES.filter(z=>z.building).map(z=>`<rect x="${z.x-z.width/2}" y="${z.z-z.depth/2}" width="${z.width}" height="${z.depth}" fill="${z.color}" stroke="${z.dark}" stroke-width="1"/>`).join('')}<polyline points="${ROUTE.map(t=>`${t.x},${t.z}`).join(' ')}" fill="none" stroke="#fff4ba" stroke-width="2" stroke-linejoin="round"/>${g.players.map((a,i)=>{const t=ROUTE[a.position];return `<circle cx="${t.x}" cy="${t.z}" r="${i===g.current?7.5:4.5}" fill="${HEROES.find(h=>h.id===a.heroId)?.color||'#f48253'}" stroke="#fff" stroke-width="2"/>`;}).join('')}<text x="${ROUTE[0].x}" y="${ROUTE[0].z+18}" text-anchor="middle" font-size="14" font-weight="bold" fill="#2f574b">校門</text><text x="${bb.x}" y="${bb.z+4}" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">籃球</text><text x="${vb.x}" y="${vb.z+4}" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">排球</text><text x="${pv.x}" y="${pv.z-pv.depth/2-4}" text-anchor="middle" font-size="12" font-weight="bold" fill="#256760">蘭亭・池</text><text x="${STADIUM.x}" y="${STADIUM.z+4}" text-anchor="middle" font-size="13" font-weight="bold" fill="#2d4c3b">操場</text></svg><span>校園小地圖・點選全校鳥瞰</span>`;
+ const gh=CAMPUS_LANDMARKS.guardhouse,sc=CAMPUS_LANDMARKS.scooterPark,bk=CAMPUS_LANDMARKS.bikePark,ep=CAMPUS_LANDMARKS.eastParking,fp=CAMPUS_LANDMARKS.frontParking,st=CAMPUS_LANDMARKS.statuePlaza;
+ const xmin=Math.min(...ROUTE.map(t=>t.x),STADIUM.x-STADIUM.straight-STADIUM.radius)-18,zmin=Math.min(...ROUTE.map(t=>t.z),pv.z-pv.depth/2)-20,xmax=Math.max(...ROUTE.map(t=>t.x),bk.x+bk.width/2)+18,zmax=Math.max(...ROUTE.map(t=>t.z),sc.z+sc.depth/2)+20;
+ const edgeLines=ROUTE_EDGES.map(([ia,ib])=>{const a=ROUTE[ia],b=ROUTE[ib];return `<line x1="${a.x}" y1="${a.z}" x2="${b.x}" y2="${b.z}" stroke="#fff4ba" stroke-width="2" stroke-linecap="round"/>`;}).join('');
+ $('minimap').innerHTML=`<svg viewBox="${xmin} ${zmin} ${xmax-xmin} ${zmax-zmin}" role="img" aria-label="校園方位小地圖"><rect x="${xmin}" y="${zmin}" width="${xmax-xmin}" height="${zmax-zmin}" fill="#d6e7be" rx="18"/><rect x="${(-65-355/2)*s}" y="${(145-15/2)*s}" width="${355*s}" height="${15*s}" fill="#dca083" rx="3"/><rect x="${(88-16/2)*s}" y="${(20-265/2)*s}" width="${16*s}" height="${265*s}" fill="#dca083" rx="3"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius}" ry="${STADIUM.radius}" fill="#cd8e78"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius-14}" ry="${STADIUM.radius-14}" fill="#9dc392"/><rect x="${bb.x-bb.width/2}" y="${bb.z-bb.depth/2}" width="${bb.width}" height="${bb.depth}" fill="#499be0" stroke="#2667a8" stroke-width="1.2" rx="3"/><rect x="${vb.x-vb.width/2}" y="${vb.z-vb.depth/2}" width="${vb.width}" height="${vb.depth}" fill="#d17d72" stroke="#a8512b" stroke-width="1.2" rx="3"/><rect x="${pv.x-pv.width/2}" y="${pv.z-pv.depth/2}" width="${pv.width}" height="${pv.depth}" fill="#7ec994" stroke="#2d7c74" stroke-width="1.2" rx="4"/><circle cx="${pv.gazeboX}" cy="${pv.z}" r="8" fill="#c84639"/><circle cx="${pv.pondX}" cy="${pv.z}" r="11" fill="#4ec4cf" stroke="#dfd3bc" stroke-width="1.5"/><rect x="${pl.x-pl.width/2}" y="${pl.z-pl.depth/2}" width="${pl.width}" height="${pl.depth}" fill="#c95d4c" stroke="#8a5749" stroke-width="1.2" rx="2"/><rect x="${gh.x-gh.width/2}" y="${gh.z-gh.depth/2}" width="${gh.width}" height="${gh.depth}" fill="#67b2d6" stroke="#2f6f8e" stroke-width="1" rx="2"/><rect x="${sc.x-sc.width/2}" y="${sc.z-sc.depth/2}" width="${sc.width}" height="${sc.depth}" fill="#84c3e0" stroke="#366b85" stroke-width="1" rx="2"/><rect x="${bk.x-bk.width/2}" y="${bk.z-bk.depth/2}" width="${bk.width}" height="${bk.depth}" fill="#5caad1" stroke="#3b6e88" stroke-width="1" rx="2"/><rect x="${ep.x-ep.width/2}" y="${ep.z-ep.depth/2}" width="${ep.width}" height="${ep.depth}" fill="#70808f" stroke="#475d72" stroke-width="1" rx="2"/><rect x="${fp.x-fp.width/2}" y="${fp.z-fp.depth/2}" width="${fp.width}" height="${fp.depth}" fill="#7f8c96" stroke="#475d72" stroke-width="1" rx="2"/><rect x="${st.x-st.width/2}" y="${st.z-st.depth/2}" width="${st.width}" height="${st.depth}" fill="#c8bda6" stroke="#5d5347" stroke-width="1" rx="2"/>${ZONES.filter(z=>z.building).map(z=>`<rect x="${z.x-z.width/2}" y="${z.z-z.depth/2}" width="${z.width}" height="${z.depth}" fill="${z.color}" stroke="${z.dark}" stroke-width="1"/>`).join('')}${edgeLines}${JUNCTIONS.map(j=>`<circle cx="${j.x}" cy="${j.z}" r="7" fill="#f08b36" stroke="#fff7c0" stroke-width="2"/>`).join('')}${g.players.map((a,i)=>{const t=ROUTE[a.position];return `<circle cx="${t.x}" cy="${t.z}" r="${i===g.current?7.5:4.5}" fill="${HEROES.find(h=>h.id===a.heroId)?.color||'#f48253'}" stroke="#fff" stroke-width="2"/>`;}).join('')}<text x="${ROUTE[0].x-14}" y="${ROUTE[0].z+22}" text-anchor="middle" font-size="13" font-weight="bold" fill="#2f574b">校門</text><text x="${ep.x}" y="${ep.z+4}" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">P</text><text x="${fp.x}" y="${fp.z+4}" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">P</text><text x="${STADIUM.x}" y="${STADIUM.z+4}" text-anchor="middle" font-size="13" font-weight="bold" fill="#2d4c3b">操場</text></svg><span>校園小地圖・點選全校鳥瞰</span>`;
 }
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;

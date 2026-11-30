@@ -24,7 +24,13 @@ export const CAMPUS_LANDMARKS={
  basketball:{x:68,z:-104,width:76,depth:64,bleacherZ:-139.5},
  pavilion:{x:-4,z:-168,width:58,depth:34,gazeboX:-20,pondX:10},
  volleyball:{x:-18,z:-98,width:40,depth:58},
- platform:{x:-148,z:26,width:28,depth:16}
+ platform:{x:-148,z:26,width:28,depth:16},
+ guardhouse:{x:-34,z:232,width:16,depth:14},
+ scooterPark:{x:48,z:232,width:84,depth:16},
+ bikePark:{x:184,z:204,width:46,depth:34},
+ eastParking:{x:158,z:-64,width:32,depth:44},
+ frontParking:{x:-124,z:150,width:40,depth:28},
+ statuePlaza:{x:-96,z:86,width:22,depth:22}
 };
 export const ROOMS=[];
 for(const zone of ZONES.filter(z=>z.building)){
@@ -49,14 +55,22 @@ Object.assign(ZONES.find(z=>z.id==='track'),{x:STADIUM.x,z:STADIUM.z});
 export const ZONE_MAP=Object.fromEntries(ZONES.map(z=>[z.id,z]));
 export const ROOM_MAP=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
 const points=[];
-function add(x,z,zone,type,more={}){points.push({x,z,zone,type:type||(['coin','chance','quest','coin','destiny','coin'][points.length%6]),...more});}
+const edges=[];
+function addEdge(from,to){if(from!==undefined&&to!==undefined&&from!==to)edges.push([from,to]);}
+function addTile(x,z,zone,type,more={}){const idx=points.length;points.push({x,z,zone,type:type||(['coin','chance','quest','coin','destiny','coin'][idx%6]),...more});return idx;}
+function linkSeq(prevIdx,idx){if(prevIdx!==undefined){points[prevIdx].next=idx;addEdge(prevIdx,idx);}return idx;}
+function addStep(prevIdx,x,z,zone,type,more={}){return linkSeq(prevIdx,addTile(x,z,zone,type,more));}
 export const PARCEL_BOUNDS=ROOMS.map(r=>({id:r.id,x0:r.parcelX-(ZONE_MAP[r.zone].horizontal?r.lotWidth:r.lotDepth)/2,x1:r.parcelX+(ZONE_MAP[r.zone].horizontal?r.lotWidth:r.lotDepth)/2,z0:r.parcelZ-(ZONE_MAP[r.zone].horizontal?r.lotDepth:r.lotWidth)/2,z1:r.parcelZ+(ZONE_MAP[r.zone].horizontal?r.lotDepth:r.lotWidth)/2}));
 const obstacles=[
  ...ZONES.filter(z=>z.building).map(z=>{const lots=PARCEL_BOUNDS.filter(r=>ROOM_MAP[r.id].zone===z.id);return{x0:Math.min(...z.cells.map(c=>c.x-3),...lots.map(r=>r.x0))-2.7,x1:Math.max(...z.cells.map(c=>c.x+3),...lots.map(r=>r.x1))+2.7,z0:Math.min(...z.cells.map(c=>c.z-3),...lots.map(r=>r.z0))-2.7,z1:Math.max(...z.cells.map(c=>c.z+3),...lots.map(r=>r.z1))+2.7};}),
  {x0:CAMPUS_LANDMARKS.basketball.x-CAMPUS_LANDMARKS.basketball.width/2-3,x1:CAMPUS_LANDMARKS.basketball.x+CAMPUS_LANDMARKS.basketball.width/2+3,z0:CAMPUS_LANDMARKS.basketball.bleacherZ-4,z1:CAMPUS_LANDMARKS.basketball.z+CAMPUS_LANDMARKS.basketball.depth/2+3},
  {x0:CAMPUS_LANDMARKS.pavilion.x-CAMPUS_LANDMARKS.pavilion.width/2-3,x1:CAMPUS_LANDMARKS.pavilion.x+CAMPUS_LANDMARKS.pavilion.width/2+3,z0:CAMPUS_LANDMARKS.pavilion.z-CAMPUS_LANDMARKS.pavilion.depth/2-3,z1:CAMPUS_LANDMARKS.pavilion.z+CAMPUS_LANDMARKS.pavilion.depth/2+3},
  {x0:CAMPUS_LANDMARKS.volleyball.x-CAMPUS_LANDMARKS.volleyball.width/2-3,x1:CAMPUS_LANDMARKS.volleyball.x+CAMPUS_LANDMARKS.volleyball.width/2+3,z0:CAMPUS_LANDMARKS.volleyball.z-CAMPUS_LANDMARKS.volleyball.depth/2-3,z1:CAMPUS_LANDMARKS.volleyball.z+CAMPUS_LANDMARKS.volleyball.depth/2+3},
- {x0:CAMPUS_LANDMARKS.platform.x-CAMPUS_LANDMARKS.platform.width/2-3,x1:CAMPUS_LANDMARKS.platform.x+CAMPUS_LANDMARKS.platform.width/2+3,z0:CAMPUS_LANDMARKS.platform.z-CAMPUS_LANDMARKS.platform.depth/2-3,z1:CAMPUS_LANDMARKS.platform.z+CAMPUS_LANDMARKS.platform.depth/2+3}
+ {x0:CAMPUS_LANDMARKS.platform.x-CAMPUS_LANDMARKS.platform.width/2-3,x1:CAMPUS_LANDMARKS.platform.x+CAMPUS_LANDMARKS.platform.width/2+3,z0:CAMPUS_LANDMARKS.platform.z-CAMPUS_LANDMARKS.platform.depth/2-3,z1:CAMPUS_LANDMARKS.platform.z+CAMPUS_LANDMARKS.platform.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.eastParking.x-CAMPUS_LANDMARKS.eastParking.width/2-3,x1:CAMPUS_LANDMARKS.eastParking.x+CAMPUS_LANDMARKS.eastParking.width/2+3,z0:CAMPUS_LANDMARKS.eastParking.z-CAMPUS_LANDMARKS.eastParking.depth/2-3,z1:CAMPUS_LANDMARKS.eastParking.z+CAMPUS_LANDMARKS.eastParking.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.frontParking.x-CAMPUS_LANDMARKS.frontParking.width/2-3,x1:CAMPUS_LANDMARKS.frontParking.x+CAMPUS_LANDMARKS.frontParking.width/2+3,z0:CAMPUS_LANDMARKS.frontParking.z-CAMPUS_LANDMARKS.frontParking.depth/2-3,z1:CAMPUS_LANDMARKS.frontParking.z+CAMPUS_LANDMARKS.frontParking.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.statuePlaza.x-CAMPUS_LANDMARKS.statuePlaza.width/2-3,x1:CAMPUS_LANDMARKS.statuePlaza.x+CAMPUS_LANDMARKS.statuePlaza.width/2+3,z0:CAMPUS_LANDMARKS.statuePlaza.z-CAMPUS_LANDMARKS.statuePlaza.depth/2-3,z1:CAMPUS_LANDMARKS.statuePlaza.z+CAMPUS_LANDMARKS.statuePlaza.depth/2+3},
+ {x0:CAMPUS_LANDMARKS.bikePark.x-CAMPUS_LANDMARKS.bikePark.width/2-3,x1:CAMPUS_LANDMARKS.bikePark.x+CAMPUS_LANDMARKS.bikePark.width/2+3,z0:CAMPUS_LANDMARKS.bikePark.z-CAMPUS_LANDMARKS.bikePark.depth/2-3,z1:CAMPUS_LANDMARKS.bikePark.z+CAMPUS_LANDMARKS.bikePark.depth/2+12}
 ];
 function blocked(a,b){return obstacles.some(r=>{let lo=0,hi=1;for(const axis of ['x','z']){const delta=b[axis]-a[axis],min=r[axis+'0'],max=r[axis+'1'];if(Math.abs(delta)<1e-8){if(a[axis]<min||a[axis]>max)return false;}else{let s=(min-a[axis])/delta,t=(max-a[axis])/delta;if(s>t)[s,t]=[t,s];lo=Math.max(lo,s);hi=Math.min(hi,t);if(lo>hi)return false;}}return true;});}
 function pathBetween(a,b){
@@ -65,60 +79,146 @@ function pathBetween(a,b){
  for(let n=0;n<nodes.length;n++){let k=-1;for(let i=0;i<nodes.length;i++)if(!used.has(i)&&(k<0||distances[i]<distances[k]))k=i;if(k<0||!Number.isFinite(distances[k]))break;if(k===1){const route=[];for(let at=1;at!==undefined;at=previous[at])route.unshift(nodes[at]);return route;}used.add(k);for(let j=0;j<nodes.length;j++)if(j!==k&&!used.has(j)&&!blocked(nodes[k],nodes[j])){const d=distances[k]+Math.hypot(nodes[j].x-nodes[k].x,nodes[j].z-nodes[k].z);if(d<distances[j]){distances[j]=d;previous[j]=k;}}}
  throw Error('校園連接路線無法避開教室');
 }
-// Shorter transfer stretches: preserve the campus path while reducing filler stops.
-function connect(x,z,zone){const start=points.at(-1);if(!start)return;const path=pathBetween(start,{x,z});for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/13));for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;add(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}}}
-function addBuilding(id){
- const zone=ZONE_MAP[id];const order=[];for(let f=1;f<=zone.floors;f++){const row=zone.cells.filter(c=>c.floor===f);order.push(...(f%2?row:[...row].reverse()));}
- const edge=zone.pitchAlong/2+5.2,first=order[0],entry={x:first.x-(zone.horizontal?edge:0),z:first.z-(zone.horizontal?0:edge)};connect(entry.x,entry.z,zone.id);add(entry.x,entry.z,zone.id,'coin');
- for(const [i,r]of order.entries()){
-  if(i&&order[i-1].floor!==r.floor){const previous=order[i-1],direction=previous.floor%2?1:-1;add(previous.x+(zone.horizontal?edge*direction:0),previous.z+(zone.horizontal?0:edge*direction),zone.id,'coin');add(r.x+(zone.horizontal?edge*direction:0),r.z+(zone.horizontal?0:edge*direction),zone.id,'chance');}
-  add(r.x,r.z,zone.id,r.roomId?'room':'coin',{...(r.roomId?{roomId:r.roomId}:{}),...(i===0?{checkpoint:zone.id}:{})});
+function connectFrom(fromIdx,x,z,zone){
+ let cur=fromIdx;const start=points[fromIdx];if(!start)return cur;
+ const path=pathBetween(start,{x,z});
+ for(let k=1;k<path.length;k++){
+  const a=path[k-1],b=path[k],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/13));
+  for(let i=1;i<=n;i++){if(k===path.length-1&&i===n)continue;cur=addStep(cur,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,zone);}
  }
- const last=order.at(-1),direction=zone.floors%2?1:-1;add(last.x+(zone.horizontal?edge*direction:0),last.z+(zone.horizontal?0:edge*direction),zone.id,'coin');
+ return cur;
 }
-// Main Gate plaza south of central courtyard -> counterclockwise campus loop.
-add(-68,220,'admin','start');
-connect(-54,38,'admin');add(-54,38,'admin','coin');
-for(const id of ['admin','grade9','grade8mid','grade8front','art','tech','multi','new7']){
- addBuilding(id);
+function addBuildingFrom(prevIdx,id){
+ const zone=ZONE_MAP[id];const order=[];for(let f=1;f<=zone.floors;f++){const row=zone.cells.filter(c=>c.floor===f);order.push(...(f%2?row:[...row].reverse()));}
+ const edge=zone.pitchAlong/2+5.2,first=order[0],entry={x:first.x-(zone.horizontal?edge:0),z:first.z-(zone.horizontal?0:edge)};
+ let cur=connectFrom(prevIdx,entry.x,entry.z,zone.id);
+ cur=addStep(cur,entry.x,entry.z,zone.id,'coin');
+ for(const [i,r]of order.entries()){
+  if(i&&order[i-1].floor!==r.floor){const previous=order[i-1],direction=previous.floor%2?1:-1;cur=addStep(cur,previous.x+(zone.horizontal?edge*direction:0),previous.z+(zone.horizontal?0:edge*direction),zone.id,'coin');cur=addStep(cur,r.x+(zone.horizontal?edge*direction:0),r.z+(zone.horizontal?0:edge*direction),zone.id,'chance');}
+  cur=addStep(cur,r.x,r.z,zone.id,r.roomId?'room':'coin',{...(r.roomId?{roomId:r.roomId}:{}),...(i===0?{checkpoint:zone.id}:{})});
+ }
+ const last=order.at(-1),direction=zone.floors%2?1:-1;
+ return addStep(cur,last.x+(zone.horizontal?edge*direction:0),last.z+(zone.horizontal?0:edge*direction),zone.id,'coin');
 }
-// Northern sports & scenic belt: Basketball Courts -> Lanting Pavilion & Pond -> Volleyball Courts.
-connect(226,-166,'basketball');add(226,-166,'basketball','chance');
-connect(148,-166,'basketball');add(148,-166,'basketball','coin');
-connect(106,-151,'basketball');
-add(106,-151,'basketball','quest',{checkpoint:'basketball'});
-add(86,-151,'basketball','coin');
-add(66,-151,'basketball','chance');
-add(46,-151,'basketball','quest');
-connect(24,-146,'pavilion');
-add(24,-146,'pavilion','quest',{checkpoint:'pavilion'});
-add(2,-146,'pavilion','coin');
-add(-20,-146,'pavilion','destiny');
-add(-38,-146,'pavilion','quest');
-connect(-47,-128,'volleyball');
-add(-47,-128,'volleyball','quest',{checkpoint:'volleyball'});
-add(-47,-104,'volleyball','coin');
-add(-47,-80,'volleyball','chance');
-add(-42,-56,'volleyball','quest');
-// Health & Co-op -> Southwest Gym & Recycling -> Grand Track Finale -> Celebration Plaza.
-addBuilding('health');
-connect(-66,22,'gym');add(-66,22,'gym','destiny');
-connect(-118,66,'gym');add(-118,66,'gym','coin');
-addBuilding('gym');
-addBuilding('recycle');
-connect(-325,130,'track');add(-325,130,'track','coin');
-connect(-358,30,'track');add(-358,30,'track','chance');
-connect(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z,'track');add(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z,'track','chance');
+// Opening straight avenue + Admin building (indices 0..35 keep straight walk + 180-deg U-turn invariants).
+let c=addTile(-68,220,'admin','start');
+c=connectFrom(c,-54,38,'admin');c=addStep(c,-54,38,'admin','coin');
+c=addBuildingFrom(c,'admin');
+// Intersection 1: Courtyard Hub (4, 116) -> 2 branches (Central Teaching vs Front Plaza / Gym & Recycling).
+c=connectFrom(c,4,116,'grade9');
+const j1Idx=addStep(c,4,116,'grade9','junction',{junction:'junc-courtyard'});
+// Branch 1A: Central Teaching Wing (九年級棟 -> 八年中棟 -> 八年南棟 -> back to J1).
+let b1a=addBuildingFrom(j1Idx,'grade9');
+const b1aEntry=points[j1Idx].next;
+b1a=addBuildingFrom(b1a,'grade8mid');
+b1a=addBuildingFrom(b1a,'grade8front');
+b1a=connectFrom(b1a,4,132,'grade8front');
+b1a=addStep(b1a,4,132,'grade8front','coin',{next:j1Idx,completesBranch:{junction:'junc-courtyard',branch:'teaching'}});
+addEdge(b1a,j1Idx);
+// Branch 1B: Front Plaza, Guardhouse overlook, Front Parking, Gym, Recycling & Bronze Statue -> back to J1.
+let b1b=addTile(-6,174,'gym','chance');addEdge(j1Idx,b1b);
+const b1bEntry=b1b;
+b1b=addStep(b1b,-36,174,'gym','coin');
+b1b=addStep(b1b,-76,174,'gym','quest');
+b1b=addStep(b1b,-118,174,'gym','destiny');
+b1b=addStep(b1b,-164,174,'gym','coin');
+b1b=connectFrom(b1b,-168,116,'gym');b1b=addStep(b1b,-168,116,'gym','coin');
+b1b=addBuildingFrom(b1b,'gym');
+b1b=addBuildingFrom(b1b,'recycle');
+b1b=connectFrom(b1b,-248,114,'recycle');b1b=addStep(b1b,-248,114,'recycle','coin');
+b1b=connectFrom(b1b,-164,108,'gym');b1b=addStep(b1b,-164,108,'gym','chance');
+b1b=connectFrom(b1b,-116,108,'gym');b1b=addStep(b1b,-116,108,'gym','coin');
+b1b=connectFrom(b1b,-72,112,'admin');b1b=addStep(b1b,-72,112,'admin','quest');
+b1b=connectFrom(b1b,-18,116,'admin');b1b=addStep(b1b,-18,116,'admin','coin',{next:j1Idx,completesBranch:{junction:'junc-courtyard',branch:'front-gym'}});
+addEdge(b1b,j1Idx);
+// Exit from J1 -> East Drive past Scooter & Bike Parks -> Art -> Tech -> Multi (past East Parking) -> New7 -> Sports Belt -> J2.
+let east=addTile(18,184,'art','coin');addEdge(j1Idx,east);
+const j1Exit=east;
+east=addStep(east,54,184,'art','chance');
+east=addStep(east,96,184,'art','coin');
+east=addStep(east,148,184,'art','quest');
+east=addStep(east,150,152,'art','coin');
+east=addBuildingFrom(east,'art');
+east=addBuildingFrom(east,'tech');
+east=addBuildingFrom(east,'multi');
+east=addBuildingFrom(east,'new7');
+east=connectFrom(east,226,-166,'basketball');east=addStep(east,226,-166,'basketball','chance');
+east=connectFrom(east,148,-166,'basketball');east=addStep(east,148,-166,'basketball','coin');
+east=connectFrom(east,106,-151,'basketball');
+east=addStep(east,106,-151,'basketball','quest',{checkpoint:'basketball'});
+east=addStep(east,86,-151,'basketball','coin');
+east=addStep(east,66,-151,'basketball','chance');
+east=addStep(east,46,-151,'basketball','quest');
+east=connectFrom(east,24,-146,'pavilion');
+east=addStep(east,24,-146,'pavilion','quest',{checkpoint:'pavilion'});
+east=addStep(east,2,-146,'pavilion','coin');
+east=addStep(east,-20,-146,'pavilion','destiny');
+east=addStep(east,-38,-146,'pavilion','quest');
+east=connectFrom(east,-47,-128,'volleyball');
+east=addStep(east,-47,-128,'volleyball','quest',{checkpoint:'volleyball'});
+east=addStep(east,-47,-104,'volleyball','coin');
+east=addStep(east,-47,-80,'volleyball','chance');
+east=addStep(east,-42,-58,'volleyball','quest');
+// Intersection 2: North Sports Hub (-46, -42) -> 2 branches (Health/Co-op vs Track 49-tile loop & Podium).
+const j2Idx=addStep(east,-46,-42,'health','junction',{junction:'junc-sports'});
+// Branch 2A: Health & Co-op Wing -> back to J2.
+let b2a=addBuildingFrom(j2Idx,'health');
+const b2aEntry=points[j2Idx].next;
+b2a=connectFrom(b2a,-12,-24,'health');
+b2a=addStep(b2a,-12,-24,'health','coin');
+b2a=addStep(b2a,-32,-34,'health','chance',{next:j2Idx,completesBranch:{junction:'junc-sports',branch:'health'}});
+addEdge(b2a,j2Idx);
+// Branch 2B: Stadium Track 49 tiles counter-clockwise from East gate -> back to J2.
+let b2bGate=addTile(-58,-54,'track','chance');addEdge(j2Idx,b2bGate);
+const b2bEntry=b2bGate;
 export const TRACK_START=points.length;
 for(let i=0;i<=48;i++){
- const a=Math.PI+i/48*Math.PI*2;
+ const a=-i/48*Math.PI*2;
  const x=STADIUM.x+Math.cos(a)*(STADIUM.straight+STADIUM.radius),z=STADIUM.z+Math.sin(a)*STADIUM.radius;
- add(x,z,'track',i%12===0?'quest':undefined,i===0?{checkpoint:'track'}:{});
+ const tIdx=addTile(x,z,'track',i%12===0?'quest':undefined,i===0?{checkpoint:'track'}:{});
+ if(i===0)linkSeq(b2bGate,tIdx);
+ else linkSeq(tIdx-1,tIdx);
 }
 export const TRACK_END=points.length-1;
-connect(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z+22,'track');add(STADIUM.x-STADIUM.straight-STADIUM.radius-10,STADIUM.z+22,'track','coin');
-connect(STADIUM.x-80,70,'track');add(STADIUM.x-80,70,'track','finish');
+const b2bBack=addStep(TRACK_END,-56,-60,'track','coin',{next:j2Idx,completesBranch:{junction:'junc-sports',branch:'track'}});
+addEdge(b2bBack,j2Idx);
+// Finale Exit from J2 -> Central Meadow to Celebration Plaza in front of 司令台 & Statue.
+let fin=addTile(-66,-12,'track','chance');addEdge(j2Idx,fin);
+const j2Exit=fin;
+fin=connectFrom(fin,-106,48,'track');
+fin=addStep(fin,-106,48,'track','coin');
+const finIdx=addStep(fin,-118,56,'track','finish');
+points[j1Idx].defaultNext=b1aEntry;
+points[j2Idx].defaultNext=b2aEntry;
+export const JUNCTIONS=[
+ {
+  id:'junc-courtyard',
+  name:'中庭校園交叉口',
+  tileIndex:j1Idx,
+  x:points[j1Idx].x,
+  z:points[j1Idx].z,
+  exitIndex:j1Exit,
+  branches:[
+   {id:'teaching',label:'🏫 中央教學棟線',subtitle:'九年級棟 → 八年中棟 → 八年南棟（回到此交叉口）',entryIndex:b1aEntry,zones:['grade9','grade8mid','grade8front']},
+   {id:'front-gym',label:'🏛️ 警衛室・前庭・活動中心線',subtitle:'前庭停車場 → 活動中心 → 資源回收室 → 銅像廣場（回到此交叉口）',entryIndex:b1bEntry,zones:['gym','recycle']}
+  ]
+ },
+ {
+  id:'junc-sports',
+  name:'北側運動交叉口',
+  tileIndex:j2Idx,
+  x:points[j2Idx].x,
+  z:points[j2Idx].z,
+  exitIndex:j2Exit,
+  branches:[
+   {id:'health',label:'🏥 健康中心・合作社線',subtitle:'健康中心 → 員生合作社（回到此交叉口）',entryIndex:b2aEntry,zones:['health']},
+   {id:'track',label:'🏟️ 操場完整一圈・司令台線',subtitle:'49 格標準操場跑道＋司令台（回到此交叉口）',entryIndex:b2bEntry,zones:['track']}
+  ]
+ }
+];
+export const JUNCTION_MAP=Object.fromEntries(JUNCTIONS.map(j=>[j.id,j]));
+export const ROUTE_EDGES=edges;
 export const ROUTE=points.map((p,i)=>({...p,index:i}));
 export const AVATARS=[{name:'溪羽',heroId:'basketball-ace',color:'#f47a48'},{name:'崁迅',heroId:'track-sprinter',color:'#5aafcf'},{name:'桃樂',heroId:'street-dancer',color:'#c18ae2'},{name:'嵙森',heroId:'nature-researcher',color:'#74b879'}];
-export const TILE_LABELS={start:'啟程',coin:'補給',chance:'機會',destiny:'命運',quest:'行動',room:'教室土地',finish:'慶典'};
+export const TILE_LABELS={start:'啟程',coin:'補給',chance:'機會',destiny:'命運',quest:'行動',room:'教室土地',junction:'交叉口',finish:'慶典'};
 export const DECORATIONS=[{id:'garden',name:'花園小天地',description:'花盆、綠樹與休憩座椅',color:'#75b583'},{id:'library',name:'閱讀分享角',description:'書架、閱讀桌與知識看板',color:'#679fc5'},{id:'studio',name:'創作夢工坊',description:'畫架、展示臺與彩色裝飾',color:'#b38ace'}];

@@ -1,6 +1,6 @@
 import LEGACY_V2 from './legacy-route-v2.json' with {type:'json'};
 import LEGACY_V3 from './legacy-route-v3.json' with {type:'json'};
-import {ROUTE,TRACK_START,TRACK_END,ZONE_MAP} from './data.js';
+import {ROUTE,TRACK_START,TRACK_END,ZONE_MAP,JUNCTIONS} from './data.js';
 import {restore} from './engine.js';
 
 const roomPositions=new Map(ROUTE.flatMap((t,i)=>t.roomId?[[t.roomId,i]]:[]));
@@ -41,7 +41,8 @@ function migrate(raw,version,legacy){
   if(current.position===legacy.length-1&&!['end','finished'].includes(old.phase))return null;
   if(old.phase==='finished'&&!old.players.every(p=>p.position===legacy.length-1))return null;
 
-  const candidate={...old,version:4,...(version===2?{diceCount:1,diceValues:[old.dice]}:{}),players:old.players.map(p=>({...p,position:mapPosition(p.position,legacy),visited:p.position===legacy.length-1?Object.keys(ZONE_MAP):p.visited}))};
+  const allBranches=Object.fromEntries(JUNCTIONS.map(j=>[j.id,j.branches.map(b=>b.id)]));
+  const candidate={...old,version:4,...(version===2?{diceCount:1,diceValues:[old.dice]}:{}),players:old.players.map(p=>({...p,position:mapPosition(p.position,legacy),visited:p.position===legacy.length-1?Object.keys(ZONE_MAP):p.visited,completedBranches:p.position===legacy.length-1?allBranches:{},activeBranch:null}))};
   // Full restore validates dice, pending events, permits, properties, history and questions.
   // Keep those values until validation succeeds so invalid data cannot be hidden.
   const valid=restore(JSON.stringify(candidate));

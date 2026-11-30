@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {ROOMS,ROOM_MAP,ROUTE,ZONES,TRACK_START,TRACK_END} from '../src/data.js';
-import {createGame,roll,advance,answerRoom,buyRoom,decorateRoom,endTurn,resolveEvent,restore,SAVE_KEY} from '../src/engine.js';
+import {createGame,roll,advance,chooseBranch,getAvailableBranches,answerRoom,buyRoom,decorateRoom,endTurn,resolveEvent,restore,SAVE_KEY} from '../src/engine.js';
 import * as engine from '../src/engine.js';
 function land(g,id){const index=ROUTE.findIndex(t=>t.roomId===id);g.players[g.current].position=index-1;roll(g,1);while(g.phase==='moving')advance(g);return index;}
 test('all 95 source spaces become distinct purchasable classroom tiles',()=>{
@@ -39,7 +39,7 @@ test('visitor fee is capped to available coins and never creates debt',()=>{
  g.players[1].coins=0;land(g,id);assert.equal(g.phase,'end');assert.ok(g.players[1].coins>=0);assert.equal(g.properties[id].owner,0);
 });
 test('all players finish after every district and full track lap',()=>{
- const g=createGame(2);let turn=0;while(g.phase!=='finished'&&turn++<700){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
+ const g=createGame(2);let turn=0;while(g.phase!=='finished'&&turn++<1500){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='branch'){chooseBranch(g,getAvailableBranches(g)[0].id);continue;}if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
  assert.equal(g.phase,'finished');for(const p of g.players){assert.equal(p.position,ROUTE.length-1);assert.equal(p.visited.length,ZONES.length);assert.equal(p.trackComplete,true);}
 });
 

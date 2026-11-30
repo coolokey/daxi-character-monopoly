@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
+import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,ROUTE_EDGES,JUNCTIONS,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
 import {createCharacter,animateCharacter,HEROES} from './characters.js';
 import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput,routeHeading,createFollowRig,snapFollowRig,stepFollowRig} from './camera-controls.js';
 import {createRoomBuilding} from './buildings.js';
@@ -128,6 +128,72 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   box(world,['#ee5e53','#ffca4f','#3bb5b1'][f],fx+1.3,12.9,fz,2.4,1.3,.12);
  }
  const platSign=sign('司令台','校園升旗與典禮廣場','#8a5749',19);platSign.position.set(plat.x,13.5,plat.z);world.add(platSign);
+ // Facility 1: 警衛室 (Main Gate East Guardhouse + barrier gate)
+ const gh=CAMPUS_LANDMARKS.guardhouse;
+ box(world,'#e9e1cb',gh.x,1.0,gh.z,gh.width,.6,gh.depth);
+ box(world,'#86c1dc',gh.x,3.6,gh.z,10.5,4.8,8.5);
+ box(world,'#f5f9fc',gh.x,3.8,gh.z-4.3,7.2,2.2,.25);
+ box(world,'#c95c4b',gh.x,6.5,gh.z,12.5,1.2,10.5);
+ cyl(world,'#e85a4a',gh.x-6.8,2.2,gh.z-4.8,.45,2.4);
+ box(world,'#fff7ec',gh.x-13.5,3.2,gh.z-4.8,13.5,.28,.28);
+ for(let b=-3;b<=0;b++)box(world,'#e85a4a',gh.x-8+b*3.2,3.2,gh.z-4.8,1.5,.32,.32);
+ const ghSign=sign('警衛室','校園安全第一站','#2f6f8e',16);ghSign.position.set(gh.x,10.5,gh.z);world.add(ghSign);
+ // Facility 2: 機車停車棚 (South Scooter Shelter + 8 stylized scooters)
+ const sc=CAMPUS_LANDMARKS.scooterPark;
+ box(world,'#cad4d9',sc.x,.92,sc.z,sc.width,.36,sc.depth);
+ for(let i=-4;i<=4;i++)box(world,'#425c6e',sc.x+i*9.5,3.5,sc.z-5.5,.35,5.0,.35);
+ for(let i=-4;i<=4;i++)box(world,'#425c6e',sc.x+i*9.5,3.2,sc.z+5.5,.35,4.4,.35);
+ const scRoof=box(world,'#67b2d6',sc.x,6.1,sc.z,sc.width+2,.55,sc.depth+1);scRoof.rotation.x=.06;
+ for(let i=0;i<8;i++){
+  const sx=sc.x-33+i*9.4,sz=sc.z;
+  box(world,['#f48668','#60b6d6','#f2c45a','#8cc678','#b194e3'][i%5],sx,1.8,sz,1.8,1.1,4.0);
+  box(world,'#35424d',sx,2.5,sz-1.2,1.6,.5,1.2);
+  box(world,'#dcecf5',sx,2.9,sz-1.5,1.2,1.1,.25);
+ }
+ const scSign=sign('機車停車棚','整齊停放不擋道','#366b85',20);scSign.position.set(sc.x,10.5,sc.z);world.add(scSign);
+ // Facility 3: 學生腳踏車停車棚 + 電箱 (SE corner shelter + 10 bikes + electrical cabinet)
+ const bk=CAMPUS_LANDMARKS.bikePark;
+ box(world,'#d0d8dd',bk.x,.92,bk.z,bk.width,.36,bk.depth);
+ for(const dz of [-10,10]){
+  box(world,'#5caad1',bk.x,5.7,bk.z+dz,bk.width-2,.5,11);
+  for(let p=-2;p<=2;p++)box(world,'#445f72',bk.x+p*9.5,3.3,bk.z+dz,.35,4.6,.35);
+  box(world,'#6f818d',bk.x,1.5,bk.z+dz,bk.width-6,.22,.22);
+  for(let i=0;i<5;i++){
+   const bx=bk.x-15+i*7.5,bz=bk.z+dz,col=['#ff8364','#59b4e3','#7ec97f','#f6c24c','#c18be0'][(i+ (dz>0?2:0))%5];
+   cyl(world,'#34424c',bx,1.65,bz-1.4,.65,.22);cyl(world,'#34424c',bx,1.65,bz+1.4,.65,.22);
+   box(world,col,bx,2.2,bz,.35,1.1,2.6);
+  }
+ }
+ box(world,'#d94f47',bk.x,3.0,bk.z+22,9.5,4.2,5.5);box(world,'#ffcf48',bk.x,3.3,bk.z+19.1,2.2,2.2,.25);
+ const bkSign=sign('學生腳踏車停車棚','安全上鎖・小心電箱','#3b6e88',21);bkSign.position.set(bk.x,10.8,bk.z);world.add(bkSign);
+ // Facility 4: 東側停車場 (Courtyard Parking Lot beside 綜合大樓)
+ const ep=CAMPUS_LANDMARKS.eastParking;
+ box(world,'#677685',ep.x,.92,ep.z,ep.width,.32,ep.depth);
+ box(world,'#ffffff',ep.x,1.1,ep.z,ep.width-2,.04,.35);
+ for(let i=0;i<5;i++){
+  const cz=ep.z-16+i*8,col=['#ffffff','#7fbce0','#f2a359','#e86f68','#9bc885'][i];
+  box(world,'#e9f1f5',ep.x,1.12,cz+3.8,ep.width-4,.04,.22);
+  const side=i%2===0?-6.5:6.5;
+  box(world,col,ep.x+side,2.0,cz,8.2,1.6,4.2);box(world,'#dbeaf4',ep.x+side,3.0,cz,4.6,1.1,3.6);
+ }
+ const epSign=sign('停車場','禮讓行人慢行','#475d72',18);epSign.position.set(ep.x,9.5,ep.z);world.add(epSign);
+ // Facility 5: 前庭停車場 (Front Plaza Parking between Admin & Activity Center)
+ const fp=CAMPUS_LANDMARKS.frontParking;
+ box(world,'#7f8c96',fp.x,.92,fp.z,fp.width,.32,fp.depth);
+ for(let i=0;i<4;i++){
+  const cx=fp.x-13.5+i*9,col=['#f7f9fa','#6cb2d8','#f49d56','#87c47a'][i];
+  box(world,'#eef4f8',cx+4.5,1.1,fp.z,.25,.04,fp.depth-4);
+  box(world,col,cx,2.0,fp.z-4,4.4,1.6,8.2);box(world,'#dcebf5',cx,3.0,fp.z-4,3.8,1.1,4.6);
+ }
+ const fpSign=sign('前庭停車場','接送安全不併排','#475d72',18);fpSign.position.set(fp.x,9.5,fp.z);world.add(fpSign);
+ // Facility 6: 紀念銅像廣場 (Bronze Statue Plaza west of Admin)
+ const st=CAMPUS_LANDMARKS.statuePlaza;
+ box(world,'#e4dcc8',st.x,.95,st.z,st.width,.42,st.depth);
+ box(world,'#c8bda6',st.x,1.6,st.z,9.5,1.2,9.5);
+ cyl(world,'#9c9382',st.x,3.4,st.z,2.8,2.6);
+ cyl(world,'#574637',st.x,6.2,st.z,1.1,3.2);ball(world,'#574637',st.x,8.3,st.z,1.05);
+ for(const sx of [-1,1])for(const sz of [-1,1])tree(world,st.x+sx*7.8,st.z+sz*7.8,'#4f9b73',.62);
+ const stSign=sign('紀念銅像廣場','前庭休憩小公園','#5d5347',17);stSign.position.set(st.x,12.2,st.z);world.add(stSign);
  const clickable=[],roomGroups={},decorationGroups={},districtSigns=[];
  // Room parcels sit alongside the walking road; buildings keep their authored scale.
  for(const z of ZONES.filter(z=>z.building)){
@@ -141,19 +207,31 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
    for(const side of [-1,1]){cyl(rg,z.color,side*(r.lotWidth/2-.3),.65,r.lotDepth/2-.2,.22,.8);ball(rg,side<0?'#ffbf76':'#f5a4c1',side*(r.lotWidth/2-.3),1.15,r.lotDepth/2-.2,.38);}
   }
  }
- // One instanced road mesh follows every consecutive route segment, including row turns.
- const street=new T.InstancedMesh(new T.BoxGeometry(1,1,1),material('#526780'),ROUTE.length-1),matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(),position=new T.Vector3();
- for(let i=1;i<ROUTE.length;i++){const a=ROUTE[i-1],b=ROUTE[i],dx=b.x-a.x,dz=b.z-a.z;position.set((a.x+b.x)/2,.97,(a.z+b.z)/2);rotation.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(dx,dz));scale.set(6.2,.16,Math.hypot(dx,dz)+.45);matrix.compose(position,rotation,scale);street.setMatrixAt(i-1,matrix);}street.receiveShadow=true;world.add(street);
- const tileMats={};function outdoorMat(type){if(tileMats[type])return tileMats[type];const tex=canvasTexture((ctx,w,h)=>{const colors={chance:'#ffb82e',destiny:'#9568e8',quest:'#26bdd7',coin:'#f6d34f',finish:'#ff8e73',start:'#219c9b'};ctx.fillStyle=colors[type]||colors.coin;ctx.fillRect(0,0,w,h);ctx.strokeStyle='#fff6d7';ctx.lineWidth=18;ctx.strokeRect(30,30,w-60,h-60);ctx.fillStyle='#fff9e9';ctx.textAlign='center';ctx.font='900 150px sans-serif';ctx.fillText({chance:'?',destiny:'!',quest:'♥',coin:'＄',finish:'★',start:'GO'}[type]||'·',w/2,190);},256,256);return tileMats[type]=new T.MeshStandardMaterial({map:tex,roughness:.8});}
- for(const p of ROUTE){if(p.roomId)continue;const m=new T.Mesh(boxGeo,outdoorMat(p.type));m.position.set(p.x,1.35,p.z);m.scale.set(4.8,.6,4.8);m.receiveShadow=true;world.add(m);}
- const routeLine=line(world,ROUTE.map(p=>({x:p.x,z:p.z,y:1.17})),'#ffe5a7',.2);
+ // Instanced road segments & center guide lines follow the true branching ROUTE_EDGES graph.
+ const street=new T.InstancedMesh(new T.BoxGeometry(1,1,1),material('#526780'),ROUTE_EDGES.length),lineMesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),material('#ffe5a7'),ROUTE_EDGES.length),matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(),position=new T.Vector3();
+ for(let k=0;k<ROUTE_EDGES.length;k++){
+  const [ia,ib]=ROUTE_EDGES[k],a=ROUTE[ia],b=ROUTE[ib],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+  rotation.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(dx,dz));
+  position.set((a.x+b.x)/2,.97,(a.z+b.z)/2);scale.set(6.2,.16,len+.45);matrix.compose(position,rotation,scale);street.setMatrixAt(k,matrix);
+  position.set((a.x+b.x)/2,1.13,(a.z+b.z)/2);scale.set(.42,.12,len);matrix.compose(position,rotation,scale);lineMesh.setMatrixAt(k,matrix);
+ }
+ street.receiveShadow=true;world.add(street,lineMesh);
+ const edgeSet=new Set(ROUTE_EDGES.flatMap(([a,b])=>[`${a}:${b}`,`${b}:${a}`]));
+ const tileMats={};function outdoorMat(type){if(tileMats[type])return tileMats[type];const tex=canvasTexture((ctx,w,h)=>{const colors={chance:'#ffb82e',destiny:'#9568e8',quest:'#26bdd7',coin:'#f6d34f',junction:'#f08b36',finish:'#ff8e73',start:'#219c9b'};ctx.fillStyle=colors[type]||colors.coin;ctx.fillRect(0,0,w,h);ctx.strokeStyle='#fff6d7';ctx.lineWidth=18;ctx.strokeRect(30,30,w-60,h-60);ctx.fillStyle='#fff9e9';ctx.textAlign='center';ctx.font='900 140px sans-serif';ctx.fillText({chance:'?',destiny:'!',quest:'♥',coin:'＄',junction:'⇄',finish:'★',start:'GO'}[type]||'·',w/2,188);},256,256);return tileMats[type]=new T.MeshStandardMaterial({map:tex,roughness:.8});}
+ for(const p of ROUTE){if(p.roomId)continue;const m=new T.Mesh(boxGeo,outdoorMat(p.type));m.position.set(p.x,1.35,p.z);m.scale.set(p.type==='junction'?5.4:4.8,.6,p.type==='junction'?5.4:4.8);m.receiveShadow=true;world.add(m);}
+ for(const j of JUNCTIONS){
+  cyl(world,'#f0b33b',j.x+4.2,4.4,j.z+4.2,.32,6.4);ball(world,'#ffe27a',j.x+4.2,7.8,j.z+4.2,.68);
+  const arrowA=box(world,'#ffd247',j.x+4.2,6.4,j.z+4.2,4.2,.95,.45);arrowA.rotation.y=.55;
+  const arrowB=box(world,'#54cbe9',j.x+4.2,5.1,j.z+4.2,4.2,.95,.45);arrowB.rotation.y=-.55;
+  const js=sign(j.name,'選一條路出發，回來走另一條','#a65319',23);js.position.set(j.x,12.5,j.z);world.add(js);
+ }
  // Native-themed perimeter scenery: large palms, garden shrubs, fences and festive pennants.
  for(let i=0;i<52;i++){const x=-250+(i%26)*18,z=i<26?-153:178;tree(scenery,x,z,i%3===0?'#7ab887':'#5b9d78',.7+(i%4)*.17);}
  for(let i=0;i<18;i++)tree(scenery,-265, -135+i*18,'#659f79',.8);
  for(let i=0;i<16;i++)tree(scenery,205,-135+i*20,'#6aad83',.8);
  for(let i=0;i<13;i++){const x=-239+i*13;box(scenery,'#cfb99a',x,2,-142,11,.9,.55);cyl(scenery,'#a87f5e',x,2,-142,.3,4);}
  for(let i=0;i<8;i++)tree(scenery,-75+i*13,113,'#6fb38a',.7);
- const decorations=[{x:STADIUM.x-106*S,z:STADIUM.z,name:'冰雪彎道',color:'#9bdcea'},{x:STADIUM.x,z:STADIUM.z-62*S,name:'叢林接力',color:'#81b879'},{x:STADIUM.x+106*S,z:STADIUM.z,name:'太空補給',color:'#a6a4df'},{x:STADIUM.x,z:STADIUM.z+62*S,name:'海洋加油',color:'#78c9c4'}];
+ const decorations=[{x:STADIUM.x-106*S,z:STADIUM.z,name:'冰雪彎道',color:'#9bdcea'},{x:STADIUM.x,z:STADIUM.z-62*S,name:'叢林接力',color:'#81b879'},{x:STADIUM.x+92*S,z:STADIUM.z-42*S,name:'太空補給',color:'#a6a4df'},{x:STADIUM.x,z:STADIUM.z+62*S,name:'海洋加油',color:'#78c9c4'}];
  decorations.forEach((d,i)=>{const s=sign(d.name,'每一份努力都值得',ZONE_MAP.track.dark,24);s.position.set(d.x,9,d.z);world.add(s);if(i===0){for(let j=-1;j<=1;j++){ball(world,'#e9f7fc',d.x+j*4,2,d.z,2);cone(world,'#c5e8f0',d.x+j*4,5,d.z,1.5,4);}}else if(i===1){for(let j=-1;j<=1;j++)tree(world,d.x+j*5,d.z,'#7eae61',.7);}else if(i===2){cyl(world,'#dbe9f6',d.x,4,d.z,2,7);cone(world,'#ea9a85',d.x,9,d.z,2.3,3);ball(world,'#8f89ce',d.x+5,7,d.z,1.6);}else{ball(world,'#bf93b7',d.x,3,d.z,2.5);for(let j=0;j<8;j++){const a=j/8*Math.PI*2;ball(world,'#bf93b7',d.x+Math.cos(a)*3,1,d.z+Math.sin(a)*3,1);}}});
  const campusScenery=addCampusScenery(world,clickable);
  const campusEnv=addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,sceneryPlacements:campusScenery.placements});
@@ -183,7 +261,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   tokens.forEach((token,i)=>{const p=currentGame.players[i],at=ROUTE[p.position],off=tokenOffset(i),tx=at.x+off,tz=at.z+off;
    const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});
    if(p.position!==m.routeIndex){
-    if(settings.reduced||Math.abs(p.position-m.routeIndex)!==1){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;m.routeIndex=p.position;}
+    if(settings.reduced||!edgeSet.has(`${m.routeIndex}:${p.position}`)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;m.routeIndex=p.position;}
     else{m.fromX=token.position.x;m.fromZ=token.position.z;m.toX=tx;m.toZ=tz;m.elapsed=0;m.duration=STEP_MS;m.routeIndex=p.position;}
    }else if(Math.hypot(tx-m.toX,tz-m.toZ)>.01){
     if(settings.reduced||(i===active&&alignCamera)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;}

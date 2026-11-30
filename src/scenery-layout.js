@@ -1,10 +1,10 @@
-import {ROUTE,PARCEL_BOUNDS,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE} from './data.js';
+import {ROUTE,ROUTE_EDGES,PARCEL_BOUNDS,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE} from './data.js';
 
 const SCALE=MAP_SCALE/1.8,ROAD_CLEARANCE=4.1;
 const WORLD={x0:-430,x1:360,z0:-255,z1:280};
 const start=ROUTE[0];
 const rect=(x,z,width,depth)=>({x0:x-width/2,x1:x+width/2,z0:z-depth/2,z1:z+depth/2});
-const roads=ROUTE.slice(1).map((b,i)=>{const a=ROUTE[i];return{a,b,x0:Math.min(a.x,b.x)-ROAD_CLEARANCE,x1:Math.max(a.x,b.x)+ROAD_CLEARANCE,z0:Math.min(a.z,b.z)-ROAD_CLEARANCE,z1:Math.max(a.z,b.z)+ROAD_CLEARANCE};});
+const roads=ROUTE_EDGES.map(([ia,ib])=>{const a=ROUTE[ia],b=ROUTE[ib];return{a,b,x0:Math.min(a.x,b.x)-ROAD_CLEARANCE,x1:Math.max(a.x,b.x)+ROAD_CLEARANCE,z0:Math.min(a.z,b.z)-ROAD_CLEARANCE,z1:Math.max(a.z,b.z)+ROAD_CLEARANCE};});
 
 // Existing campus surfaces and fixed scenery stay available for their original use.
 const reserved=[
@@ -14,10 +14,16 @@ const reserved=[
  rect(CAMPUS_LANDMARKS.pavilion.x,CAMPUS_LANDMARKS.pavilion.z,CAMPUS_LANDMARKS.pavilion.width+4,CAMPUS_LANDMARKS.pavilion.depth+4),
  rect(CAMPUS_LANDMARKS.volleyball.x,CAMPUS_LANDMARKS.volleyball.z,CAMPUS_LANDMARKS.volleyball.width+4,CAMPUS_LANDMARKS.volleyball.depth+4),
  rect(CAMPUS_LANDMARKS.platform.x+4,CAMPUS_LANDMARKS.platform.z,CAMPUS_LANDMARKS.platform.width+14,CAMPUS_LANDMARKS.platform.depth+4),
+ rect(CAMPUS_LANDMARKS.guardhouse.x,CAMPUS_LANDMARKS.guardhouse.z,CAMPUS_LANDMARKS.guardhouse.width+6,CAMPUS_LANDMARKS.guardhouse.depth+6),
+ rect(CAMPUS_LANDMARKS.scooterPark.x,CAMPUS_LANDMARKS.scooterPark.z,CAMPUS_LANDMARKS.scooterPark.width+6,CAMPUS_LANDMARKS.scooterPark.depth+6),
+ rect(CAMPUS_LANDMARKS.bikePark.x,CAMPUS_LANDMARKS.bikePark.z+4,CAMPUS_LANDMARKS.bikePark.width+6,CAMPUS_LANDMARKS.bikePark.depth+14),
+ rect(CAMPUS_LANDMARKS.eastParking.x,CAMPUS_LANDMARKS.eastParking.z,CAMPUS_LANDMARKS.eastParking.width+6,CAMPUS_LANDMARKS.eastParking.depth+6),
+ rect(CAMPUS_LANDMARKS.frontParking.x,CAMPUS_LANDMARKS.frontParking.z,CAMPUS_LANDMARKS.frontParking.width+6,CAMPUS_LANDMARKS.frontParking.depth+6),
+ rect(CAMPUS_LANDMARKS.statuePlaza.x,CAMPUS_LANDMARKS.statuePlaza.z,CAMPUS_LANDMARKS.statuePlaza.width+6,CAMPUS_LANDMARKS.statuePlaza.depth+6),
  ...[-1,1].map(side=>rect(start.x+side*13*SCALE,151*SCALE,8,8)),
  rect(STADIUM.x-106*SCALE,STADIUM.z,19,16),
  rect(STADIUM.x,STADIUM.z-62*SCALE,23,18),
- rect(STADIUM.x+106*SCALE,STADIUM.z,19,16),
+ rect(STADIUM.x+92*SCALE,STADIUM.z-42*SCALE,19,16),
  rect(STADIUM.x,STADIUM.z+62*SCALE,19,18),
 ];
 for(let i=0;i<52;i++)reserved.push(rect((-250+i%26*18)*SCALE,(i<26?-153:178)*SCALE,12,12));

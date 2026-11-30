@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ROUTE, PARCEL_BOUNDS, STADIUM, CAMPUS_LANDMARKS, MAP_SCALE } from '../src/data.js';
+import { ROUTE, ROUTE_EDGES, PARCEL_BOUNDS, STADIUM, CAMPUS_LANDMARKS, MAP_SCALE } from '../src/data.js';
 import { SCENERY_TYPES } from '../src/scenery-props.js';
 import { getSceneryPlacements } from '../src/scenery-layout.js';
 import {
@@ -62,8 +62,8 @@ test('deterministic floral meadow covers all 8 colors and 3 species while cleari
     for (const s of sceneryPlacements) {
       assert.ok(Math.hypot(f.x - s.x, f.z - s.z) >= 4.2, `Flower too close to scenery ${s.id}`);
     }
-    for (let i = 1; i < ROUTE.length; i++) {
-      assert.ok(distToSeg(f.x, f.z, ROUTE[i - 1], ROUTE[i]) >= 4.8, `Flower too close to route segment ${i}`);
+    for (const [ia, ib] of ROUTE_EDGES) {
+      assert.ok(distToSeg(f.x, f.z, ROUTE[ia], ROUTE[ib]) >= 4.8, `Flower too close to route edge ${ia}->${ib}`);
     }
   }
 });

@@ -13,8 +13,10 @@ export function cameraPose(state,subject,heading){
 export function routeHeading(route,index){
  if(!Array.isArray(route)||!route.length)return 0;
  const i=clamp(Math.trunc(index||0),0,route.length-1);
- if(i+1<route.length){const dx=route[i+1].x-route[i].x,dz=route[i+1].z-route[i].z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
- if(i>0){const dx=route[i].x-route[i-1].x,dz=route[i].z-route[i-1].z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
+ const curr=route[i];
+ const nextIdx=curr.next!==undefined?curr.next:(curr.defaultNext!==undefined?curr.defaultNext:(i+1<route.length?i+1:undefined));
+ if(nextIdx!==undefined&&route[nextIdx]){const dx=route[nextIdx].x-curr.x,dz=route[nextIdx].z-curr.z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
+ if(i>0){const dx=curr.x-route[i-1].x,dz=curr.z-route[i-1].z;if(Math.hypot(dx,dz)>=.1)return Math.atan2(dx,dz);}
  return 0;
 }
 export const createFollowRig=(subject={x:0,y:0,z:0},heading=0)=>({subject:{x:subject.x,y:subject.y,z:subject.z},heading:Number.isFinite(heading)?heading:0,initialized:false});

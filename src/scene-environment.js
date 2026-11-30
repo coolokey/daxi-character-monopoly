@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {curvedTube,organicCrown} from './model-shapes.js';
-import {CAMPUS_LANDMARKS} from './data.js';
+import {CAMPUS_LANDMARKS,ROUTE_EDGES} from './data.js';
 import {addCampusFlowers} from './campus-flowers.js';
 
 export function createLawnTexture(){
@@ -142,7 +142,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
  }
 
  // 6. Deterministic Clearance Checker for Street Lamps, Trees & Flowering Shrubs
- const roadSegs=ROUTE.slice(1).map((b,i)=>({a:ROUTE[i],b}));
+ const roadSegs=ROUTE_EDGES.map(([ia,ib])=>({a:ROUTE[ia],b:ROUTE[ib]}));
  const reservedBoxes=[
   {x:-65*S,z:145*S,hw:182*S,hd:12*S},
   {x:88*S,z:20*S,hw:12*S,hd:138*S},
@@ -150,6 +150,12 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   {x:CAMPUS_LANDMARKS.pavilion.x,z:CAMPUS_LANDMARKS.pavilion.z,hw:CAMPUS_LANDMARKS.pavilion.width/2+3,hd:CAMPUS_LANDMARKS.pavilion.depth/2+3},
   {x:CAMPUS_LANDMARKS.volleyball.x,z:CAMPUS_LANDMARKS.volleyball.z,hw:CAMPUS_LANDMARKS.volleyball.width/2+3,hd:CAMPUS_LANDMARKS.volleyball.depth/2+3},
   {x:CAMPUS_LANDMARKS.platform.x+4,z:CAMPUS_LANDMARKS.platform.z,hw:CAMPUS_LANDMARKS.platform.width/2+8,hd:CAMPUS_LANDMARKS.platform.depth/2+3},
+  {x:CAMPUS_LANDMARKS.guardhouse.x,z:CAMPUS_LANDMARKS.guardhouse.z,hw:CAMPUS_LANDMARKS.guardhouse.width/2+3,hd:CAMPUS_LANDMARKS.guardhouse.depth/2+3},
+  {x:CAMPUS_LANDMARKS.scooterPark.x,z:CAMPUS_LANDMARKS.scooterPark.z,hw:CAMPUS_LANDMARKS.scooterPark.width/2+3,hd:CAMPUS_LANDMARKS.scooterPark.depth/2+3},
+  {x:CAMPUS_LANDMARKS.bikePark.x,z:CAMPUS_LANDMARKS.bikePark.z+4,hw:CAMPUS_LANDMARKS.bikePark.width/2+3,hd:CAMPUS_LANDMARKS.bikePark.depth/2+8},
+  {x:CAMPUS_LANDMARKS.eastParking.x,z:CAMPUS_LANDMARKS.eastParking.z,hw:CAMPUS_LANDMARKS.eastParking.width/2+3,hd:CAMPUS_LANDMARKS.eastParking.depth/2+3},
+  {x:CAMPUS_LANDMARKS.frontParking.x,z:CAMPUS_LANDMARKS.frontParking.z,hw:CAMPUS_LANDMARKS.frontParking.width/2+3,hd:CAMPUS_LANDMARKS.frontParking.depth/2+3},
+  {x:CAMPUS_LANDMARKS.statuePlaza.x,z:CAMPUS_LANDMARKS.statuePlaza.z,hw:CAMPUS_LANDMARKS.statuePlaza.width/2+3,hd:CAMPUS_LANDMARKS.statuePlaza.depth/2+3},
   {x:ROUTE[0].x,z:ROUTE[0].z,hw:22,hd:22},
  ];
  function isClear(x,z,margin){

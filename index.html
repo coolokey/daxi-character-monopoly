@@ -1,6 +1,22 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#164c48"><meta name="description" content="大溪品德奇旅：2～4 人擲骰走格、機會與命運、特色校舍與操場嘉年華。用幽默與合作，點亮友善校園。"><title>大溪品德奇旅｜校園大富翁</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23164c48'/%3E%3Cpath d='m32 9 6 15 16 1-12 11 4 17-14-9-14 9 4-17L10 25l16-1z' fill='%23ffda78'/%3E%3C/svg%3E"></head>
+<html lang="zh-Hant" class="booting"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#164c48"><meta name="description" content="大溪品德奇旅：2～4 人擲骰走格、機會與命運、特色校舍與操場嘉年華。用幽默與合作，點亮友善校園。"><title>大溪品德奇旅｜校園大富翁</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23164c48'/%3E%3Cpath d='m32 9 6 15 16 1-12 11 4 17-14-9-14 9 4-17L10 25l16-1z' fill='%23ffda78'/%3E%3C/svg%3E">
+ <style>
+  html.booting body,html.loading-scene body{margin:0;background:#123d67}
+  html.booting #app,html.booting #modal,html.booting #toast,html.loading-scene #app,html.loading-scene #modal,html.loading-scene #toast{visibility:hidden}
+  #startup-screen{display:none}
+  html.booting #startup-screen,html.loading-scene #startup-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:linear-gradient(90deg,#0d3462,#174d73);color:#fff;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif}
+  #startup-screen .startup-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.34;pointer-events:none}
+  #startup-screen .startup-card{position:relative;z-index:1;width:min(560px,100%);padding:clamp(26px,6vw,52px);box-sizing:border-box;border:2px solid #ffe8a2;border-radius:28px;background:#0a3155e8;box-shadow:0 18px 60px #061c3b85}
+  #startup-screen .startup-label{color:#ffe89c;font-size:13px;font-weight:800;letter-spacing:.08em}
+  #startup-screen h1{margin:16px 0 12px;color:#fff;font-size:clamp(32px,6vw,52px);line-height:1.23}
+  #startup-screen p{margin:0 0 20px;color:#e0f4f3;font-size:15px;line-height:1.7}
+  #startup-screen .startup-meter{height:8px;overflow:hidden;border-radius:999px;background:#d7e8e77a}
+  #startup-screen .startup-meter::after{content:'';display:block;width:42%;height:100%;border-radius:inherit;background:#ffd36c;animation:startup-progress 1.4s ease-in-out infinite alternate}
+  @keyframes startup-progress{from{transform:translateX(0)}to{transform:translateX(135%)}}
+  @media(prefers-reduced-motion:reduce){#startup-screen .startup-meter::after{animation:none}}
+ </style></head>
 <body>
+ <div id="startup-screen" role="status" aria-live="polite"><img class="startup-art" src="./art/welcome-banner.png" alt=""><div class="startup-card"><span class="startup-label">✦ 大溪國中・校園桌遊嘉年華</span><h1>擲出好運，<br>走出友善校園！</h1><p id="startup-message">正在準備首頁與校園旅程，請稍候⋯⋯</p><div class="startup-meter" aria-hidden="true"></div></div></div>
  <div id="app">
   <header class="topbar">
    <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園嘉年華 · KINDNESS ADVENTURE</small></span></a>

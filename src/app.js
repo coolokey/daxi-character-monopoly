@@ -32,7 +32,7 @@ function getStored(key){try{return localStorage.getItem(key);}catch{return null;
 function putStored(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.45,musicVolume:.4,current:0};
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
-let game=null,scene=null,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
+let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
@@ -159,11 +159,32 @@ modal.addEventListener('close',()=>{lockedModal=false;});
 modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')){e.preventDefault();setup();}});
 modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
 
-try{scene=createScene($('board'),showLand,settings,showAttraction);}catch(error){$('board').hidden=true;$('fallback').hidden=false;console.warn('3D unavailable; accessible route view enabled.',error.message);}
+function initializeScene(){
+ try{
+  scene=createScene($('board'),showLand,settings,showAttraction);
+  render();
+  if(game)scene.setMode('follow',true);
+ }catch(error){
+  scene?.dispose?.();scene=null;sceneUnavailable=true;
+  $('board').hidden=true;$('fallback').hidden=false;updateFallback();
+  console.warn('3D unavailable; accessible route view enabled.',error.message);
+ }finally{
+  sceneLoading=false;
+  document.documentElement.classList.remove('loading-scene');
+ }
+}
+function queueScene(){
+ if(scene||sceneLoading||sceneUnavailable)return;
+ sceneLoading=true;
+ $('startup-message').textContent='正在建立 3D 校園場景，請稍候⋯⋯';
+ document.documentElement.classList.add('loading-scene');
+ requestAnimationFrame(()=>setTimeout(initializeScene,0));
+}
 function updateFallback(){
  if($('fallback').hidden)return;const p=game?.players[game.current];$('route-list').innerHTML=ZONES.map(z=>`<button data-zone="${z.id}" class="${p&&ROUTE[p.position].zone===z.id?'here':''}"><b>${z.theme}</b><br>${z.name}<br>${p?.visited.includes(z.id)?'已到訪':'等待探索'}</button>`).join('');$('route-list').querySelectorAll('button').forEach(b=>b.onclick=()=>showZone(b.dataset.zone));
 }
 function render(){
+ if(game)queueScene();
  const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);renderMinimap(view);
  $('turn-number').textContent=!game?'邀請夥伴，一起出發':game.mode==='practice'?`🎓 單機練習 · 第 ${game.turn} 回合`:game.mode==='battle-realtime'?`⚡ 同步搶地・第 ${game.turn} 步`:game.mode==='battle-turn'?`🌐 輪流對戰・第 ${Math.ceil(game.turn/game.players.length)}/${game.maxTurns} 輪`:`第 ${game.turn} 回合`;
  $('phase-label').textContent=!game?'練習 / 對戰 / 共玩':game.ranked===false?'不計入排行榜':({roll:'準備擲骰',moving:'沿路線前進',branch:'選擇前進路線',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]);
@@ -1001,4 +1022,5 @@ void initOnline().then(async res=>{
  if(!game&&(getProfile()||cloudSaveInfo?.game)&&modal.open&&$('start-game'))setup();
  else if(modal.open&&$('pin-submit-btn')&&isGoogleAuthEnabled()&&!document.querySelector('[data-acct-tab="google"]'))showAccountModal('pin');
 });
-render();setup();
+setup();render();
+document.documentElement.classList.remove('booting');

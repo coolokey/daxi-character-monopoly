@@ -230,6 +230,33 @@ export const JUNCTIONS=[
 export const JUNCTION_MAP=Object.fromEntries(JUNCTIONS.map(j=>[j.id,j]));
 export const ROUTE_EDGES=edges;
 export const ROUTE=points.map((p,i)=>({...p,index:i}));
+function findSafeSpawnIndex(zoneId,fallback=0){
+ const cp=ROUTE.findIndex(p=>p.checkpoint===zoneId&&!p.junction);
+ if(cp>=0)return cp;
+ const first=ROUTE.findIndex(p=>p.zone===zoneId&&!p.junction);
+ return first>=0?first:fallback;
+}
+export const BATTLE_SPAWNS=[
+ {id:'admin',zoneId:'admin',name:'校門口・行政大樓',badge:'🏛️ 校門出發',description:'正門迎賓大道，處室與禮貌情境最豐富',tileIndex:0},
+ {id:'art-multi',zoneId:'art',name:'藝術館・中庭廣場',badge:'🎨 藝術中庭',description:'東側大道起點，直通科技館與圖書室',tileIndex:findSafeSpawnIndex('art',10)},
+ {id:'new7',zoneId:'new7',name:'七年級新大樓',badge:'🏫 七年級新大樓',description:'教室密度超高，搶地布置衝分首選',tileIndex:findSafeSpawnIndex('new7',200)},
+ {id:'basketball',zoneId:'basketball',name:'熱血籃球場群',badge:'🏀 籃球場群',description:'東北運動景觀帶，機會補給一路拿',tileIndex:findSafeSpawnIndex('basketball',260)},
+ {id:'health',zoneId:'health',name:'健康中心・合作社',badge:'🏥 合作社補給',description:'開局鄰近合作社，買道具買地標享優惠',tileIndex:findSafeSpawnIndex('health',300)},
+ {id:'track',zoneId:'track',name:'西側操場跑道',badge:'🏟️ 操場起跑線',description:'標準運動跑道起跑線，行動星加速累績',tileIndex:TRACK_START},
+];
+export function pickBattleSpawn(seatIndex=0,seedOffset=0){
+ const idx=Math.max(0,Number(seatIndex)||0);
+ const spawn=BATTLE_SPAWNS[(idx+Math.max(0,Number(seedOffset)||0))%BATTLE_SPAWNS.length];
+ const stagger=Math.floor(idx/BATTLE_SPAWNS.length);
+ let tileIndex=spawn.tileIndex;
+ for(let step=0;step<stagger;step++){
+  const cur=ROUTE[tileIndex];
+  const next=cur?.next!==undefined?cur.next:(tileIndex+1<ROUTE.length?tileIndex+1:0);
+  if(!ROUTE[next]||ROUTE[next].junction)break;
+  tileIndex=next;
+ }
+ return {spawn,tileIndex};
+}
 export const AVATARS=[{name:'溪羽',heroId:'basketball-ace',color:'#f47a48'},{name:'崁迅',heroId:'track-sprinter',color:'#5aafcf'},{name:'桃樂',heroId:'street-dancer',color:'#c18ae2'},{name:'嵙森',heroId:'nature-researcher',color:'#74b879'}];
 export const TILE_LABELS={start:'啟程',coin:'補給',chance:'機會',destiny:'命運',quest:'行動',room:'教室土地',junction:'交叉口',finish:'慶典'};
 export const DECORATIONS=[{id:'garden',name:'花園小天地',description:'花盆、綠樹與休憩座椅',color:'#75b583'},{id:'library',name:'閱讀分享角',description:'書架、閱讀桌與知識看板',color:'#679fc5'},{id:'studio',name:'創作夢工坊',description:'畫架、展示臺與彩色裝飾',color:'#b38ace'}];

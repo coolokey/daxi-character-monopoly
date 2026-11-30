@@ -1,13 +1,85 @@
-import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP} from './data.js';
+import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP,pickBattleSpawn} from './data.js';
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
+function makePlayerState(id,heroId,{name,position=0,coins=600,stars=0,userId=null,classCode=null,spawnId='admin',laps=0,helperCount=0}={}){
+ return {id,heroId,name:name||`玩家 ${id+1}`,position,coins,visited:[],completed:[],stars,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0,completedBranches:{},activeBranch:null,userId,classCode,spawnId,laps,helperCount};
+}
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
- return {version:4,players:heroes.slice(0,count).map((heroId,id)=>({id,heroId,name:`玩家 ${id+1}`,position:0,coins:600,visited:[],completed:[],stars:0,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0,completedBranches:{},activeBranch:null})),current:0,phase:'roll',pendingJunction:null,diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+ return {version:4,players:heroes.slice(0,count).map((heroId,id)=>makePlayerState(id,heroId,{name:`玩家 ${id+1}`,position:0})),current:0,phase:'roll',pendingJunction:null,diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+}
+export function createPracticeGame(heroId=HERO_IDS[0]){
+ const cleanHero=HERO_IDS.includes(heroId)?heroId:HERO_IDS[0];
+ return {version:4,mode:'practice',ranked:false,loopMap:false,players:[makePlayerState(0,cleanHero,{name:'練習探險家',position:0,spawnId:'admin'})],current:0,phase:'roll',pendingJunction:null,diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
+}
+export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,durationMinutes=10,roomCode=null,endsAt=null,localIndex=0,seedOffset=0}={}){
+ if(!['battle-turn','battle-realtime'].includes(mode))throw Error('無效的對戰模式');
+ if(!Array.isArray(players)||players.length<1||players.length>30)throw Error('對戰玩家人數必須為 1～30 人');
+ if(mode==='battle-turn'&&players.length>6)throw Error('經典輪流對戰最多支援 6 人');
+ const mapped=players.map((pl,idx)=>{
+  const heroId=HERO_IDS.includes(pl.heroId)?pl.heroId:HERO_IDS[idx%HERO_IDS.length];
+  const assigned=Number.isInteger(pl.position)&&pl.position>=0&&pl.position<ROUTE.length
+   ?{spawnId:pl.spawnId||'admin',tileIndex:pl.position}
+   :(()=>{const p=pickBattleSpawn(idx,seedOffset);return {spawnId:p.spawn.id,tileIndex:p.tileIndex};})();
+  return makePlayerState(idx,heroId,{
+   name:pl.nickname||pl.name||`玩家 ${idx+1}`,
+   position:assigned.tileIndex,
+   coins:Number.isFinite(pl.coins)?pl.coins:600,
+   stars:Number.isInteger(pl.stars)?pl.stars:0,
+   userId:pl.userId||null,
+   classCode:pl.classCode||null,
+   spawnId:pl.spawnId||assigned.spawnId,
+   laps:Number.isInteger(pl.laps)?pl.laps:0,
+   helperCount:Number.isInteger(pl.helperCount)?pl.helperCount:0,
+  });
+ });
+ const safeLocal=mode==='battle-realtime'?Math.max(0,Math.min(Number(localIndex)||0,mapped.length-1)):0;
+ return {
+  version:4,
+  mode,
+  ranked:true,
+  loopMap:true,
+  maxTurns:Math.max(5,Math.min(40,Number(maxTurns)||15)),
+  durationMinutes:Math.max(3,Math.min(60,Number(durationMinutes)||10)),
+  roomCode,
+  endsAt,
+  localIndex:safeLocal,
+  players:mapped,
+  current:safeLocal,
+  phase:'roll',
+  pendingJunction:null,
+  diceCount:1,
+  diceValues:[1],
+  dice:1,
+  remaining:0,
+  queue:[],
+  properties:{},
+  permit:null,
+  turn:1,
+  history:[],
+  decks:{chance:[],destiny:[]},
+  questionState:createQuestionState(),
+ };
+}
+export function computeBattleScores(g){
+ if(!g||!Array.isArray(g.players))return [];
+ const rows=g.players.map((p,idx)=>{
+  const owned=Object.values(g.properties||{}).filter(pr=>pr.owner===idx);
+  const ownedRooms=owned.length;
+  const decorationLevels=owned.reduce((sum,pr)=>sum+(Number(pr.level)||0),0);
+  const landmarkCount=owned.filter(pr=>Boolean(pr.landmark)).length;
+  const stars=Number(p.stars)||0;
+  const coins=Math.max(0,Number(p.coins)||0);
+  const laps=Number(p.laps)||0;
+  const score=stars*40+ownedRooms*50+decorationLevels*20+landmarkCount*35+Math.floor(coins/20)+laps*45;
+  return {id:idx,userId:p.userId||null,name:p.name,classCode:p.classCode||null,heroId:p.heroId,spawnId:p.spawnId||'admin',stars,ownedRooms,decorationLevels,landmarkCount,coins,laps,score};
+ });
+ rows.sort((a,b)=>(b.score-a.score)||(b.stars-a.stars)||(b.ownedRooms-a.ownedRooms)||(b.coins-a.coins));
+ return rows.map((r,idx)=>({...r,rank:idx+1}));
 }
 export function getAvailableBranches(g,playerIndex=g.current){
  const p=g.players?.[playerIndex],tile=p&&ROUTE[p.position];
@@ -182,7 +254,21 @@ export function advance(g){
    nextIndex=j.exitIndex;
   }
  }else{
-  nextIndex=curr.next!==undefined?curr.next:Math.min(p.position+1,ROUTE.length-1);
+  if(curr.next!==undefined){
+   nextIndex=curr.next;
+  }else if(p.position+1<ROUTE.length){
+   nextIndex=p.position+1;
+  }else if(g.loopMap){
+   nextIndex=0;
+   p.laps=(p.laps||0)+1;
+   p.completedBranches={};
+   p.activeBranch=null;
+   p.coins+=100;
+   p.stars+=1;
+   log(g,`繞行大溪校園完成第 ${p.laps} 圈！獲得 ＋100 金幣與 ＋1 行動星！`);
+  }else{
+   nextIndex=ROUTE.length-1;
+  }
   if(curr.completesBranch){
    const cb=curr.completesBranch;
    if(!p.completedBranches)p.completedBranches={};
@@ -196,7 +282,7 @@ export function advance(g){
  if(p.balloonBonusTurn!==g.turn&&(tile.checkpoint||(tile.zone==='track'&&tile.type==='quest'))&&Object.values(g.properties).some(pr=>pr.owner===p.id&&pr.landmark==='balloon')){
   p.balloonBonusTurn=g.turn;p.coins+=25;log(g,`校慶熱氣球迎風祝福！經過${ZONE_MAP[tile.zone].name}獲得 25 枚慶典補給。`);
  }
- if(g.remaining<=0||p.position===ROUTE.length-1){
+ if(g.remaining<=0||(!g.loopMap&&p.position===ROUTE.length-1)){
   g.remaining=0;
   if(tile.roomId){
    const prop=g.properties[tile.roomId];
@@ -239,10 +325,30 @@ export function decorateRoom(g,id,style){requirePhase(g,'end');const prop=g.prop
 export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
 export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
-export function endTurn(g){requirePhase(g,'end');g.permit=null;if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);g.turn++;g.phase='roll';}
+export function endTurn(g){
+ requirePhase(g,'end');
+ g.permit=null;
+ if(g.mode==='battle-realtime'){
+  g.turn++;
+  g.phase='roll';
+  return;
+ }
+ if(g.mode==='battle-turn'){
+  g.turn++;
+  if(g.turn>(g.maxTurns||15)*g.players.length){g.phase='finished';return;}
+  g.current=(g.current+1)%g.players.length;
+  g.phase='roll';
+  return;
+ }
+ if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}
+ do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);
+ g.turn++;g.phase='roll';
+}
 export function restore(raw){
  try{
-  const g=JSON.parse(raw);if(!g||g.version!==4||!Array.isArray(g.players)||g.players.length<2||g.players.length>4)return null;
+  const g=JSON.parse(raw);if(!g||g.version!==4||!Array.isArray(g.players))return null;
+  const isPractice=g.mode==='practice'&&g.players.length===1;
+  if(!isPractice&&(g.players.length<2||g.players.length>4||Object.hasOwn(g,'mode')))return null;
   if(!Object.hasOwn(g,'questionState'))g.questionState=createQuestionState();else if(!isValidQuestionState(g.questionState))return null;
   const hasCount=Object.hasOwn(g,'diceCount'),hasValues=Object.hasOwn(g,'diceValues');
   if(!hasCount&&!hasValues){g.diceCount=1;g.diceValues=[g.dice];}else if(!hasCount||!hasValues)return null;
@@ -251,7 +357,7 @@ export function restore(raw){
   if(!Object.hasOwn(g,'pendingJunction'))g.pendingJunction=null;
   else if(g.pendingJunction!==null&&!Object.hasOwn(JUNCTION_MAP,g.pendingJunction))return null;
   for(const [i,p]of g.players.entries()){
-   if(p.id!==i||p.name!==`玩家 ${i+1}`||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>450||p.completed.some(id=>typeof id!=='string'))return null;
+   if(p.id!==i||(isPractice?p.name!=='練習探險家':p.name!==`玩家 ${i+1}`)||!HERO_IDS.includes(p.heroId)||!Number.isInteger(p.position)||p.position<0||p.position>=ROUTE.length||!Number.isFinite(p.coins)||p.coins<0||p.coins>1e7||!Number.isInteger(p.stars)||p.stars<0||typeof p.trackComplete!=='boolean'||!Array.isArray(p.visited)||p.visited.some(id=>!Object.hasOwn(ZONE_MAP,id))||!Array.isArray(p.completed)||p.completed.length>450||p.completed.some(id=>typeof id!=='string'))return null;
    if(!Object.hasOwn(p,'items'))p.items=[];else if(!Array.isArray(p.items)||p.items.length>MAX_BAG_SIZE||p.items.some(id=>!ITEM_IDS.includes(id)))return null;
    if(!Object.hasOwn(p,'effects'))p.effects={shield:false,doubleReward:false};else if(!p.effects||typeof p.effects!=='object'||Array.isArray(p.effects)||typeof p.effects.shield!=='boolean'||typeof p.effects.doubleReward!=='boolean')return null;
    if(!Object.hasOwn(p,'shopBoughtTurn'))p.shopBoughtTurn=0;else if(!Number.isInteger(p.shopBoughtTurn)||p.shopBoughtTurn<0||p.shopBoughtTurn>g.turn)return null;

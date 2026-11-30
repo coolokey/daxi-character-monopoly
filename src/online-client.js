@@ -78,6 +78,10 @@ export function isGoogleAuthEnabled() {
   return googleAuthEnabled;
 }
 
+export function getSupabaseClient() {
+  return supabase;
+}
+
 function sanitizeHeroId(heroId) {
   return VALID_HERO_IDS.has(heroId) ? heroId : HEROES[0].id;
 }

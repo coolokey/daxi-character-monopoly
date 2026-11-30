@@ -36,7 +36,12 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const bird=new T.OrthographicCamera(-300,300,220,-220,.1,1600);bird.position.set(-220*S,410*S,420*S);const follow=new T.PerspectiveCamera(48,1,.1,1000);let camera=bird,mode='bird',active=0,currentGame=null,alignCamera=true,snapSubjectOnly=false,disposed=false,frame;
  const followState=createCameraState(),followRig=createFollowRig();let input;
  const TOKEN_Y=1.85,STEP_MS=300;
- const tokenOffset=i=>i===active?0:(i%2?-1:1)*(3.8+i*.6);
+ const tokenOffset=i=>{
+  if(i===active)return {x:0,z:0};
+  if(i<4){const d=(i%2?-1:1)*(3.2+i*.5);return {x:d,z:d};}
+  const angle=(i*2.39996)%(Math.PI*2),rad=2.6+Math.min(4,Math.floor(i/6))*1.1;
+  return {x:Math.cos(angle)*rad,z:Math.sin(angle)*rad};
+ };
  function emitCamera(){canvas.dispatchEvent(new CustomEvent('camerachange',{bubbles:true,detail:mode==='follow'?{mode,...followState}:{mode,zoom:bird.zoom,target:controls.target.toArray(),position:bird.position.toArray()}}));}
  const controls=new OrbitControls(bird,canvas);controls.mouseButtons={LEFT:T.MOUSE.ROTATE,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.PAN};controls.target.set(-25*S,0,10*S);controls.enableDamping=true;controls.minZoom=.5;controls.maxZoom=50;controls.maxPolarAngle=Math.PI*.43;controls.minPolarAngle=.15;controls.addEventListener('change',()=>{if(mode==='bird')emitCamera();});controls.update();
  const world=new T.Group();scene.add(world);box(world,'#269b78',-25*S,-3,8*S,590*S,6,410*S);
@@ -239,43 +244,44 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const floatingSigns=[];world.traverse(o=>{if(o.isSprite)floatingSigns.push(o);});
  let tokens=[],lastHeroes='',lastCurrent=-1;
  const halo=new T.Mesh(new T.TorusGeometry(2,.11,8,40),new T.MeshBasicMaterial({color:'#fff3a3'}));halo.rotation.x=Math.PI/2;world.add(halo);
- function syncTokens(g){const key=g.players.map(p=>p.heroId).join(',');if(key===lastHeroes)return;for(const t of tokens)world.remove(t);tokens=g.players.map((p,i)=>{const t=createCharacter(p.heroId);const pos=ROUTE[p.position],off=tokenOffset(i),tx=pos.x+off,tz=pos.z+off;t.position.set(tx,TOKEN_Y,tz);t.rotation.y=routeHeading(ROUTE,p.position);t.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS};world.add(t);return t;});lastHeroes=key;}
+ function syncTokens(g){const key=g.players.map(p=>`${p.id}:${p.heroId}`).join(',');if(key===lastHeroes)return;for(const t of tokens)world.remove(t);tokens=g.players.map((p,i)=>{const t=createCharacter(p.heroId);const pos=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=pos.x+off.x,tz=pos.z+off.z;t.position.set(tx,TOKEN_Y,tz);t.rotation.y=routeHeading(ROUTE,p.position);t.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS};world.add(t);return t;});lastHeroes=key;}
  function propertyVisual(id,prop,g){
-  const r=ROOM_MAP[id],group=new T.Group();group.position.set(r.parcelX,1.6,r.parcelZ);group.rotation.y=r.yaw;world.add(group);const hero=HEROES.find(h=>h.id===g.players[prop.owner].heroId);for(const side of [-1,1]){box(group,hero.color,side*r.lotWidth/2,0,0,.17,.12,r.lotDepth);box(group,hero.color,0,0,side*r.lotDepth/2,r.lotWidth,.12,.17);}cyl(group,hero.color,r.lotWidth/2-.3,1.6,r.lotDepth/2-.3,.09,3.2);box(group,hero.color,r.lotWidth/2+.2,2.6,r.lotDepth/2-.3,1,.7,.15);
+  const r=ROOM_MAP[id],group=new T.Group();group.position.set(r.parcelX,1.6,r.parcelZ);group.rotation.y=r.yaw;world.add(group);const hero=HEROES.find(h=>h.id===g.players[prop.owner]?.heroId)||HEROES[0];for(const side of [-1,1]){box(group,hero.color,side*r.lotWidth/2,0,0,.17,.12,r.lotDepth);box(group,hero.color,0,0,side*r.lotDepth/2,r.lotWidth,.12,.17);}cyl(group,hero.color,r.lotWidth/2-.3,1.6,r.lotDepth/2-.3,.09,3.2);box(group,hero.color,r.lotWidth/2+.2,2.6,r.lotDepth/2-.3,1,.7,.15);
   const ornaments=new T.Group();ornaments.position.set(0,0,r.lotDepth/2+.45);ornaments.scale.setScalar(.45);group.add(ornaments);
   if(prop.style==='garden'){tree(ornaments,1.6,-1,'#79b27c',.28);for(let i=0;i<prop.level+1;i++){cyl(ornaments,'#d5a273',-2+i*.75,.3,1.9,.3,.5);ball(ornaments,['#f5ad9f','#f3cc78','#a593cb'][i%3],-2+i*.75,.85,1.9,.4);}}
   if(prop.style==='library'){obj(ornaments,propertyShelf,'#a77e54',0,0,0,1,1,1);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);obj(ornaments,propertySeat,'#debb7b',-1.8,.15,1.6,1,1,1);}
   if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);obj(ornaments,treeCrown,'#f4a08f',1.5,1.6,-.55,.4,.32,.15);for(let i=0;i<prop.level;i++)obj(ornaments,propertyVase,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.1,1.8,1,1,1);}
   if(prop.landmark){const lm=createLandmarkModel(prop.landmark);lm.position.set(r.lotWidth/2-.32,.06,r.lotDepth/2+.48);const ring=new T.Mesh(landmarkRingGeo,landmarkRingMat);ring.rotation.x=Math.PI/2;ring.position.set(0,.02,0);lm.add(ring);lm.scale.setScalar(settings.reduced?.76:.08);lm.userData.popPending=!settings.reduced;group.add(lm);group.userData.landmarkMesh=lm;}
-  group.userData.signature=JSON.stringify(prop)+'|'+g.players[prop.owner].heroId;return group;
+  group.userData.signature=JSON.stringify(prop)+'|'+(g.players[prop.owner]?.heroId||'none');return group;
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}
-  for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+g.players[g.properties[id].owner].heroId){world.remove(group);delete decorationGroups[id];}
+  for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+(g.players[g.properties[id].owner]?.heroId||'none')){world.remove(group);delete decorationGroups[id];}
   for(const[id,prop]of Object.entries(g.properties))if(!decorationGroups[id])decorationGroups[id]=propertyVisual(id,prop,g);
  }
  function setMode(next,snap=false){input?.cancel();mode=next;if(mode==='follow'&&snap)resetCamera(followState);camera=mode==='follow'?follow:bird;scene.fog=mode==='bird'?null:new T.Fog('#cdeef2',260,960);controls.enabled=mode==='bird';if(mode==='follow'){if(snap){alignCamera=true;snapSubjectOnly=false;}else{snapSubjectOnly=true;}}canvas.dataset.view=mode;world.traverse(o=>{if(o.isSprite)o.visible=mode==='bird';});canvas.dispatchEvent(new CustomEvent('viewchange',{detail:mode}));emitCamera();}
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
- function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(currentGame){
-  tokens.forEach((token,i)=>{const p=currentGame.players[i],at=ROUTE[p.position],off=tokenOffset(i),tx=at.x+off,tz=at.z+off;
+ function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(currentGame&&tokens.length){
+  const activeIdx=Math.max(0,Math.min(active,tokens.length-1));
+  tokens.forEach((token,i)=>{const p=currentGame.players[i];if(!p)return;const at=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=at.x+off.x,tz=at.z+off.z;
    const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});
    if(p.position!==m.routeIndex){
     if(settings.reduced||!edgeSet.has(`${m.routeIndex}:${p.position}`)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;m.routeIndex=p.position;}
     else{m.fromX=token.position.x;m.fromZ=token.position.z;m.toX=tx;m.toZ=tz;m.elapsed=0;m.duration=STEP_MS;m.routeIndex=p.position;}
    }else if(Math.hypot(tx-m.toX,tz-m.toZ)>.01){
-    if(settings.reduced||(i===active&&alignCamera)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;}
+    if(settings.reduced||(i===activeIdx&&alignCamera)){token.position.set(tx,TOKEN_Y,tz);m.fromX=m.toX=tx;m.fromZ=m.toZ=tz;m.elapsed=m.duration=STEP_MS;}
     else{m.fromX=token.position.x;m.fromZ=token.position.z;m.toX=tx;m.toZ=tz;m.elapsed=0;m.duration=220;}
    }
    if(!settings.reduced&&m.elapsed<m.duration){m.elapsed=Math.min(m.duration,m.elapsed+dt);const u=m.elapsed/m.duration;token.position.set(m.fromX+(m.toX-m.fromX)*u,TOKEN_Y,m.fromZ+(m.toZ-m.fromZ)*u);}
    else token.position.set(tx,TOKEN_Y,tz);
-   const walking=!settings.reduced&&(m.elapsed<m.duration||(i===active&&currentGame.phase==='moving'));
+   const walking=!settings.reduced&&(m.elapsed<m.duration||(i===activeIdx&&currentGame.phase==='moving'));
    const desiredHeading=m.elapsed<m.duration&&Math.hypot(m.toX-m.fromX,m.toZ-m.fromZ)>=.1?Math.atan2(m.toX-m.fromX,m.toZ-m.fromZ):routeHeading(ROUTE,p.position);
    const diff=Math.atan2(Math.sin(desiredHeading-token.rotation.y),Math.cos(desiredHeading-token.rotation.y));
-   token.rotation.y+=diff*(settings.reduced||(i===active&&alignCamera)?1:1-Math.exp(-12*dtSec));
+   token.rotation.y+=diff*(settings.reduced||(i===activeIdx&&alignCamera)?1:1-Math.exp(-12*dtSec));
    animateCharacter(token,t,walking,settings.reduced);
   });
-  const token=tokens[active],activeHeading=routeHeading(ROUTE,currentGame.players[active].position);halo.position.set(token.position.x,1.83,token.position.z);
+  const token=tokens[activeIdx],activePlayer=currentGame.players[activeIdx],activeHeading=routeHeading(ROUTE,activePlayer.position);halo.position.set(token.position.x,1.83,token.position.z);
   if(mode==='follow'){
    const subjectTarget={x:token.position.x,y:TOKEN_Y,z:token.position.z};
    if(alignCamera)snapFollowRig(followRig,subjectTarget,activeHeading);
@@ -283,7 +289,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
    alignCamera=false;snapSubjectOnly=false;
    const pose=cameraPose(followState,followRig.subject,followRig.heading);camTarget.set(pose.position.x,pose.position.y,pose.position.z);lookTarget.set(pose.target.x,pose.target.y,pose.target.z);
    follow.position.copy(camTarget);follow.lookAt(lookTarget);
-   canvas._cameraTelemetry={mode,heading:followRig.heading,yaw:followState.yaw,pitch:followState.pitch,distance:followState.distance,position:[follow.position.x,follow.position.y,follow.position.z],target:[lookTarget.x,lookTarget.y,lookTarget.z],quaternion:[follow.quaternion.x,follow.quaternion.y,follow.quaternion.z,follow.quaternion.w],tokenPosition:[token.position.x,token.position.y,token.position.z],tokenRotationY:token.rotation.y,routeIndex:currentGame.players[active].position,phase:currentGame.phase,t};
+   canvas._cameraTelemetry={mode,heading:followRig.heading,yaw:followState.yaw,pitch:followState.pitch,distance:followState.distance,position:[follow.position.x,follow.position.y,follow.position.z],target:[lookTarget.x,lookTarget.y,lookTarget.z],quaternion:[follow.quaternion.x,follow.quaternion.y,follow.quaternion.z,follow.quaternion.w],tokenPosition:[token.position.x,token.position.y,token.position.z],tokenRotationY:token.rotation.y,routeIndex:activePlayer.position,phase:currentGame.phase,t};
   }else{
    canvas._cameraTelemetry={mode,position:bird.position.toArray(),target:controls.target.toArray(),zoom:bird.zoom,t};
   }

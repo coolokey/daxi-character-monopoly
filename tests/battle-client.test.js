@@ -141,6 +141,29 @@ test('new turn based online rooms are rejected before contacting the server', as
   }
 });
 
+test('race RPC calls use the signed-in room and normalize shared race state', async () => {
+  const mockSb=createMockSupabase({roomRow:{
+    room_code:'8A3K9',host_user_id:'u-host',mode:'realtime',status:'playing',
+    max_players:12,duration_minutes:10,race_state:{status:'ready',tile:88},
+  }});
+  configureBattleClientDeps({
+    getSupabaseClient:()=>mockSb,
+    getOnlineMode:()=> 'supabase',
+    getProfile:()=>({userId:'u-host',classCode:'803',nickname:'房主',heroId:'basketball-ace'}),
+  });
+  try{
+    const state=await battleClient.getBattleRoomState('8a3k9');
+    assert.deepEqual(state.room.raceState,{status:'ready',tile:88});
+    await battleClient.configureBattleRace('8a3k9',[1,2,3]);
+    await battleClient.startBattleRace('8a3k9');
+    await battleClient.getBattleRaceQuestion('8a3k9');
+    await battleClient.answerBattleRace('8a3k9',1,0);
+    assert.deepEqual(mockSb.rpcCalls.map(call=>call.fn),[
+      'configure_battle_race','start_battle_race','get_battle_race_question','answer_battle_race',
+    ]);
+  }finally{configureBattleClientDeps(null);}
+});
+
 test('Supabase mode routes create, preview, join, start and finish through hardened RPCs', async () => {
   const mockSb = createMockSupabase({
     rpcHandler: fn => {

@@ -6,6 +6,7 @@ import './dice-stage.css';
 import './items.css';
 import './online.css';
 import './home.css';
+import './race.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
@@ -16,6 +17,8 @@ import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {speakHero,stopHeroVoice,syncHeroVoiceVolume} from './voices.js';
 import {createScene} from './scene.js';
+import {createRaceView} from './race-ui.js';
+import {raceTileCandidates} from './race-rules.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
 import {drawRoomQuestion,drawZoneQuestion} from './question-deck.js';
@@ -23,7 +26,7 @@ import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,configureBattleRace,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -34,6 +37,7 @@ let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)')
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
 let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
+let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -73,6 +77,7 @@ function isMyBattleTurn(){
  return uid?game.players[game.current]?.userId===uid:true;
 }
 function stopBattleSession(){
+ raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;
  activeBattleSub?.unsubscribe?.();
  activeBattleSub=null;
  clearInterval(battleTimerHandle);
@@ -100,7 +105,7 @@ function syncLocalBattlePlayer(){
  if(!isBattleMode()||!game?.roomCode)return;
  const me=game.players[game.localIndex??0];if(!me)return;
  const scores=computeBattleScores(game),mine=scores.find(s=>s.id===me.id);
- void syncMyBattlePlayer(game.roomCode,{
+ return syncMyBattlePlayer(game.roomCode,{
   position:me.position,
   coins:me.coins,
   stars:me.stars,
@@ -110,6 +115,59 @@ function syncLocalBattlePlayer(){
   unlockedLandmarks:me.unlockedLandmarks||[],
   score:mine?.score||0,
  });
+}
+async function loadRaceQuestion(){
+ if(!game||!raceView||raceQuestionLoading||raceQuestionId||cachedBattleRoom?.raceState?.status!=='running')return;
+ const myId=getProfile()?.userId;
+ if(!cachedBattleRoom.raceState.roster?.includes(myId))return;
+ raceQuestionLoading=true;
+ try{
+  const question=await getBattleRaceQuestion(game.roomCode);
+  if(raceView&&cachedBattleRoom?.raceState?.status==='running'){
+   raceQuestionId=question.id;raceView.showQuestion(question);
+  }
+ }catch(error){raceView?.feedback(error.message);}
+ finally{raceQuestionLoading=false;}
+}
+async function submitRaceAnswer(questionId,choice){
+ if(!game||questionId!==raceQuestionId)return;
+ try{
+  const result=await answerBattleRace(game.roomCode,questionId,choice);
+  raceView?.feedback(result.correct?'答對！向前衝 2 格！':'再想想，下一題繼續加油！');
+  if(!result.correct)raceView?.stumble();
+  raceQuestionId=null;
+  if(!result.finished){raceQuestionLoading=true;await new Promise(resolve=>setTimeout(resolve,2100));raceQuestionLoading=false;await loadRaceQuestion();}
+ }catch(error){raceQuestionId=null;raceView?.feedback(error.message);await loadRaceQuestion();}
+}
+function handleRaceState(room,remotePlayers=null){
+ const state=room?.raceState;
+ if(!game||game.mode!=='battle-realtime'||!state)return;
+ if(room.endsAt)game.endsAt=room.endsAt;
+ scene?.setRaceTile(state.status==='ready'?state.tile:null);
+ if(state.status==='ready'){renderMinimap(game);return;}
+ if(!['running','finished'].includes(state.status)||raceDismissed)return;
+ if(!raceView){
+  runId++;animating=false;lockedModal=false;if(modal.open)modal.close();
+  const roster=(state.roster||[]).map(id=>{
+   const remote=remotePlayers?.find(p=>p.userId===id),local=game.players.find(p=>p.userId===id);
+   return {userId:id,nickname:remote?.nickname||local?.name||'參賽者'};
+  });
+  raceView=createRaceView(roster,getProfile()?.userId,submitRaceAnswer,()=>{
+   raceDismissed=true;raceView?.dispose();raceView=null;
+   if(game?.phase==='event'||game?.phase==='room')presentEvent();
+   else render();
+  },settings.reduced);
+ }
+ raceView.update(state);
+ if(state.status==='running'){
+  if(!state.roster?.includes(getProfile()?.userId))raceView.feedback('比賽開始後入房，這場先擔任觀眾。');
+  else void loadRaceQuestion();
+ }else{
+  raceQuestionId=null;
+  if(remotePlayers){
+   remotePlayers.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp)lp.coins=rp.coins;});
+  }
+ }
 }
 function formatCountdownMs(ms){
  const s=Math.max(0,Math.ceil(ms/1000)),mm=String(Math.floor(s/60)).padStart(2,'0'),ss=String(s%60).padStart(2,'0');
@@ -123,7 +181,7 @@ function updateBattleHud(){
  let timerBadge='';
  if(game.mode==='battle-realtime'){
   const rem=game.endsAt?Math.max(0,new Date(game.endsAt).getTime()-Date.now()):game.durationMinutes*60000;
-  timerBadge=`⏱️ ${formatCountdownMs(rem)}`;
+  timerBadge=cachedBattleRoom?.raceState?.status==='running'?'🏁 障礙賽中・主賽倒數暫停':`⏱️ ${formatCountdownMs(rem)}`;
  }else{
   const dl=cachedBattleRoom?.turnDeadline?Math.max(0,Math.ceil((new Date(cachedBattleRoom.turnDeadline).getTime()-Date.now())/1000)):30;
   const roundNo=Math.ceil(game.turn/Math.max(1,game.players.length));
@@ -296,6 +354,7 @@ async function presentRollAndMove(token,labelPrefix='',cue='roll'){
 }
 async function takeTurn(){
  if(!game){setup();return;}if(animating)return;
+ if(cachedBattleRoom?.raceState?.status==='running')return;
  if(game.mode==='battle-turn'&&!isMyBattleTurn()){notify(`目前輪到 ${game.players[game.current].name} 操作，請稍候！`);return;}
  if(game.phase==='finished'){if(isBattleMode())showBattleResultsModal();else showConclusion();return;}
  if(game.phase==='branch'){presentBranchChoice();return;}
@@ -368,6 +427,14 @@ async function continueMove(token){
   }
  }
  if(token!==runId){animating=false;return;}
+ const race=cachedBattleRoom?.raceState;
+ if(game?.mode==='battle-realtime'&&race?.status==='ready'&&game.players[game.current].position===race.tile){
+  await syncLocalBattlePlayer();
+  try{
+   const result=await startBattleRace(game.roomCode);
+   if(result.ok){const fresh=await getBattleRoomState(game.roomCode);if(fresh){cachedBattleRoom=fresh.room;handleRaceState(fresh.room,fresh.players);}return;}
+  }catch(error){notify(`競速尚未開始：${error.message}`);}
+ }
  if(game?.phase==='event'||game?.phase==='room'){
   await pause(350);
   if(token!==runId){animating=false;return;}
@@ -477,6 +544,12 @@ function renderMinimap(g){
  const xmin=Math.min(...ROUTE.map(t=>t.x),STADIUM.x-STADIUM.straight-STADIUM.radius)-18,zmin=Math.min(...ROUTE.map(t=>t.z),pv.z-pv.depth/2)-20,xmax=Math.max(...ROUTE.map(t=>t.x),bk.x+bk.width/2)+18,zmax=Math.max(...ROUTE.map(t=>t.z),sc.z+sc.depth/2)+20;
  const edgeLines=ROUTE_EDGES.map(([ia,ib])=>{const a=ROUTE[ia],b=ROUTE[ib];return `<line x1="${a.x}" y1="${a.z}" x2="${b.x}" y2="${b.z}" stroke="#fff4ba" stroke-width="2" stroke-linecap="round"/>`;}).join('');
  $('minimap').innerHTML=`<svg viewBox="${xmin} ${zmin} ${xmax-xmin} ${zmax-zmin}" role="img" aria-label="校園方位小地圖"><rect x="${xmin}" y="${zmin}" width="${xmax-xmin}" height="${zmax-zmin}" fill="#d6e7be" rx="18"/><rect x="${(-65-355/2)*s}" y="${(145-15/2)*s}" width="${355*s}" height="${15*s}" fill="#dca083" rx="3"/><rect x="${(88-16/2)*s}" y="${(20-265/2)*s}" width="${16*s}" height="${265*s}" fill="#dca083" rx="3"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius}" ry="${STADIUM.radius}" fill="#cd8e78"/><ellipse cx="${STADIUM.x}" cy="${STADIUM.z}" rx="${STADIUM.straight+STADIUM.radius-14}" ry="${STADIUM.radius-14}" fill="#9dc392"/><rect x="${bb.x-bb.width/2}" y="${bb.z-bb.depth/2}" width="${bb.width}" height="${bb.depth}" fill="#499be0" stroke="#2667a8" stroke-width="1.2" rx="3"/><rect x="${vb.x-vb.width/2}" y="${vb.z-vb.depth/2}" width="${vb.width}" height="${vb.depth}" fill="#d17d72" stroke="#a8512b" stroke-width="1.2" rx="3"/><rect x="${pv.x-pv.width/2}" y="${pv.z-pv.depth/2}" width="${pv.width}" height="${pv.depth}" fill="#7ec994" stroke="#2d7c74" stroke-width="1.2" rx="4"/><circle cx="${pv.gazeboX}" cy="${pv.z}" r="8" fill="#c84639"/><circle cx="${pv.pondX}" cy="${pv.z}" r="11" fill="#4ec4cf" stroke="#dfd3bc" stroke-width="1.5"/><rect x="${pl.x-pl.width/2}" y="${pl.z-pl.depth/2}" width="${pl.width}" height="${pl.depth}" fill="#c95d4c" stroke="#8a5749" stroke-width="1.2" rx="2"/><rect x="${gh.x-gh.width/2}" y="${gh.z-gh.depth/2}" width="${gh.width}" height="${gh.depth}" fill="#67b2d6" stroke="#2f6f8e" stroke-width="1" rx="2"/><rect x="${sc.x-sc.width/2}" y="${sc.z-sc.depth/2}" width="${sc.width}" height="${sc.depth}" fill="#84c3e0" stroke="#366b85" stroke-width="1" rx="2"/><rect x="${bk.x-bk.width/2}" y="${bk.z-bk.depth/2}" width="${bk.width}" height="${bk.depth}" fill="#5caad1" stroke="#3b6e88" stroke-width="1" rx="2"/><rect x="${ep.x-ep.width/2}" y="${ep.z-ep.depth/2}" width="${ep.width}" height="${ep.depth}" fill="#70808f" stroke="#475d72" stroke-width="1" rx="2"/><rect x="${fp.x-fp.width/2}" y="${fp.z-fp.depth/2}" width="${fp.width}" height="${fp.depth}" fill="#7f8c96" stroke="#475d72" stroke-width="1" rx="2"/><rect x="${st.x-st.width/2}" y="${st.z-st.depth/2}" width="${st.width}" height="${st.depth}" fill="#c8bda6" stroke="#5d5347" stroke-width="1" rx="2"/>${ZONES.filter(z=>z.building).map(z=>`<rect x="${z.x-z.width/2}" y="${z.z-z.depth/2}" width="${z.width}" height="${z.depth}" fill="${z.color}" stroke="${z.dark}" stroke-width="1"/>`).join('')}${edgeLines}${JUNCTIONS.map(j=>`<circle cx="${j.x}" cy="${j.z}" r="7" fill="#f08b36" stroke="#fff7c0" stroke-width="2"/>`).join('')}${g.players.map((a,i)=>{const t=ROUTE[a.position];return `<circle cx="${t.x}" cy="${t.z}" r="${i===g.current?7.5:4.5}" fill="${HEROES.find(h=>h.id===a.heroId)?.color||'#f48253'}" stroke="#fff" stroke-width="2"/>`;}).join('')}<text x="${ROUTE[0].x-14}" y="${ROUTE[0].z+22}" text-anchor="middle" font-size="13" font-weight="bold" fill="#2f574b">校門</text><text x="${ep.x}" y="${ep.z+4}" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">P</text><text x="${fp.x}" y="${fp.z+4}" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">P</text><text x="${STADIUM.x}" y="${STADIUM.z+4}" text-anchor="middle" font-size="13" font-weight="bold" fill="#2d4c3b">操場</text></svg><span>校園小地圖・點選全校鳥瞰</span>`;
+ const race=cachedBattleRoom?.raceState;
+ if(g.mode==='battle-realtime'&&race?.status==='ready'&&ROUTE[race.tile]){
+  const tile=ROUTE[race.tile],svg=$('minimap').querySelector('svg');
+  const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','10');marker.setAttribute('fill','#ffca42');marker.setAttribute('stroke','#a43753');marker.setAttribute('stroke-width','4');svg.append(marker);
+ }
 }
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
@@ -889,7 +962,7 @@ function showBattleLobbyModal(initialState){
   });
   if($('lobby-start-btn'))$('lobby-start-btn').onclick=async()=>{
    $('lobby-start-btn').disabled=true;
-   try{const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
+   try{await configureBattleRace(code,raceTileCandidates());const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
   };
   $('lobby-leave-btn').onclick=async()=>{stopBattleSession();await leaveBattleRoom(code);setup();};
  };
@@ -922,6 +995,7 @@ function enterActiveBattle(state){
  if(engineMode==='battle-turn')game.current=Math.max(0,Math.min(room.currentTurnIndex||0,game.players.length-1));
  applyRemoteBattleProperties(room.properties);
  fullscreen();startMusic(settings);runId++;modal.close();render();scene?.setMode('follow',true);say('turn');
+ handleRaceState(room,players);
  const mySpawn=BATTLE_SPAWNS.find(s=>s.id===game.players[myIdx]?.spawnId);
  notify(`🚀 對戰開始！你的起點在「${mySpawn?.name||'校園大門'}」！`);
 
@@ -930,6 +1004,7 @@ function enterActiveBattle(state){
    if(!game||game.roomCode!==nextRoom.roomCode)return;
    cachedBattleRoom=nextRoom;
    applyRemoteBattleProperties(nextRoom.properties);
+   handleRaceState(nextRoom);
    if(nextRoom.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
    if(engineMode==='battle-turn'&&nextRoom.turnNumber>game.turn&&!animating){
     game.turn=nextRoom.turnNumber;
@@ -942,6 +1017,7 @@ function enterActiveBattle(state){
    if(!game||game.roomCode!==st.room.roomCode)return;
    cachedBattleRoom=st.room;
    applyRemoteBattleProperties(st.room.properties);
+   handleRaceState(st.room,st.players);
    if(st.room.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
    if(st.players.length>game.players.length){
     for(let k=game.players.length;k<st.players.length;k++){
@@ -953,7 +1029,7 @@ function enterActiveBattle(state){
     const lp=game.players[idx];
     if(!lp)return;
     const isLocalControlled=(engineMode==='battle-realtime'&&idx===myIdx)||(engineMode==='battle-turn'&&idx===game.current&&isMyBattleTurn());
-    if(!isLocalControlled){
+    if(!isLocalControlled||st.room.raceState?.status==='finished'){
      lp.position=rp.position;lp.coins=rp.coins;lp.stars=rp.stars;lp.laps=rp.laps;lp.helperCount=rp.helperCount;
     }
    });
@@ -969,6 +1045,7 @@ function enterActiveBattle(state){
  battleTimerHandle=setInterval(()=>{
   if(!isBattleMode()||!game){clearInterval(battleTimerHandle);return;}
   updateBattleHud();
+  if(cachedBattleRoom?.raceState?.status==='running')return;
   if(game.mode==='battle-realtime'&&game.endsAt&&Date.now()>=new Date(game.endsAt).getTime()&&!battleFinishing){
    battleFinishing=true;
    void finishBattleRoom(game.roomCode).then(()=>{if(game){game.phase='finished';render();showBattleResultsModal();}}).catch(()=>{battleFinishing=false;});

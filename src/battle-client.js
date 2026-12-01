@@ -132,6 +132,7 @@ export function normalizeBattleRoomRow(row) {
     turnDeadline: row.turn_deadline || null,
     properties: row.properties && typeof row.properties === 'object' ? row.properties : {},
     battleLog: Array.isArray(row.battle_log) ? row.battle_log : [],
+    raceState: row.race_state && typeof row.race_state === 'object' ? row.race_state : null,
     updatedAt: row.updated_at || null,
   };
 }
@@ -615,6 +616,28 @@ export async function syncMyBattlePlayer(roomCode, {
     Object.assign(target, patch);
     writeLocalRooms(map);
   }
+}
+
+async function raceRpc(name, params) {
+  const supabase = deps.getSupabaseClient();
+  if (!supabase || deps.getOnlineMode() !== 'supabase') throw new Error('搞笑障礙賽僅限網路對戰。');
+  const { data, error } = await supabase.rpc(name, params);
+  if (error) throw error;
+  if (!data?.ok) throw new Error(`競速操作失敗：${data?.reason || 'unknown'}`);
+  return data;
+}
+
+export function configureBattleRace(roomCode, candidates) {
+  return raceRpc('configure_battle_race', { p_room_code: normalizeRoomCode(roomCode), p_candidates: candidates });
+}
+export function startBattleRace(roomCode) {
+  return raceRpc('start_battle_race', { p_room_code: normalizeRoomCode(roomCode) });
+}
+export function getBattleRaceQuestion(roomCode) {
+  return raceRpc('get_battle_race_question', { p_room_code: normalizeRoomCode(roomCode) });
+}
+export function answerBattleRace(roomCode, questionId, choice) {
+  return raceRpc('answer_battle_race', { p_room_code: normalizeRoomCode(roomCode), p_question_id: questionId, p_choice: choice });
 }
 
 export async function claimBattleProperty(roomCode, roomId, { level = 0, style = null, landmark = null } = {}) {

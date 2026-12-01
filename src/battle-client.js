@@ -6,6 +6,75 @@ const LOCAL_ROOMS_KEY = 'daxi-battle-rooms-v1';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const VALID_HERO_IDS = new Set(HEROES.map(h => h.id));
 
+const defaultDeps = {
+  getSupabaseClient,
+  getProfile,
+  getOnlineMode,
+};
+let deps = { ...defaultDeps };
+
+export function configureBattleClientDeps(overrides = null) {
+  deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
+}
+
+export function isMissingRpcError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const msg = String(error.message || '');
+  const details = String(error.details || '');
+  if (code === '42501' || /permission denied|row-level security/i.test(`${msg} ${details}`)) {
+    return false;
+  }
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    /could not find the function|function .* does not exist/i.test(`${msg} ${details}`)
+  );
+}
+
+export function mapBattleRpcError(reason, ctx = {}) {
+  switch (reason) {
+    case 'invalid_room_code':
+      return '請輸入正確的 5 碼對戰房號（例如 8A3K9）。';
+    case 'not_found':
+      return ctx.roomCode
+        ? `找不到房號 ${ctx.roomCode}，請確認房主提供的 5 碼房號。`
+        : '找不到這間對戰房間。';
+    case 'room_finished':
+      return '這場校園對戰已經結算完畢，請建立新房間或加入其他房間。';
+    case 'room_already_playing':
+      return '這間輪流對戰房已經開局，僅「同步限時搶地賽」允許開局後中途加入。';
+    case 'room_full': {
+      const cap = ctx.maxPlayers || '?';
+      return ctx.roomCode
+        ? `房間 ${ctx.roomCode} 已達上限（${cap}／${cap} 人）。`
+        : `這間房間人數已達上限（${cap} 人）。`;
+    }
+    case 'not_host':
+      return '只有房主可以按下開始對戰！';
+    case 'not_in_lobby':
+      return '這間對戰房已經開始或結束，無法再次開局。';
+    case 'not_member':
+      return '你不在此對戰房間內。';
+    case 'room_not_playing':
+      return '對戰尚未開始或已經結束。';
+    case 'not_your_turn':
+      return '還沒輪到你操作或目前不可交棒，請稍候再試。';
+    case 'not_authorized_to_finish':
+      return '尚未達到結束條件或權限不足，僅房主或倒數結束後可結算房間。';
+    case 'invalid_room_id':
+      return '這間教室不在正式校園土地清單內。';
+    case 'invalid_style':
+      return '無效的教室布置風格。';
+    case 'invalid_landmark':
+      return '無效的金品獎地標項目。';
+    case 'stale_turn':
+      return '回合狀態已更新，已為你同步最新戰況。';
+    default:
+      return String(reason || '對戰房操作失敗，請稍後再試。');
+  }
+}
+
 function sanitizeHeroId(heroId) {
   return VALID_HERO_IDS.has(heroId) ? heroId : HEROES[0].id;
 }
@@ -101,8 +170,8 @@ export function toBattleGamePlayers(players) {
 export async function getBattleRoomState(roomCode) {
   const code = normalizeRoomCode(roomCode);
   if (code.length !== 5) throw new Error('請輸入 5 碼英數字對戰房號。');
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const [{ data: room, error: roomErr }, { data: players, error: pErr }] = await Promise.all([
       supabase.from('battle_rooms').select('*').eq('room_code', code).maybeSingle(),
       supabase.from('battle_players').select('*').eq('room_code', code).order('seat_index', { ascending: true }),
@@ -124,6 +193,45 @@ export async function getBattleRoomState(roomCode) {
   };
 }
 
+export async function previewBattleRoom(roomCode) {
+  const code = normalizeRoomCode(roomCode);
+  if (code.length !== 5) throw new Error(mapBattleRpcError('invalid_room_code'));
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data, error } = await supabase.rpc('preview_battle_room', { p_room_code: code });
+    if (!error) {
+      if (!data?.ok) {
+        if (data?.reason === 'not_found') return null;
+        throw new Error(mapBattleRpcError(data?.reason, { roomCode: code }));
+      }
+      return {
+        roomCode: data.room_code || code,
+        mode: data.mode === 'turn' ? 'turn' : 'realtime',
+        status: data.status || 'lobby',
+        maxPlayers: Number(data.max_players) || 12,
+        playerCount: Number(data.player_count) || 0,
+        durationMinutes: Number(data.duration_minutes) || 10,
+        maxTurns: Number(data.max_turns) || 15,
+        isMember: Boolean(data.is_member),
+      };
+    }
+    if (!isMissingRpcError(error)) throw error;
+  }
+  const state = await getBattleRoomState(code);
+  if (!state) return null;
+  const profile = deps.getProfile();
+  return {
+    roomCode: state.room.roomCode,
+    mode: state.room.mode,
+    status: state.room.status,
+    maxPlayers: state.room.maxPlayers,
+    playerCount: state.players.length,
+    durationMinutes: state.room.durationMinutes,
+    maxTurns: state.room.maxTurns,
+    isMember: Boolean(profile && state.players.some(p => p.userId === profile.userId)),
+  };
+}
+
 export async function createBattleRoom({
   mode = 'realtime',
   maxPlayers = mode === 'turn' ? 4 : 12,
@@ -132,7 +240,7 @@ export async function createBattleRoom({
   turnTimeoutSec = 30,
   heroId = null,
 } = {}) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile) throw new Error('請先登入「學生通行證（班級＋座號＋PIN）」再建立對戰房！');
 
   const cleanMode = mode === 'turn' ? 'turn' : 'realtime';
@@ -144,9 +252,27 @@ export async function createBattleRoom({
   const cleanTimeout = Math.max(15, Math.min(90, Number(turnTimeoutSec) || 30));
   const cleanHero = sanitizeHeroId(heroId || profile.heroId);
   const { spawn, tileIndex } = pickBattleSpawn(0);
-  const supabase = getSupabaseClient();
+  const supabase = deps.getSupabaseClient();
 
-  if (supabase && getOnlineMode() === 'supabase') {
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('create_battle_room', {
+      p_mode: cleanMode,
+      p_max_players: cleanMaxPlayers,
+      p_max_turns: cleanMaxTurns,
+      p_duration_minutes: cleanDuration,
+      p_turn_timeout_sec: cleanTimeout,
+      p_hero_id: cleanHero,
+      p_class_code: profile.classCode || null,
+      p_nickname: profile.nickname || null,
+    });
+    if (!rpcErr) {
+      if (!rpcData?.ok || !rpcData.room_code) {
+        throw new Error(mapBattleRpcError(rpcData?.reason || 'code_generation_failed'));
+      }
+      return getBattleRoomState(rpcData.room_code);
+    }
+    if (!isMissingRpcError(rpcErr)) throw rpcErr;
+
     let createdRoom = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = generateRoomCode(5);
@@ -232,10 +358,30 @@ export async function createBattleRoom({
 }
 
 export async function joinBattleRoom(roomCode, { heroId = null } = {}) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile) throw new Error('請先登入「學生通行證（班級＋座號＋PIN）」再加入對戰房！');
   const code = normalizeRoomCode(roomCode);
-  if (code.length !== 5) throw new Error('請輸入正確的 5 碼對戰房號（例如 8A3K9）。');
+  if (code.length !== 5) throw new Error(mapBattleRpcError('invalid_room_code'));
+
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('join_battle_room', {
+      p_room_code: code,
+      p_hero_id: heroId ? sanitizeHeroId(heroId) : null,
+      p_class_code: profile.classCode || null,
+      p_nickname: profile.nickname || null,
+    });
+    if (!rpcErr) {
+      if (!rpcData?.ok) {
+        throw new Error(mapBattleRpcError(rpcData?.reason, {
+          roomCode: code,
+          maxPlayers: rpcData?.max_players,
+        }));
+      }
+      return getBattleRoomState(code);
+    }
+    if (!isMissingRpcError(rpcErr)) throw rpcErr;
+  }
 
   const state = await getBattleRoomState(code);
   if (!state) throw new Error(`找不到房號 ${code}，請確認房主提供的 5 碼房號。`);
@@ -275,9 +421,8 @@ export async function joinBattleRoom(roomCode, { heroId = null } = {}) {
 
   const seedOffset = code.charCodeAt(0) % BATTLE_SPAWNS.length;
   const { spawn, tileIndex } = pickBattleSpawn(seatIndex, seedOffset);
-  const supabase = getSupabaseClient();
 
-  if (supabase && getOnlineMode() === 'supabase') {
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { error } = await supabase.from('battle_players').insert({
       room_code: code,
       user_id: profile.userId,
@@ -321,13 +466,13 @@ export async function joinBattleRoom(roomCode, { heroId = null } = {}) {
 }
 
 export async function updateLobbyHero(roomCode, heroId) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile) return null;
   const code = normalizeRoomCode(roomCode);
   const cleanHero = sanitizeHeroId(heroId);
-  const supabase = getSupabaseClient();
+  const supabase = deps.getSupabaseClient();
 
-  if (supabase && getOnlineMode() === 'supabase') {
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { error } = await supabase
       .from('battle_players')
       .update({ hero_id: cleanHero, last_seen_at: new Date().toISOString() })
@@ -346,11 +491,11 @@ export async function updateLobbyHero(roomCode, heroId) {
 }
 
 export async function leaveBattleRoom(roomCode) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile) return;
   const code = normalizeRoomCode(roomCode);
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     await supabase.from('battle_players').delete().eq('room_code', code).eq('user_id', profile.userId);
     return;
   }
@@ -362,9 +507,23 @@ export async function leaveBattleRoom(roomCode) {
 }
 
 export async function startBattleRoom(roomCode) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile) throw new Error('請先登入再開始對戰。');
   const code = normalizeRoomCode(roomCode);
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('start_battle_room', {
+      p_room_code: code,
+    });
+    if (!rpcErr) {
+      if (!rpcData?.ok) {
+        throw new Error(mapBattleRpcError(rpcData?.reason, { roomCode: code }));
+      }
+      return getBattleRoomState(code);
+    }
+    if (!isMissingRpcError(rpcErr)) throw rpcErr;
+  }
+
   const state = await getBattleRoomState(code);
   if (!state) throw new Error('找不到對戰房間。');
   if (state.room.hostUserId !== profile.userId) {
@@ -380,8 +539,7 @@ export async function startBattleRoom(roomCode) {
     ? new Date(nowMs + state.room.turnTimeoutSec * 1000).toISOString()
     : null;
 
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { error } = await supabase
       .from('battle_rooms')
       .update({
@@ -424,7 +582,7 @@ export async function syncMyBattlePlayer(roomCode, {
   unlockedLandmarks,
   score,
 } = {}) {
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!profile || !roomCode) return;
   const code = normalizeRoomCode(roomCode);
   const patch = {
@@ -439,8 +597,8 @@ export async function syncMyBattlePlayer(roomCode, {
     last_seen_at: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { error } = await supabase
       .from('battle_players')
       .update(patch)
@@ -460,8 +618,8 @@ export async function syncMyBattlePlayer(roomCode, {
 
 export async function claimBattleProperty(roomCode, roomId, { level = 0, style = null, landmark = null } = {}) {
   const code = normalizeRoomCode(roomCode);
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { data, error } = await supabase.rpc('claim_battle_property', {
       p_room_code: code,
       p_room_id: roomId,
@@ -475,7 +633,7 @@ export async function claimBattleProperty(roomCode, roomId, { level = 0, style =
 
   const map = readLocalRooms();
   const entry = map[code];
-  const profile = getProfile();
+  const profile = deps.getProfile();
   if (!entry || !profile) return { ok: false, reason: 'not_found' };
   const seat = entry.players.find(p => p.user_id === profile.userId)?.seat_index ?? 0;
   const existing = entry.room.properties[roomId];
@@ -489,8 +647,8 @@ export async function claimBattleProperty(roomCode, roomId, { level = 0, style =
 
 export async function advanceBattleTurn(roomCode, expectedTurn, nextIndex, logEntry = null) {
   const code = normalizeRoomCode(roomCode);
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
     const { data, error } = await supabase.rpc('advance_battle_turn', {
       p_room_code: code,
       p_expected_turn: expectedTurn,
@@ -516,8 +674,19 @@ export async function advanceBattleTurn(roomCode, expectedTurn, nextIndex, logEn
 
 export async function finishBattleRoom(roomCode) {
   const code = normalizeRoomCode(roomCode);
-  const supabase = getSupabaseClient();
-  if (supabase && getOnlineMode() === 'supabase') {
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('finish_battle_room', {
+      p_room_code: code,
+    });
+    if (!rpcErr) {
+      if (!rpcData?.ok) {
+        throw new Error(mapBattleRpcError(rpcData?.reason, { roomCode: code }));
+      }
+      return getBattleRoomState(code);
+    }
+    if (!isMissingRpcError(rpcErr)) throw rpcErr;
+
     await supabase
       .from('battle_rooms')
       .update({ status: 'finished', updated_at: new Date().toISOString() })
@@ -534,9 +703,9 @@ export async function finishBattleRoom(roomCode) {
 
 export function subscribeBattleRoom(roomCode, { onRoomUpdate, onPlayersUpdate, onStateRefresh } = {}) {
   const code = normalizeRoomCode(roomCode);
-  const supabase = getSupabaseClient();
+  const supabase = deps.getSupabaseClient();
 
-  if (!supabase || getOnlineMode() !== 'supabase') {
+  if (!supabase || deps.getOnlineMode() !== 'supabase') {
     const timer = setInterval(() => {
       void getBattleRoomState(code).then(st => {
         if (st && onStateRefresh) onStateRefresh(st);

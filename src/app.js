@@ -23,7 +23,7 @@ import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -303,12 +303,31 @@ async function takeTurn(){
  if(game.phase==='end'){
   endTurn(game);save();render();
   if(game.phase==='finished'){
-   play('victory',settings);say('win');
-   if(isBattleMode()){await finishBattleRoom(game.roomCode);showBattleResultsModal();}
-   else showConclusion();
+   if(isBattleMode()){
+    try{
+     await finishBattleRoom(game.roomCode);
+     play('victory',settings);say('win');
+     showBattleResultsModal();
+    }catch(err){notify(err.message);}
+   }else{
+    play('victory',settings);say('win');
+    showConclusion();
+   }
   }else if(game.mode==='battle-turn'){
-   await advanceBattleTurn(game.roomCode,cachedBattleRoom?.turnNumber||game.turn-1,game.current,game.history.at(-1)||null);
-   render();notify(`已交棒給 ${game.players[game.current].name}！`);
+   const turnRes=await advanceBattleTurn(game.roomCode,cachedBattleRoom?.turnNumber||game.turn-1,game.current,game.history.at(-1)||null);
+   if(turnRes&&turnRes.ok===false){
+    if(turnRes.reason!=='stale_turn')notify(mapBattleRpcError(turnRes.reason));
+    const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
+    if(latest){
+     cachedBattleRoom=latest.room;
+     game.turn=latest.room.turnNumber||game.turn;
+     game.current=Math.max(0,Math.min(latest.room.currentTurnIndex||0,game.players.length-1));
+     game.phase='roll';
+    }
+    render();
+   }else{
+    render();notify(`已交棒給 ${game.players[game.current].name}！`);
+   }
   }else if(game.mode==='battle-realtime'){
    roll(game);await presentRollAndMove(runId);
   }else{
@@ -957,7 +976,7 @@ function enterActiveBattle(state){
   updateBattleHud();
   if(game.mode==='battle-realtime'&&game.endsAt&&Date.now()>=new Date(game.endsAt).getTime()&&!battleFinishing){
    battleFinishing=true;
-   void finishBattleRoom(game.roomCode).then(()=>{if(game){game.phase='finished';render();showBattleResultsModal();}});
+   void finishBattleRoom(game.roomCode).then(()=>{if(game){game.phase='finished';render();showBattleResultsModal();}}).catch(()=>{battleFinishing=false;});
   }else if(game.mode==='battle-turn'&&cachedBattleRoom?.turnDeadline&&Date.now()-new Date(cachedBattleRoom.turnDeadline).getTime()>2000&&!animating){
    const nextIdx=(game.current+1)%game.players.length;
    void advanceBattleTurn(game.roomCode,cachedBattleRoom.turnNumber||game.turn,nextIdx,{text:`⏱️ ${game.players[game.current].name} 回合逾時自動交棒`});

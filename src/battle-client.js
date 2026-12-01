@@ -240,6 +240,7 @@ export async function createBattleRoom({
   turnTimeoutSec = 30,
   heroId = null,
 } = {}) {
+  if (mode === 'turn') throw new Error('網路輪流對戰模式已取消，請建立同步限時搶地賽。');
   const profile = deps.getProfile();
   if (!profile) throw new Error('請先登入「學生通行證（班級＋座號＋PIN）」再建立對戰房！');
 

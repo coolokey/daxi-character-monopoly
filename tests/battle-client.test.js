@@ -126,6 +126,21 @@ test('isMissingRpcError distinguishes missing functions from permission denials'
   assert.equal(isMissingRpcError({ code: '42501', message: 'permission denied for table battle_rooms' }), false);
 });
 
+test('new turn based online rooms are rejected before contacting the server', async () => {
+  const mockSb = createMockSupabase();
+  configureBattleClientDeps({
+    getSupabaseClient: () => mockSb,
+    getOnlineMode: () => 'supabase',
+    getProfile: () => ({ userId: 'u-host', classCode: '803', nickname: '房主', heroId: 'basketball-ace' }),
+  });
+  try {
+    await assert.rejects(createBattleRoom({ mode: 'turn' }), /輪流對戰.*取消/);
+    assert.equal(mockSb.rpcCalls.length, 0);
+  } finally {
+    configureBattleClientDeps(null);
+  }
+});
+
 test('Supabase mode routes create, preview, join, start and finish through hardened RPCs', async () => {
   const mockSb = createMockSupabase({
     rpcHandler: fn => {
@@ -156,7 +171,7 @@ test('Supabase mode routes create, preview, join, start and finish through harde
   });
 
   try {
-    const created = await createBattleRoom({ mode: 'turn', maxPlayers: 4, maxTurns: 10 });
+    const created = await createBattleRoom({ mode: 'realtime', maxPlayers: 4, durationMinutes: 10 });
     assert.equal(created.room.roomCode, '8A3K9');
 
     const preview = await previewBattleRoom('8a3k9');

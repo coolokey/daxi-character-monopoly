@@ -738,12 +738,16 @@ export function subscribeBattleRoom(roomCode, { onRoomUpdate, onPlayersUpdate, o
     return { unsubscribe: () => clearInterval(timer) };
   }
 
+  let polling = false;
   const refresh = () => {
+    if (polling) return;
+    polling = true;
     void getBattleRoomState(code).then(st => {
       if (st && onStateRefresh) onStateRefresh(st);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => { polling = false; });
   };
 
+  const timer = setInterval(refresh, 3000);
   const channel = supabase
     .channel(`battle:${code}`)
     .on('postgres_changes', {
@@ -764,10 +768,13 @@ export function subscribeBattleRoom(roomCode, { onRoomUpdate, onPlayersUpdate, o
       refresh();
       if (onPlayersUpdate) onPlayersUpdate();
     })
-    .subscribe();
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') refresh();
+    });
 
   return {
     unsubscribe: () => {
+      clearInterval(timer);
       void supabase.removeChannel(channel);
     },
   };

@@ -974,12 +974,15 @@ function showBattleLobbyModal(initialState){
   };
   $('lobby-leave-btn').onclick=async()=>{stopBattleSession();await leaveBattleRoom(code);setup();};
  };
+ const lobbySig=st=>`${st.room.status}|${st.room.hostUserId}|${st.players.map(p=>`${p.userId}:${p.heroId}:${p.seatIndex}`).join(',')}`;
+ let lastLobbySig=lobbySig(currentState);
  renderLobby();
  activeBattleSub=subscribeBattleRoom(code,{
   onStateRefresh:st=>{
    currentState=st;
    if(st.room.status==='playing'){enterActiveBattle(st);return;}
-   if(st.room.status==='lobby')renderLobby();
+   const sig=lobbySig(st);
+   if(st.room.status==='lobby'&&sig!==lastLobbySig){lastLobbySig=sig;renderLobby();}
   },
  });
 }

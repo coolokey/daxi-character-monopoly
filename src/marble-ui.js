@@ -8,6 +8,7 @@ import {
   fastResolveMarble,
 } from './marble-physics.js';
 import { createMarbleScene } from './marble-scene.js';
+import { resolveSfxCue } from './minigames/sfx.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -21,7 +22,15 @@ export function createMarbleView({
 } = {}) {
   const root = document.createElement('section');
   root.id = 'marble-overlay';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '校園彈珠競速');
+  if (reducedMotion) root.classList.add('reduce-motion');
+
+  const appEl = document.getElementById('app');
+  const prevInert = Boolean(appEl?.inert);
+  if (appEl) appEl.inert = true;
+  const emitSound = cue => onSound?.(resolveSfxCue(cue));
 
   const gatesHtml = LAUNCH_GATES.map((_, i) => `
     <button type="button" class="marble-gate-btn ${i === 2 ? 'selected' : ''}" data-marble-gate="${i}">
@@ -67,35 +76,54 @@ export function createMarbleView({
   let activeSim = null;
   let questionDone = !question;
 
-  const scene = createMarbleScene(root.querySelector('#marble-canvas'), {
-    heroColor: hero.color,
-    heroAccent: hero.accent,
-    reducedMotion,
-    onEvent: ev => {
-      const ticker = root.querySelector('#marble-ticker');
-      if (!ticker) return;
-      if (ev.type === 'bell') {
-        onSound?.('coin');
-        ticker.textContent = '🔔 叮！撞到風紀糾察隊銅鈴彈跳加速！';
-      } else if (ev.type === 'spinner') {
-        onSound?.('click');
-        ticker.textContent = '🧽 呼！擦過粉筆板擦風車轉向中…';
-      } else if (ev.type === 'boost') {
-        onSound?.('upgrade');
-        ticker.textContent = '⚡ 咻！滑上鋁尺箭頭加速軌急衝！';
-      } else if (ev.type === 'glue') {
-        ticker.textContent = '🟩 哎呀！踩進打翻膠水池減速了！';
-      } else if (ev.type === 'shield_skim') {
-        onSound?.('correct');
-        ticker.textContent = '🛡️ 金品護盾閃耀！完全免疫膠水減速！';
-      } else if (ev.type === 'unstuck') {
-        ticker.textContent = '🙌 糾察隊長幫忙推了一把！';
-      }
-    },
-    onLanded: slotIndex => {
-      finishDrop(slotIndex);
-    },
-  });
+  let scene = null;
+  const mountFallback = () => {
+    const stageEl = root.querySelector('.marble-stage');
+    if (stageEl) {
+      stageEl.innerHTML = `<div class="mg-fallback-box"><h3>🎪 校園彈珠競速・快速結算</h3><p>這台裝置目前無法啟動 3D 彈珠台，請選好軌道後直接抽出校慶彈珠獎勵！</p></div>`;
+    }
+  };
+  try {
+    const canvasEl = root.querySelector('#marble-canvas');
+    canvasEl?.addEventListener('webglcontextlost', ev => {
+      ev.preventDefault();
+      scene?.dispose?.();
+      scene = null;
+      mountFallback();
+    });
+    scene = createMarbleScene(canvasEl, {
+      heroColor: hero.color,
+      heroAccent: hero.accent,
+      reducedMotion,
+      onEvent: ev => {
+        const ticker = root.querySelector('#marble-ticker');
+        if (!ticker) return;
+        if (ev.type === 'bell') {
+          emitSound('coin');
+          ticker.textContent = '🔔 叮！撞到風紀糾察隊銅鈴彈跳加速！';
+        } else if (ev.type === 'spinner') {
+          emitSound('click');
+          ticker.textContent = '🧽 呼！擦過粉筆板擦風車轉向中…';
+        } else if (ev.type === 'boost') {
+          emitSound('upgrade');
+          ticker.textContent = '⚡ 咻！滑上鋁尺箭頭加速軌急衝！';
+        } else if (ev.type === 'glue') {
+          ticker.textContent = '🟩 哎呀！踩進打翻膠水池減速了！';
+        } else if (ev.type === 'shield_skim') {
+          emitSound('correct');
+          ticker.textContent = '🛡️ 金品護盾閃耀！完全免疫膠水減速！';
+        } else if (ev.type === 'unstuck') {
+          ticker.textContent = '🙌 糾察隊長幫忙推了一把！';
+        }
+      },
+      onLanded: slotIndex => {
+        finishDrop(slotIndex);
+      },
+    });
+  } catch {
+    scene = null;
+    mountFallback();
+  }
 
   const setTicker = (text, tone = 'info') => {
     const el = root.querySelector('#marble-ticker');
@@ -127,13 +155,13 @@ export function createMarbleView({
           questionDone = true;
           if (picked?.good) {
             shielded = true;
-            scene.setShielded(true);
-            onSound?.('correct');
+            scene?.setShielded(true);
+            emitSound('correct');
             const badge = root.querySelector('#marble-shield-badge');
             if (badge) { badge.textContent = '🛡️ 金品護盾：已啟動（＋10 🪙）'; badge.classList.add('is-active'); }
             setTicker(`答對了！${picked.feedback} 已啟動金品護盾！`, 'good');
           } else {
-            onSound?.('wrong');
+            emitSound('wrong');
             setTicker(`${picked?.feedback || '再想一下沒關係！'} 直接選擇軌道發射吧！`, 'oops');
           }
           renderLaunchButton(picked?.feedback || '');
@@ -173,8 +201,8 @@ export function createMarbleView({
     const handleNudge = dir => {
       if (!activeSim || phase !== 'rolling') return;
       if (nudgeMarble(activeSim, dir)) {
-        onSound?.('click');
-        scene.triggerNudgeVisual(dir);
+        emitSound('click');
+        scene?.triggerNudgeVisual(dir);
         const cnt = col.querySelector('#marble-nudge-left-count b');
         if (cnt) cnt.textContent = String(activeSim.nudgesLeft);
         setTicker(dir < 0 ? '⬅️ 輕拍左板！彈珠向左側修正！' : '➡️ 輕拍右板！彈珠向右側修正！');
@@ -196,11 +224,11 @@ export function createMarbleView({
     root.querySelectorAll('[data-marble-gate]').forEach(b => { b.disabled = true; });
     const seed = Math.floor((Date.now() % 100000) + selectedGate * 31 + (shielded ? 7 : 0));
     activeSim = createMarbleSimulation({ gateIndex: selectedGate, seed, shielded });
-    onSound?.('roll');
+    emitSound('roll');
 
-    if (reducedMotion) {
+    if (reducedMotion || !scene) {
       fastResolveMarble(activeSim);
-      scene.syncImmediateFinish(activeSim);
+      scene?.syncImmediateFinish(activeSim);
       finishDrop(activeSim.slotIndex);
       return;
     }
@@ -213,7 +241,7 @@ export function createMarbleView({
     if (phase === 'finished') return;
     phase = 'finished';
     const reward = computeSlotReward(slotIndex, shielded);
-    onSound?.(reward.slot.coins >= 35 || reward.grantItem ? 'upgrade' : 'correct');
+    emitSound(reward.slot.coins >= 35 || reward.grantItem ? 'upgrade' : 'correct');
     setTicker(`🎉 落入【${reward.slot.icon} ${reward.slot.label}】！`, 'good');
 
     const col = root.querySelector('#marble-action-col');
@@ -240,8 +268,8 @@ export function createMarbleView({
       if (phase !== 'prep') return;
       selectedGate = Number(btn.dataset.marbleGate);
       root.querySelectorAll('[data-marble-gate]').forEach(b => b.classList.toggle('selected', b === btn));
-      scene.setGate(selectedGate);
-      onSound?.('click');
+      scene?.setGate(selectedGate);
+      emitSound('click');
     };
   });
 
@@ -250,7 +278,9 @@ export function createMarbleView({
   return {
     getSelectedGate: () => selectedGate,
     dispose() {
-      scene.dispose();
+      scene?.dispose?.();
+      scene = null;
+      if (appEl) appEl.inert = prevInert;
       root.remove();
     },
   };

@@ -10,6 +10,7 @@ import {addCampusEnvironment,createLawnTexture} from './scene-environment.js';
 import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
 import {createLandmarkModel,animateLandmark} from './landmarks.js';
 import {MARBLE_BOOTH_TILES} from './marble-physics.js';
+import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
 const S=MAP_SCALE/1.8;
 const materials=new Map(),boxGeo=new RoundedBoxGeometry(1,1,1,2,.08),sphereGeo=new T.SphereGeometry(1,10,7),cylGeo=new T.CylinderGeometry(1,1,1,12),coneGeo=new T.ConeGeometry(1,1,10);
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.78}));return materials.get(c);};
@@ -57,6 +58,15 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   const t=ROUTE[idx];if(!t)return null;
   const g=new T.Group();g.position.set(t.x,0,t.z);marbleBoothGroup.add(g);
   const r=new T.Mesh(new T.TorusGeometry(1.85,.34,8,20),boothRingMat);r.rotation.x=-Math.PI/2;r.position.y=2.2;g.add(r);
+  const orb=new T.Mesh(new T.SphereGeometry(.85,14,10),boothOrbMat);orb.position.y=4.4;g.add(orb);
+  return orb;
+ }).filter(Boolean);
+ const carnivalBoothGroup=new T.Group();world.add(carnivalBoothGroup);
+ const carnivalRingMat=new T.MeshStandardMaterial({color:'#ff7d6b',emissive:'#8a2f22',emissiveIntensity:.55});
+ const carnivalOrbs=CARNIVAL_BOOTH_TILES.map(idx=>{
+  const t=ROUTE[idx];if(!t)return null;
+  const g=new T.Group();g.position.set(t.x,0,t.z);carnivalBoothGroup.add(g);
+  const r=new T.Mesh(new T.TorusGeometry(1.85,.34,8,20),carnivalRingMat);r.rotation.x=-Math.PI/2;r.position.y=2.2;g.add(r);
   const orb=new T.Mesh(new T.SphereGeometry(.85,14,10),boothOrbMat);orb.position.y=4.4;g.add(orb);
   return orb;
  }).filter(Boolean);
@@ -277,7 +287,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
- function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('race-overlay')||document.getElementById('marble-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;marbleBoothGroup.visible=!['battle-realtime','battle-turn'].includes(currentGame?.mode);if(marbleBoothGroup.visible&&!settings.reduced){boothOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i)*.35;});}if(currentGame&&tokens.length){
+ function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('minigame-host')||document.getElementById('race-overlay')||document.getElementById('marble-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;marbleBoothGroup.visible=!['battle-realtime','battle-turn'].includes(currentGame?.mode);carnivalBoothGroup.visible=ENABLED_CARNIVAL_GAMES.length>0&&marbleBoothGroup.visible;if(marbleBoothGroup.visible&&!settings.reduced){boothOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i)*.35;});if(carnivalBoothGroup.visible)carnivalOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i+1.2)*.35;});}if(currentGame&&tokens.length){
   const activeIdx=Math.max(0,Math.min(active,tokens.length-1));
   tokens.forEach((token,i)=>{const p=currentGame.players[i];if(!p)return;const at=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=at.x+off.x,tz=at.z+off.z;
    const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});

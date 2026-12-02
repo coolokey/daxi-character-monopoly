@@ -3,11 +3,13 @@ import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
 import {isMarbleBoothTile,computeSlotReward} from './marble-physics.js';
+import {ALL_MINIGAME_IDS,ENABLED_CARNIVAL_GAMES,MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,isCarnivalBoothTile,pickNextCarnivalGameId,nextPlayedBag} from './minigames/booth-tiles.js';
+export {MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,ALL_MINIGAME_IDS};
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
 function makePlayerState(id,heroId,{name,position=0,coins=600,stars=0,userId=null,classCode=null,spawnId='admin',laps=0,helperCount=0}={}){
- return {id,heroId,name:name||`玩家 ${id+1}`,position,coins,visited:[],completed:[],stars,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0,completedBranches:{},activeBranch:null,userId,classCode,spawnId,laps,helperCount};
+ return {id,heroId,name:name||`玩家 ${id+1}`,position,coins,visited:[],completed:[],stars,trackComplete:false,items:[],effects:{shield:false,doubleReward:false},shopBoughtTurn:0,landmarkCards:[],unlockedLandmarks:[],starDomeBonusEarned:0,balloonBonusTurn:0,completedBranches:{},activeBranch:null,playedMinigames:[],userId,classCode,spawnId,laps,helperCount};
 }
 export function createGame(count=2,heroes=AVATARS.map(a=>a.heroId)){
  if(!Number.isInteger(count)||count<2||count>4||heroes.length<count||new Set(heroes.slice(0,count)).size!==count||heroes.slice(0,count).some(id=>!HERO_IDS.includes(id)))throw Error('請為 2～4 位玩家選擇不同角色');
@@ -318,6 +320,13 @@ export function advance(g){
     log(g,'發現校慶彈珠競速攤位！先享 25 枚補給，準備挑戰彈珠台！');
     g.queue.push({kind:'marble',zone:tile.zone,id:`marble-${tile.index}`,tileIndex:tile.index});
     g.phase='event';
+   }else if(tile.type==='coin'&&ENABLED_CARNIVAL_GAMES.length>0&&isCarnivalBoothTile(tile.index)&&!['battle-realtime','battle-turn'].includes(g.mode)){
+    p.coins+=25;
+    const gameId=pickNextCarnivalGameId(p,ENABLED_CARNIVAL_GAMES,g.turn+tile.index);
+    p.playedMinigames=nextPlayedBag(p.playedMinigames,gameId,ENABLED_CARNIVAL_GAMES);
+    log(g,'發現校慶嘉年華挑戰攤位！先享 25 枚補給，準備上場闖關！');
+    g.queue.push({kind:'minigame',gameId,zone:tile.zone,id:`minigame-${gameId}-${tile.index}`,tileIndex:tile.index});
+    g.phase='event';
    }else{
     if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}
     g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});
@@ -346,6 +355,22 @@ export function resolveMarble(g,{slotIndex=0,shielded=false}={}){
  log(g,`校慶彈珠競速落入「${reward.slot.label}」${shielded?'（🛡️ 金品護盾加持）':''}，獲得 ＋${reward.coins} 金幣！`);
  g.phase=g.queue.length?'event':'end';
  return {...reward,itemResult,event:e};
+}
+export function resolveMinigame(g,{tier='bronze',shielded=false,grantItem=false,consumedShield=false,label='嘉年華攤位'}={}){
+ requirePhase(g,'event');
+ const e=g.queue.shift(),p=g.players[g.current];
+ if(!e||e.kind!=='minigame')throw Error('目前不是嘉年華攤位小遊戲事件');
+ const rawBase=grantItem?MINIGAME_TIERS.gift:(MINIGAME_TIERS[tier]??MINIGAME_TIERS.bronze);
+ const bonusRaw=shielded?MINIGAME_SHIELD_BONUS:0;
+ const coins=Math.min(MINIGAME_COIN_CAP,rawBase+bonusRaw);
+ const shieldBonus=Math.max(0,coins-rawBase);
+ p.coins+=coins;
+ if(consumedShield&&p.effects?.shield)p.effects.shield=false;
+ let itemResult={granted:null,overflowCoins:0};
+ if(grantItem)itemResult=grantRandomItem(g,p.id);
+ log(g,`校慶攤位「${label}」結算${shieldBonus?`（🛡️ 護盾 ＋${shieldBonus}）`:''}，獲得 ＋${coins} 金幣！`);
+ g.phase=g.queue.length?'event':'end';
+ return {gameId:e.gameId,tier:grantItem?'gift':tier,baseCoins:rawBase,shieldBonus,coins,consumedShield:Boolean(consumedShield),grantItem:Boolean(grantItem),itemResult,event:e};
 }
 export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
@@ -393,9 +418,11 @@ export function restore(raw){
    else if(!p.completedBranches||typeof p.completedBranches!=='object'||Array.isArray(p.completedBranches)||Object.entries(p.completedBranches).some(([jid,arr])=>!Object.hasOwn(JUNCTION_MAP,jid)||!Array.isArray(arr)||new Set(arr).size!==arr.length||arr.some(bid=>!JUNCTION_MAP[jid].branches.some(b=>b.id===bid))))return null;
    if(!Object.hasOwn(p,'activeBranch'))p.activeBranch=null;
    else if(p.activeBranch!==null&&(!p.activeBranch||typeof p.activeBranch!=='object'||!Object.hasOwn(JUNCTION_MAP,p.activeBranch.junctionId)||!JUNCTION_MAP[p.activeBranch.junctionId].branches.some(b=>b.id===p.activeBranch.branchId)))return null;
+   if(!Object.hasOwn(p,'playedMinigames'))p.playedMinigames=[];
+   else if(!Array.isArray(p.playedMinigames)||p.playedMinigames.length>ALL_MINIGAME_IDS.length||new Set(p.playedMinigames).size!==p.playedMinigames.length||p.playedMinigames.some(id=>!ALL_MINIGAME_IDS.includes(id)))return null;
   }
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
-  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny','marble'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;
+  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny','marble','minigame'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))||(e.kind==='minigame'&&(!ALL_MINIGAME_IDS.includes(e.gameId)||!Number.isInteger(e.tileIndex)||e.tileIndex<0||e.tileIndex>=ROUTE.length))))return null;
   if(g.phase==='branch'&&(!g.pendingJunction||ROUTE[g.players[g.current].position].junction!==g.pendingJunction||g.remaining<1))return null;
   if(g.phase!=='branch'&&g.pendingJunction!==null)return null;
   if((g.phase==='moving'||g.phase==='branch')&&g.remaining<1||!['moving','branch'].includes(g.phase)&&g.remaining!==0||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;

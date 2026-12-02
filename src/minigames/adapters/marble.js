@@ -10,7 +10,7 @@ export const marbleAdapter = {
   selfHandlesPrep: true,
   controlsHint: '選擇第 1～5 軌發射，彈珠滾動時可使用左右輕拍救援。',
   shieldHint: '免疫膠水減速＋落洞 ＋10 金幣',
-  mount(_stageEl, _infoEl, _actionEl, { playerName, hero, question, reducedMotion, sfx, onSound, onComplete }) {
+  mount(_stageEl, _infoEl, _actionEl, { playerName, hero, question, reducedMotion, sfx, onSound, onComplete, finish }) {
     let view = null;
     try {
       view = createMarbleView({
@@ -18,8 +18,8 @@ export const marbleAdapter = {
         hero,
         question,
         reducedMotion,
-        onSound: cue => (sfx ? sfx(cue) : playMinigameCue(onSound, null, cue)),
-        onComplete,
+        onSound: cue => (sfx ? sfx(cue) : playMinigameCue(onSound, undefined, cue)),
+        onComplete: onComplete || finish,
       });
     } catch (err) {
       throw new Error(err?.message || 'marble_init_failed');

@@ -296,7 +296,9 @@ export const brickAdapter = {
       pointerStartX = ev.clientX;
       pointerStartY = ev.clientY;
       pointerMoved = false;
-      canvas.setPointerCapture?.(ev.pointerId);
+      try {
+        canvas.setPointerCapture?.(ev.pointerId);
+      } catch { /* ignore */ }
       setPaddleTarget(sim, toWorldX(ev.clientX));
     };
 
@@ -311,8 +313,10 @@ export const brickAdapter = {
     const onPointerUp = ev => {
       if (!pointerActive) return;
       pointerActive = false;
-      canvas.releasePointerCapture?.(ev.pointerId);
-      if (sim.ballAttached && (!pointerMoved || ev.type === 'pointerup')) {
+      try {
+        canvas.releasePointerCapture?.(ev.pointerId);
+      } catch { /* ignore */ }
+      if (ev.type === 'pointerup' && sim.ballAttached) {
         triggerLaunch();
       }
     };

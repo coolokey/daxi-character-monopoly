@@ -15,7 +15,8 @@ import {
 } from '../src/minigames/booth-tiles.js';
 import { getMinigameAdapter } from '../src/minigames/registry.js';
 import { resolveSfxCue } from '../src/minigames/sfx.js';
-import { advance, createGame, resolveMinigame, restore, roll } from '../src/engine.js';
+import { advance, createGame, resolveMarble, resolveMinigame, restore, roll, useItem } from '../src/engine.js';
+import { ITEM_MAP } from '../src/items.js';
 
 test('CARNIVAL_BOOTH_TILES selects 10 valid non-overlapping coin tiles after ROUTE[3]', () => {
   assert.equal(CARNIVAL_BOOTH_TILES.length, 10);
@@ -122,4 +123,46 @@ test('landing on CARNIVAL_BOOTH_TILES queues minigame event across all 6 enabled
   assert.equal(settled.coins, 45); // 35 gold + 10 shield
   assert.equal(restored.players[0].coins, before + 45 + 45);
   assert.equal(restored.phase, 'end');
+});
+
+test('umbrella item is usable during event phase (minigame and fate cards)', () => {
+  assert.ok(ITEM_MAP.umbrella.phases.includes('event'));
+  const g = createGame(2);
+  g.players[0].items.push('umbrella');
+  g.phase = 'event';
+  g.queue.push({ kind: 'minigame', gameId: 'b05', zone: ROUTE[CARNIVAL_BOOTH_TILES[0]].zone, id: 'mg-u', tileIndex: CARNIVAL_BOOTH_TILES[0] });
+
+  assert.doesNotThrow(() => useItem(g, 0));
+  assert.equal(g.players[0].effects.shield, true);
+  assert.equal(g.players[0].items.length, 0);
+});
+
+test('resolveMarble and resolveMinigame preserve event queue when called on mismatched event kind', () => {
+  const g = createGame(2);
+  g.phase = 'event';
+  g.queue.push({ kind: 'quest', zone: ROUTE[1].zone, id: 'q-keep' });
+
+  assert.throws(() => resolveMarble(g, { slotIndex: 2 }), /彈珠競速/);
+  assert.equal(g.queue.length, 1);
+  assert.equal(g.queue[0].id, 'q-keep');
+
+  assert.throws(() => resolveMinigame(g, { tier: 'gold' }), /嘉年華攤位/);
+  assert.equal(g.queue.length, 1);
+  assert.equal(g.queue[0].id, 'q-keep');
+});
+
+test('minerAdapter declares b05-stage.jpg backdrop and fishingAdapter fallback preserves shield bonus', () => {
+  const miner = getMinigameAdapter('b05');
+  assert.equal(miner.stageBgPath, 'art/minigames/b05-stage.jpg');
+
+  const fishing = getMinigameAdapter('b08');
+  let fallbackReason = null;
+  const inst = fishing.mount(null, null, null, {
+    getShielded: () => true,
+    reportFallback: reason => { fallbackReason = reason; },
+  });
+  assert.equal(fallbackReason, 'missing_mount_containers');
+  const reward = inst.fastSolve();
+  assert.equal(reward.shieldBonus, 10);
+  assert.equal(reward.coins, 25);
 });

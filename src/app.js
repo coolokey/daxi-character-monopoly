@@ -175,7 +175,9 @@ function handleRaceState(room,remotePlayers=null){
   });
   raceView=createRaceView(roster,getProfile()?.userId,submitRaceAnswer,()=>{
    raceDismissed=true;raceView?.dispose();raceView=null;
-   if(game?.phase==='event'||game?.phase==='room')presentEvent();
+   if(game?.phase==='moving')void continueMove(runId);
+   else if(game?.phase==='branch')presentBranchChoice();
+   else if(game?.phase==='event'||game?.phase==='room')presentEvent();
    else render();
   },settings.reduced);
  }
@@ -285,7 +287,7 @@ function render(){
 }
 
 function startResumedGame(candidate){
- fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
+ stopBattleSession();fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
  if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();
 }
 function selectPracticeHero(){
@@ -448,7 +450,7 @@ async function continueMove(token){
   await syncLocalBattlePlayer();
   try{
    const result=await startBattleRace(game.roomCode);
-   if(result.ok){const fresh=await getBattleRoomState(game.roomCode);if(fresh){cachedBattleRoom=fresh.room;handleRaceState(fresh.room,fresh.players);}return;}
+   if(result.ok){animating=false;const fresh=await getBattleRoomState(game.roomCode);if(fresh){cachedBattleRoom=fresh.room;handleRaceState(fresh.room,fresh.players);}return;}
   }catch(error){notify(`競速尚未開始：${error.message}`);}
  }
  if(game?.phase==='event'||game?.phase==='room'){
@@ -598,9 +600,14 @@ function presentMinigameEvent(e){
   onActivateUmbrella:()=>{
    const idx=p.items?.indexOf('umbrella')??-1;
    if(idx<0)return false;
-   useItem(game,idx);
-   save();render();
-   return true;
+   try{
+    useItem(game,idx);
+    save();render();
+    return true;
+   }catch(err){
+    notify(err.message);
+    return false;
+   }
   },
   onSound:cue=>play(resolveSfxCue(cue),settings),
   onComplete:result=>{
@@ -825,7 +832,7 @@ function showSettings(){
  $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();if(settings.muted)stopHeroVoice();else startMusic(settings);};$('music-volume-setting').oninput=e=>{settings.musicVolume=Number(e.target.value);saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();syncHeroVoiceVolume(settings);};
  if($('settings-load-cloud'))$('settings-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
  $('export-save').onclick=()=>{if(!game){notify('開始遊戲後就能匯出備份。');return;}download('大溪品德奇旅_遊戲備份.json',JSON.stringify(game,null,2),'application/json');};
- $('import-save').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>1e6){$('import-status').textContent='檔案過大，請使用本遊戲匯出的 JSON 備份。';return;}const raw=await file.text(),candidate=restore(raw)||migrateV3(raw)||migrateV2(raw);if(!candidate){$('import-status').textContent='這份備份格式或版本不符，原本的遊戲已保留。第 1 版存檔不會被覆寫，可使用第 2、3 或第 4 版備份。';return;}runId++;game=candidate;save();modal.close();render();if(game.phase==='moving')continueMove(runId);else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();};
+ $('import-save').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>1e6){$('import-status').textContent='檔案過大，請使用本遊戲匯出的 JSON 備份。';return;}const raw=await file.text(),candidate=restore(raw)||migrateV3(raw)||migrateV2(raw);if(!candidate){$('import-status').textContent='這份備份格式或版本不符，原本的遊戲已保留。第 1 版存檔不會被覆寫，可使用第 2、3 或第 4 版備份。';return;}stopBattleSession();runId++;game=candidate;save();modal.close();render();if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();};
  $('restart-btn').onclick=()=>{const wasBattle=isBattleMode();stopBattleSession();if(!wasBattle)saved=game;game=null;render();setup();};
 }
 function download(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
@@ -1078,7 +1085,7 @@ function showBattleLobbyModal(initialState){
   });
   if($('lobby-start-btn'))$('lobby-start-btn').onclick=async()=>{
    $('lobby-start-btn').disabled=true;
-   try{await configureBattleRace(code,raceTileCandidates());const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
+   try{if(getOnlineMode()==='supabase')await configureBattleRace(code,raceTileCandidates()).catch(()=>{});const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
   };
   $('lobby-leave-btn').onclick=async()=>{stopBattleSession();await leaveBattleRoom(code);setup();};
  };
@@ -1141,7 +1148,7 @@ function enterActiveBattle(state){
    if(st.players.length>game.players.length){
     for(let k=game.players.length;k<st.players.length;k++){
      const np=st.players[k];
-     game.players.push({...game.players[0],id:k,userId:np.userId,classCode:np.classCode,name:np.nickname,heroId:np.heroId,spawnId:np.spawnId,position:np.position,coins:np.coins,stars:np.stars,laps:np.laps,helperCount:np.helperCount,items:[],landmarkCards:[],unlockedLandmarks:[],completed:[],visited:[],completedBranches:{},activeBranch:null});
+     game.players.push({...game.players[0],id:k,userId:np.userId,classCode:np.classCode,name:np.nickname,heroId:np.heroId,spawnId:np.spawnId,position:np.position,coins:np.coins,stars:np.stars,laps:np.laps,helperCount:np.helperCount,items:[],landmarkCards:[],unlockedLandmarks:[],completed:[],visited:[],completedBranches:{},activeBranch:null,effects:{shield:false,doubleReward:false},playedMinigames:[],shopBoughtTurn:0,starDomeBonusEarned:0,balloonBonusTurn:0,trackComplete:false});
     }
    }
    st.players.forEach((rp,idx)=>{

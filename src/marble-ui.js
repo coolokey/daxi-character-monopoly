@@ -90,6 +90,10 @@ export function createMarbleView({
       scene?.dispose?.();
       scene = null;
       mountFallback();
+      if (phase === 'rolling' && activeSim) {
+        fastResolveMarble(activeSim);
+        finishDrop(activeSim.slotIndex);
+      }
     });
     scene = createMarbleScene(canvasEl, {
       heroColor: hero.color,

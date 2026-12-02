@@ -9,7 +9,7 @@ export const ITEMS = [
     icon: '☂️',
     badge: '防護',
     price: 20,
-    phases: ['roll', 'end'],
+    phases: ['roll', 'event', 'end'],
     summary: '開啟友善護盾，自動擋掉下一次命運卡扣幣或免付一次他人教室使用費，並額外獲得 ＋15 禮貌紅利。',
     flavor: '撐傘不只是防泡泡雨，更是禮貌借過的好信號！',
   },

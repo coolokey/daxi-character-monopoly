@@ -346,8 +346,9 @@ export function decorateRoom(g,id,style){requirePhase(g,'end');const prop=g.prop
 export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
 export function resolveMarble(g,{slotIndex=0,shielded=false}={}){
  requirePhase(g,'event');
- const e=g.queue.shift(),p=g.players[g.current];
+ const e=g.queue[0],p=g.players[g.current];
  if(!e||e.kind!=='marble')throw Error('目前不是彈珠競速事件');
+ g.queue.shift();
  const reward=computeSlotReward(slotIndex,shielded);
  p.coins+=reward.coins;
  let itemResult={granted:null,overflowCoins:0};
@@ -358,8 +359,9 @@ export function resolveMarble(g,{slotIndex=0,shielded=false}={}){
 }
 export function resolveMinigame(g,{tier='bronze',shielded=false,grantItem=false,consumedShield=false,label='嘉年華攤位'}={}){
  requirePhase(g,'event');
- const e=g.queue.shift(),p=g.players[g.current];
+ const e=g.queue[0],p=g.players[g.current];
  if(!e||e.kind!=='minigame')throw Error('目前不是嘉年華攤位小遊戲事件');
+ g.queue.shift();
  const rawBase=grantItem?MINIGAME_TIERS.gift:(MINIGAME_TIERS[tier]??MINIGAME_TIERS.bronze);
  const bonusRaw=shielded?MINIGAME_SHIELD_BONUS:0;
  const coins=Math.min(MINIGAME_COIN_CAP,rawBase+bonusRaw);

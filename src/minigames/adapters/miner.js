@@ -843,6 +843,7 @@ export const minerAdapter = {
   code: 'B05',
   title: 'B05｜黃金尋寶',
   eyebrow: '✦ 大溪操場地質探勘・三爪絞盤尋寶',
+  stageBgPath: 'art/minigames/b05-stage.jpg',
   markerColor: '#f2b749',
   controlsHint: '抓準擺動角度「點擊出鉤」，抓到重物時可「按住加速捲線」！',
   shieldHint: '金品滑輪減重神力＋結算 ＋10 金幣',
@@ -1043,11 +1044,17 @@ export const minerAdapter = {
         g2d.strokeRect(rx, LAWN_Y + 10, 11, by - LAWN_Y);
         g2d.fillRect(lx - 11, by - 4, rx - lx + 22, 12);
         g2d.strokeRect(lx - 11, by - 4, rx - lx + 22, 12);
-        drawSoftStageVignette(g2d, cssW / scale, Math.max(VIRTUAL_H, cssH / scale), 'rgba(38, 22, 10, 0.16)');
+        g2d.save();
+        g2d.translate(-offsetX / scale, -offsetY / scale);
+        drawSoftStageVignette(g2d, cssW / scale, cssH / scale, 'rgba(38, 22, 10, 0.16)');
+        g2d.restore();
       } else {
         g2d.drawImage(backdrop, 0, 0, VIRTUAL_W, VIRTUAL_H);
       }
-      drawWatercolorPaperOverlay(g2d, cssW / scale, Math.max(VIRTUAL_H, cssH / scale), 0.065);
+      g2d.save();
+      g2d.translate(-offsetX / scale, -offsetY / scale);
+      drawWatercolorPaperOverlay(g2d, cssW / scale, cssH / scale, 0.065);
+      g2d.restore();
       drawAmbientMotes(g2d, motes, VIRTUAL_W, LAWN_Y + 20, nowSec, reducedMotion);
 
       // Draw buried entities first, then carried entity on hook
@@ -1137,6 +1144,11 @@ export const minerAdapter = {
       updateHud();
       const delay = reducedMotion ? 0 : 400;
       finishTimer = window.setTimeout(() => {
+        finishTimer = null;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         if (!destroyed) ctx?.finish?.(reward);
       }, delay);
     };
@@ -1172,11 +1184,10 @@ export const minerAdapter = {
       updateHud();
       render(ts / 1000);
 
-      if (!destroyed && !finishedEmitted) {
+      if (!destroyed && (!finishedEmitted || finishTimer !== null)) {
         rafId = window.requestAnimationFrame(frame);
-      } else if (!destroyed) {
-        // Keep brief finish fade frames alive until finishTimer fires
-        rafId = window.requestAnimationFrame(frame);
+      } else {
+        rafId = null;
       }
     };
 
@@ -1248,6 +1259,10 @@ export const minerAdapter = {
         if (finishTimer) {
           clearTimeout(finishTimer);
           finishTimer = null;
+        }
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
         }
         finishedEmitted = true;
         setPowerReel(sim, false);

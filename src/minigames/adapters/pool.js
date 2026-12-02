@@ -879,7 +879,19 @@ export const poolAdapter = {
         }
       },
       fastSolve() {
-        return fastResolvePool(sim);
+        finishing = true;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (finishTimer) {
+          clearTimeout(finishTimer);
+          finishTimer = null;
+        }
+        const reward = fastResolvePool(sim);
+        syncHud();
+        drawTable();
+        return reward;
       },
       dispose() {
         if (disposed) return;

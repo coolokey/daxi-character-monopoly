@@ -70,7 +70,7 @@ export const fishingAdapter = {
   } = {}) {
     if (!stageEl || !actionEl) {
       reportFallback('missing_mount_containers');
-      return { fastSolve: () => computeFishingReward({ score: 0 }), dispose() {} };
+      return { fastSolve: () => computeFishingReward({ score: 0, shielded: Boolean(getShielded()) }), dispose() {} };
     }
 
     stageEl.innerHTML = '';
@@ -87,7 +87,7 @@ export const fishingAdapter = {
     }
     if (!ctx) {
       reportFallback('canvas2d_unavailable');
-      return { fastSolve: () => computeFishingReward({ score: 0 }), dispose() {} };
+      return { fastSolve: () => computeFishingReward({ score: 0, shielded: Boolean(getShielded()) }), dispose() {} };
     }
 
     const sim = createFishingSimulation({
@@ -590,7 +590,10 @@ export const fishingAdapter = {
       ctx.fillStyle = waterGrad;
       ctx.fillRect(0, surfY, w, h - surfY);
       drawSoftStageVignette(ctx, w, h, 'rgba(10, 42, 66, 0.22)');
+      ctx.save();
+      ctx.translate(0, surfY);
       drawAmbientMotes(ctx, pondMotes, w, h - surfY, t, reducedMotion, '215, 252, 255');
+      ctx.restore();
       drawWatercolorPaperOverlay(ctx, w, h, 0.06);
 
       // Turquoise underwater light rays
@@ -890,9 +893,12 @@ export const fishingAdapter = {
       syncControls();
       drawScene();
 
-      if (sim.finished && !settled) {
-        settled = true;
-        finish(computeFishingReward(sim));
+      if (sim.finished) {
+        rafId = 0;
+        if (!settled) {
+          settled = true;
+          finish(computeFishingReward(sim));
+        }
         return;
       }
       rafId = window.requestAnimationFrame(tick);
@@ -908,6 +914,10 @@ export const fishingAdapter = {
         sim.shielded = Boolean(active);
       },
       fastSolve() {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
         if (settled) return computeFishingReward(sim);
         settled = true;
         const reward = fastResolveFishing(sim);

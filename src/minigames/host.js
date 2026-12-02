@@ -51,7 +51,7 @@ export function mountBoothMinigame({
   let destroyed = false;
   let activeInstance = null;
 
-  const sfx = cue => playMinigameCue(onSound, null, cue);
+  const sfx = cue => playMinigameCue(onSound, undefined, cue);
 
   const bgSrc = `${base}${String(adapter.stageBgPath || 'art/minigames/k13-stage.jpg').replace(/^\/+/, '')}`;
   root.innerHTML = `
@@ -95,6 +95,7 @@ export function mountBoothMinigame({
 
   const setShieldActive = active => {
     shielded = Boolean(active);
+    if (shielded) umbrellaAvailable = false;
     const pill = root.querySelector('#mg-shield-pill');
     if (!pill) return;
     pill.classList.toggle('is-active', shielded);
@@ -124,7 +125,10 @@ export function mountBoothMinigame({
         <button type="button" id="mg-collect-btn" class="mg-collect-btn">收下獎勵，繼續校園旅程！</button>
       </div>
     `;
-    actionEl.querySelector('#mg-collect-btn').onclick = () => {
+    const collectBtn = actionEl.querySelector('#mg-collect-btn');
+    collectBtn.onclick = () => {
+      if (collectBtn.disabled) return;
+      collectBtn.disabled = true;
       onComplete?.({
         ...result,
         coins,
@@ -139,6 +143,16 @@ export function mountBoothMinigame({
   const showFallback = reason => {
     if (settled || destroyed) return;
     console.warn('Minigame stage fallback activated:', reason);
+    let preSolved = null;
+    try {
+      preSolved = activeInstance?.fastSolve?.() || null;
+    } catch {
+      preSolved = null;
+    }
+    try {
+      activeInstance?.dispose?.();
+    } catch { /* ignore */ }
+    activeInstance = null;
     setTicker('已切換為無障礙快速結算模式，仍可領取攤位獎勵！', 'oops');
     if (stageEl) {
       stageEl.innerHTML = `
@@ -149,7 +163,7 @@ export function mountBoothMinigame({
         </div>
       `;
       stageEl.querySelector('#mg-fallback-resolve-btn').onclick = () => {
-        const res = activeInstance?.fastSolve?.() || {
+        const res = preSolved || {
           tier: 'silver',
           coins: shielded ? 35 : 25,
           shieldBonus: shielded ? 10 : 0,

@@ -10,8 +10,7 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists trg_guard_active_battle_race on public.battle_rooms;
-create trigger trg_guard_active_battle_race before update on public.battle_rooms
+create or replace trigger trg_guard_active_battle_race before update on public.battle_rooms
   for each row execute function private.guard_active_battle_race();
 revoke all on function private.guard_active_battle_race() from public,anon;
 
@@ -19,6 +18,7 @@ create table if not exists public.battle_race_host_history (
   host_user_id uuid primary key references auth.users(id) on delete cascade,
   last_tile integer not null check (last_tile between 0 and 406)
 );
+alter table public.battle_race_host_history enable row level security;
 revoke all on public.battle_race_host_history from public, anon, authenticated;
 
 create table if not exists public.battle_race_questions (
@@ -27,6 +27,7 @@ create table if not exists public.battle_race_questions (
   choices jsonb not null,
   answer smallint not null check (answer between 0 and 3)
 );
+alter table public.battle_race_questions enable row level security;
 revoke all on public.battle_race_questions from public, anon, authenticated;
 insert into public.battle_race_questions (id, prompt, choices, answer) values
  (1,'走廊有人跌倒，先怎麼做？','["停下並確認狀況，必要時找老師","從旁邊跳過去","拍照取笑","裝作沒看見"]',0),
@@ -43,17 +44,19 @@ create or replace function public.configure_battle_race(p_room_code text, p_cand
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := auth.uid();
+  v_code text := upper(regexp_replace(coalesce(p_room_code, ''), '[^A-Za-z0-9]', '', 'g'));
   v_room public.battle_rooms%rowtype;
   v_previous integer;
   v_tile integer;
 begin
   if v_uid is null then raise exception '尚未登入帳號'; end if;
+  if v_code = '' then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   if (select count(distinct candidate) from unnest(p_candidates) as candidate) < 20
      or exists (select 1 from unnest(p_candidates) as candidate where candidate is null or candidate < 0 or candidate > 406) then
     return jsonb_build_object('ok', false, 'reason', 'invalid_candidates');
   end if;
   select * into v_room from public.battle_rooms
-    where room_code = p_room_code for update;
+    where room_code = v_code for update;
   if not found then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   if v_room.host_user_id <> v_uid then return jsonb_build_object('ok', false, 'reason', 'not_host'); end if;
   if v_room.mode <> 'realtime' or v_room.status <> 'lobby' then
@@ -67,7 +70,7 @@ begin
   insert into public.battle_race_host_history(host_user_id,last_tile) values(v_uid,v_tile)
     on conflict(host_user_id) do update set last_tile = excluded.last_tile;
   update public.battle_rooms set race_state = jsonb_build_object('status','ready','tile',v_tile), updated_at=now()
-    where room_code=p_room_code;
+    where room_code=v_code;
   return jsonb_build_object('ok',true,'tile',v_tile);
 end;
 $$;
@@ -76,6 +79,7 @@ create or replace function public.start_battle_race(p_room_code text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := auth.uid();
+  v_code text := upper(regexp_replace(coalesce(p_room_code, ''), '[^A-Za-z0-9]', '', 'g'));
   v_room public.battle_rooms%rowtype;
   v_position integer;
   v_roster jsonb;
@@ -83,23 +87,24 @@ declare
   v_player record;
 begin
   if v_uid is null then raise exception '尚未登入帳號'; end if;
-  select * into v_room from public.battle_rooms where room_code=p_room_code for update;
+  if v_code = '' then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  select * into v_room from public.battle_rooms where room_code=v_code for update;
   if not found then return jsonb_build_object('ok',false,'reason','not_found'); end if;
-  if v_room.status <> 'playing' or v_room.mode <> 'realtime' or v_room.race_state->>'status' <> 'ready'
+  if v_room.status <> 'playing' or v_room.mode <> 'realtime' or coalesce(v_room.race_state->>'status', '') <> 'ready'
      or v_room.ends_at <= now() then
     return jsonb_build_object('ok',false,'reason','race_unavailable');
   end if;
-  select position into v_position from public.battle_players where room_code=p_room_code and user_id=v_uid;
+  select position into v_position from public.battle_players where room_code=v_code and user_id=v_uid;
   if v_position is distinct from (v_room.race_state->>'tile')::integer then
     return jsonb_build_object('ok',false,'reason','not_on_race_tile');
   end if;
-  select jsonb_agg(user_id::text order by seat_index) into v_roster from public.battle_players where room_code=p_room_code;
-  for v_player in select user_id from public.battle_players where room_code=p_room_code loop
+  select jsonb_agg(user_id::text order by seat_index) into v_roster from public.battle_players where room_code=v_code;
+  for v_player in select user_id from public.battle_players where room_code=v_code loop
     v_progress := v_progress || jsonb_build_object(v_player.user_id::text,jsonb_build_object('step',0,'attempts',0));
   end loop;
   update public.battle_rooms set race_state=jsonb_build_object(
     'status','running','tile',v_room.race_state->'tile','startedAt',now(),
-    'roster',v_roster,'progress',v_progress), updated_at=now() where room_code=p_room_code;
+    'roster',v_roster,'progress',v_progress), updated_at=now() where room_code=v_code;
   return jsonb_build_object('ok',true);
 end;
 $$;
@@ -107,12 +112,18 @@ $$;
 create or replace function public.get_battle_race_question(p_room_code text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
+  v_code text := upper(regexp_replace(coalesce(p_room_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_status text;
   v_state jsonb;
   v_attempts integer;
   v_question public.battle_race_questions%rowtype;
 begin
-  select race_state into v_state from public.battle_rooms where room_code=p_room_code;
-  if auth.uid() is null or v_state->>'status' <> 'running' or not (v_state->'roster' ? auth.uid()::text) then
+  if auth.uid() is null or v_code = '' then
+    return jsonb_build_object('ok',false,'reason','race_unavailable');
+  end if;
+  select status, race_state into v_status, v_state from public.battle_rooms where room_code=v_code;
+  if v_status is distinct from 'playing' or coalesce(v_state->>'status', '') <> 'running'
+     or not coalesce(v_state->'roster' ? auth.uid()::text, false) then
     return jsonb_build_object('ok',false,'reason','race_unavailable');
   end if;
   v_attempts := coalesce((v_state->'progress'->auth.uid()::text->>'attempts')::integer,0);
@@ -125,6 +136,7 @@ create or replace function public.answer_battle_race(p_room_code text, p_questio
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := auth.uid();
+  v_code text := upper(regexp_replace(coalesce(p_room_code, ''), '[^A-Za-z0-9]', '', 'g'));
   v_room public.battle_rooms%rowtype;
   v_state jsonb;
   v_attempts integer;
@@ -138,10 +150,12 @@ declare
   v_started timestamptz;
 begin
   if v_uid is null then raise exception '尚未登入帳號'; end if;
-  select * into v_room from public.battle_rooms where room_code=p_room_code for update;
+  if v_code = '' then return jsonb_build_object('ok',false,'reason','not_found'); end if;
+  select * into v_room from public.battle_rooms where room_code=v_code for update;
   if not found then return jsonb_build_object('ok',false,'reason','not_found'); end if;
   v_state := v_room.race_state;
-  if v_room.status <> 'playing' or v_state->>'status' <> 'running' or not (v_state->'roster' ? v_uid::text) then
+  if v_room.status <> 'playing' or coalesce(v_state->>'status', '') <> 'running'
+     or not coalesce(v_state->'roster' ? v_uid::text, false) then
     return jsonb_build_object('ok',false,'reason','race_unavailable');
   end if;
   v_attempts := coalesce((v_state->'progress'->v_uid::text->>'attempts')::integer,0);
@@ -168,15 +182,15 @@ begin
                array_position(array(select jsonb_array_elements_text(v_state->'roster')),member) asc limit 1;
     for v_member in select jsonb_array_elements_text(v_state->'roster') loop
       v_award := case when v_member=v_uid::text then 60 when v_member=v_runner then 30 else 20 end;
-      update public.battle_players set coins=coins+v_award where room_code=p_room_code and user_id=v_member::uuid;
+      update public.battle_players set coins=coins+v_award where room_code=v_code and user_id=v_member::uuid;
     end loop;
     v_state := v_state || jsonb_build_object('status','finished','winner',v_uid::text,
       'runnerUp',v_runner,'finishedAt',now());
     v_started := (v_state->>'startedAt')::timestamptz;
     update public.battle_rooms set race_state=v_state,
-      ends_at=v_room.ends_at + (now()-v_started),updated_at=now() where room_code=p_room_code;
+      ends_at=v_room.ends_at + (now()-v_started),updated_at=now() where room_code=v_code;
   else
-    update public.battle_rooms set race_state=v_state,updated_at=now() where room_code=p_room_code;
+    update public.battle_rooms set race_state=v_state,updated_at=now() where room_code=v_code;
   end if;
   return jsonb_build_object('ok',true,'correct',v_correct,'step',v_step,'finished',v_step>=10);
 end;

@@ -37,7 +37,7 @@ let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)')
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
 let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
-let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false;
+let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceRewardSynced=false;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -77,7 +77,7 @@ function isMyBattleTurn(){
  return uid?game.players[game.current]?.userId===uid:true;
 }
 function stopBattleSession(){
- raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;
+ raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceRewardSynced=false;
  activeBattleSub?.unsubscribe?.();
  activeBattleSub=null;
  clearInterval(battleTimerHandle);
@@ -144,7 +144,20 @@ function handleRaceState(room,remotePlayers=null){
  if(!game||game.mode!=='battle-realtime'||!state)return;
  if(room.endsAt)game.endsAt=room.endsAt;
  scene?.setRaceTile(state.status==='ready'?state.tile:null);
- if(state.status==='ready'){renderMinimap(game);return;}
+ if(state.status==='ready'){raceRewardSynced=false;renderMinimap(game);return;}
+ if(state.status==='finished'){
+  raceQuestionId=null;
+  if(remotePlayers&&!raceRewardSynced){
+   raceRewardSynced=true;
+   remotePlayers.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp)lp.coins=rp.coins;});
+  }else if(!remotePlayers&&!raceRewardSynced&&game?.roomCode){
+   void getBattleRoomState(game.roomCode).then(st=>{
+    if(game?.roomCode===st?.room?.roomCode){handleRaceState(st.room,st.players);render();}
+   }).catch(()=>{});
+  }
+ }else{
+  raceRewardSynced=false;
+ }
  if(!['running','finished'].includes(state.status)||raceDismissed)return;
  if(!raceView){
   runId++;animating=false;lockedModal=false;if(modal.open)modal.close();
@@ -162,11 +175,6 @@ function handleRaceState(room,remotePlayers=null){
  if(state.status==='running'){
   if(!state.roster?.includes(getProfile()?.userId))raceView.feedback('比賽開始後入房，這場先擔任觀眾。');
   else void loadRaceQuestion();
- }else{
-  raceQuestionId=null;
-  if(remotePlayers){
-   remotePlayers.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp)lp.coins=rp.coins;});
-  }
  }
 }
 function formatCountdownMs(ms){
@@ -1029,7 +1037,7 @@ function enterActiveBattle(state){
     const lp=game.players[idx];
     if(!lp)return;
     const isLocalControlled=(engineMode==='battle-realtime'&&idx===myIdx)||(engineMode==='battle-turn'&&idx===game.current&&isMyBattleTurn());
-    if(!isLocalControlled||st.room.raceState?.status==='finished'){
+    if(!isLocalControlled){
      lp.position=rp.position;lp.coins=rp.coins;lp.stars=rp.stars;lp.laps=rp.laps;lp.helperCount=rp.helperCount;
     }
    });

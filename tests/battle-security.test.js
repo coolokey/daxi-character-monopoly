@@ -6,6 +6,7 @@ import { LANDMARKS } from '../src/landmarks.js';
 import { HEROES } from '../src/characters.js';
 
 const MIGRATION_PATH = new URL('../supabase/migrations/20261201_harden_battle_rls_and_rpc.sql', import.meta.url);
+const RACE_MIGRATION_PATH = new URL('../supabase/migrations/20261202_battle_race.sql', import.meta.url);
 
 function stripSqlComments(sql) {
   return sql.replace(/--.*$/gm, '');
@@ -123,5 +124,35 @@ test('SQL allowlists and distributed spawns match src/data.js and src/characters
       const expectedTile = [0, 190, 258, 292, 313, 349][idx] + Math.floor(seat / 6);
       assert.equal(pickBattleSpawn(seat, offset).tileIndex, expectedTile);
     }
+  }
+});
+
+test('battle race migration enables RLS, avoids DROP triggers, and hardens race RPCs', async () => {
+  const sql = stripSqlComments(await fs.readFile(RACE_MIGRATION_PATH, 'utf8'));
+
+  assert.equal(/\bdrop\s+(?:trigger|policy|table|function)\b/i.test(sql), false, 'Should avoid destructive DROP statements');
+  assert.match(sql, /create or replace trigger trg_guard_active_battle_race before update on public\.battle_rooms/i);
+  assert.match(sql, /alter table public\.battle_race_host_history enable row level security;/i);
+  assert.match(sql, /alter table public\.battle_race_questions enable row level security;/i);
+  assert.match(sql, /revoke all on public\.battle_race_host_history from public, anon, authenticated;/i);
+  assert.match(sql, /revoke all on public\.battle_race_questions from public, anon, authenticated;/i);
+  assert.match(sql, /coalesce\(v_room\.race_state->>'status', ''\) <> 'ready'/i);
+  assert.match(sql, /coalesce\(v_state->>'status', ''\) <> 'running'/i);
+
+  for (const rpc of [
+    'public.configure_battle_race',
+    'public.start_battle_race',
+    'public.get_battle_race_question',
+    'public.answer_battle_race',
+  ]) {
+    const escaped = rpc.replace('.', '\\.');
+    const fnMatch = sql.match(new RegExp(`create or replace function ${escaped}\\b([\\s\\S]*?)\\$\\$;`, 'i'));
+    assert.ok(fnMatch, `Missing function ${rpc}`);
+    const body = fnMatch[0];
+    assert.match(body, /security definer set search_path = ''/i, `${rpc} must lock search_path`);
+    assert.match(body, /regexp_replace/i, `${rpc} must normalize room code`);
+    assert.match(body, /auth\.uid\(\)/i, `${rpc} must check auth.uid()`);
+    assert.match(sql, new RegExp(`revoke all on function ${escaped}\\([^)]*\\) from public,\\s*anon;`, 'i'));
+    assert.match(sql, new RegExp(`grant execute on function ${escaped}\\([^)]*\\) to authenticated;`, 'i'));
   }
 });

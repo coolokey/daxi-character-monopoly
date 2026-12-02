@@ -4,9 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 
-const GLB_HERO_FILES={
- 'basketball-ace':'models/heroes/basketball-ace.glb',
-};
+const GLB_HERO_FILES={};
 const glbCache=new Map();
 let sharedGltfLoader=null;
 

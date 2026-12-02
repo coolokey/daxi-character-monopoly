@@ -22,6 +22,8 @@ test('all 12 sculpted characters stand on ground, fit cell bounds and stay disti
   assert.equal(char.name,`hero-${h.id}`);
   assert.equal(char.userData.heroId,h.id);
   assert.ok(char.userData.parts?.body&&char.userData.parts?.head);
+  assert.equal(char.userData.parts.body.visible,true);
+  assert.equal(char.userData.glbAnim,undefined);
   char.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(char),size=box.getSize(new THREE.Vector3());
   assert.ok(box.min.y>=-.12&&box.min.y<=.12,`${h.id} min.y=${box.min.y}`);

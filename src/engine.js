@@ -3,7 +3,7 @@ import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
 import {isMarbleBoothTile,computeSlotReward} from './marble-physics.js';
-import {ALL_MINIGAME_IDS,ENABLED_CARNIVAL_GAMES,MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,isCarnivalBoothTile,pickNextCarnivalGameId,nextPlayedBag} from './minigames/booth-tiles.js';
+import {ALL_MINIGAME_IDS,ENABLED_CARNIVAL_GAMES,MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,isCarnivalBoothTile,pickNextCarnivalGameId,nextPlayedBag,normalizeBattleMinigameIds} from './minigames/booth-tiles.js';
 export {MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,ALL_MINIGAME_IDS};
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
@@ -19,7 +19,7 @@ export function createPracticeGame(heroId=HERO_IDS[0]){
  const cleanHero=HERO_IDS.includes(heroId)?heroId:HERO_IDS[0];
  return {version:4,mode:'practice',ranked:false,loopMap:false,players:[makePlayerState(0,cleanHero,{name:'練習探險家',position:0,spawnId:'admin'})],current:0,phase:'roll',pendingJunction:null,diceCount:1,diceValues:[1],dice:1,remaining:0,queue:[],properties:{},permit:null,turn:1,history:[],decks:{chance:[],destiny:[]},questionState:createQuestionState()};
 }
-export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,durationMinutes=10,roomCode=null,endsAt=null,localIndex=0,seedOffset=0}={}){
+export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,durationMinutes=10,roomCode=null,endsAt=null,localIndex=0,seedOffset=0,minigameIds=[]}={}){
  if(!['battle-turn','battle-realtime'].includes(mode))throw Error('無效的對戰模式');
  if(!Array.isArray(players)||players.length<1||players.length>30)throw Error('對戰玩家人數必須為 1～30 人');
  if(mode==='battle-turn'&&players.length>6)throw Error('經典輪流對戰最多支援 6 人');
@@ -50,6 +50,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   durationMinutes:Math.max(3,Math.min(60,Number(durationMinutes)||10)),
   roomCode,
   endsAt,
+  minigameIds:mode==='battle-realtime'?normalizeBattleMinigameIds(minigameIds):[],
   localIndex:safeLocal,
   players:mapped,
   current:mode==='battle-realtime'?safeLocal:0,
@@ -315,15 +316,17 @@ export function advance(g){
   else if(tile.type==='junction'){p.coins+=15;log(g,`停在${JUNCTION_MAP[tile.junction].name}，獲得 ＋15 校園探索補給！`);g.phase='end';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
   else if(tile.type==='quest'||tile.type==='coin'){
-   if(tile.type==='coin'&&isMarbleBoothTile(tile.index)&&!['battle-realtime','battle-turn'].includes(g.mode)){
+   const battleMinigames=g.mode==='battle-realtime'?normalizeBattleMinigameIds(g.minigameIds):null;
+   if(tile.type==='coin'&&isMarbleBoothTile(tile.index)&&g.mode!=='battle-turn'&&(battleMinigames===null||battleMinigames.includes('k13'))){
     p.coins+=25;
     log(g,'發現校慶彈珠競速攤位！先享 25 枚補給，準備挑戰彈珠台！');
     g.queue.push({kind:'marble',zone:tile.zone,id:`marble-${tile.index}`,tileIndex:tile.index});
     g.phase='event';
-   }else if(tile.type==='coin'&&ENABLED_CARNIVAL_GAMES.length>0&&isCarnivalBoothTile(tile.index)&&!['battle-realtime','battle-turn'].includes(g.mode)){
+   }else if(tile.type==='coin'&&ENABLED_CARNIVAL_GAMES.length>0&&isCarnivalBoothTile(tile.index)&&g.mode!=='battle-turn'&&(battleMinigames===null||battleMinigames.some(id=>id!=='k13'))){
     p.coins+=25;
-    const gameId=pickNextCarnivalGameId(p,ENABLED_CARNIVAL_GAMES,g.turn+tile.index);
-    p.playedMinigames=nextPlayedBag(p.playedMinigames,gameId,ENABLED_CARNIVAL_GAMES);
+    const pool=battleMinigames===null?ENABLED_CARNIVAL_GAMES:battleMinigames.filter(id=>id!=='k13');
+    const gameId=pickNextCarnivalGameId(p,pool,g.turn+tile.index);
+    p.playedMinigames=nextPlayedBag(p.playedMinigames,gameId,pool);
     log(g,'發現校慶嘉年華挑戰攤位！先享 25 枚補給，準備上場闖關！');
     g.queue.push({kind:'minigame',gameId,zone:tile.zone,id:`minigame-${gameId}-${tile.index}`,tileIndex:tile.index});
     g.phase='event';

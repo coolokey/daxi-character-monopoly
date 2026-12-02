@@ -165,6 +165,8 @@ function handleRaceState(room,remotePlayers=null){
  }
  if(!['running','finished'].includes(state.status)||raceDismissed)return;
  if(!raceView){
+  if(minigameHost){minigameHost.dispose();minigameHost=null;settings.presentationActive=false;}
+  if(marbleView){marbleView.dispose();marbleView=null;settings.presentationActive=false;}
   runId++;animating=false;lockedModal=false;if(modal.open)modal.close();
   const roster=(state.roster||[]).map(id=>{
    const remote=remotePlayers?.find(p=>p.userId===id),local=game.players.find(p=>p.userId===id);
@@ -202,7 +204,8 @@ function updateBattleHud(){
   const roundNo=Math.ceil(game.turn/Math.max(1,game.players.length));
   timerBadge=`輪次 ${roundNo}/${game.maxTurns} · ⏳ ${dl}s`;
  }
- hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span><span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
+ const minigames=game.mode==='battle-realtime'&&game.minigameIds?.length?`<span>本場攤位：${game.minigameIds.map(id=>esc(id.toUpperCase())).join('、')}</span>`:'';
+ hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span>${minigames}<span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
  if($('battle-standings-btn'))$('battle-standings-btn').onclick=()=>showBattleStandingsModal();
 }
 function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4200);}
@@ -581,7 +584,7 @@ async function presentMinigameEvent(e){
   import('./minigames/host.js'),
   import('./minigames/registry.js'),
  ]);
- if(game!==activeGame||game.phase!=='event'||game.queue[0]!==e)return;
+ if(game!==activeGame||game.phase!=='event'||game.queue[0]!==e||cachedBattleRoom?.raceState?.status==='running')return;
  const adapter=getMinigameAdapter(e.gameId);
  if(!adapter){
   const res=resolveMinigame(game,{tier:'silver',label:'校慶補給站'});
@@ -670,14 +673,15 @@ function renderMinimap(g){
   const tile=ROUTE[race.tile],svg=$('minimap').querySelector('svg');
   const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
   marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','10');marker.setAttribute('fill','#ffca42');marker.setAttribute('stroke','#a43753');marker.setAttribute('stroke-width','4');svg.append(marker);
- }else if(!['battle-realtime','battle-turn'].includes(g.mode)){
+ }
+ if(g.mode!=='battle-turn'){
   const svg=$('minimap').querySelector('svg');
-  for(const idx of MARBLE_BOOTH_TILES){
+  for(const idx of (g.mode==='battle-realtime'&&!g.minigameIds?.includes('k13')?[]:MARBLE_BOOTH_TILES)){
    const tile=ROUTE[idx];if(!tile||!svg)continue;
    const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
    marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','7');marker.setAttribute('fill','#38c4d9');marker.setAttribute('stroke','#fff7c0');marker.setAttribute('stroke-width','2.5');svg.append(marker);
   }
-  if(ENABLED_CARNIVAL_GAMES.length>0){
+  if(ENABLED_CARNIVAL_GAMES.length>0&&(g.mode!=='battle-realtime'||g.minigameIds?.some(id=>id!=='k13'))){
    for(const idx of CARNIVAL_BOOTH_TILES){
     const tile=ROUTE[idx];if(!tile||!svg)continue;
     const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
@@ -1090,7 +1094,8 @@ function showBattleLobbyModal(initialState){
    const h=HEROES.find(x=>x.id===pl.heroId)||HEROES[0],isMe=pl.userId===me?.userId;
    return `<div class="lobby-member ${isMe?'is-me':''}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"><div class="lobby-member-info"><b>${esc(pl.classCode)}・${esc(pl.nickname)}${pl.userId===room.hostUserId?' 👑 房主':''}${isMe?'（你）':''}</b><small>${esc(h.name)} · 起點：${esc(pl.spawnBadge)} ${esc(pl.spawnName)}</small></div></div>`;
   }).join('');
-  panel(`對戰等候室 · ${players.length}／${room.maxPlayers} 人`, `${modeBannerHtml()}<div class="room-code-banner"><div><small style="display:block;font-weight:800;color:#47688a">分享 5 碼房號給同學</small><div id="lobby-room-code" class="room-code-big">${code}</div></div><button type="button" id="lobby-copy-link" class="secondary">📋 複製邀請連結</button></div><div class="mode-banner local"><span>${modeDesc}</span><small>開局分散 6 校區</small></div><div id="lobby-players-list" class="lobby-roster">${rosterHtml}</div><div class="online-field">快速切換代表英雄<div class="hero-mini-picker">${heroBadgeOption(players.find(p=>p.userId===me?.userId)?.heroId||HEROES[0].id)}</div></div><div class="button-row" style="margin-top:12px">${isHost?'<button type="button" id="lobby-start-btn" class="primary">🚀 全員出發，開始對戰！</button>':'<button type="button" class="secondary" disabled>⏳ 等待房主按下開始對戰…</button>'}<button type="button" id="lobby-leave-btn" class="secondary">← 離開房間</button></div>`,{eyebrow:'BATTLE ROOM LOBBY',locked:true,close:false});
+  const minigameNotice=room.mode==='realtime'&&room.minigameIds?.length?`<div class="mode-banner local"><span>本場隨機攤位：${room.minigameIds.map(id=>esc(id.toUpperCase())).join('、')}</span><small>踩到攤位的玩家參加；B02 競速全員參加</small></div>`:'';
+  panel(`對戰等候室 · ${players.length}／${room.maxPlayers} 人`, `${modeBannerHtml()}<div class="room-code-banner"><div><small style="display:block;font-weight:800;color:#47688a">分享 5 碼房號給同學</small><div id="lobby-room-code" class="room-code-big">${code}</div></div><button type="button" id="lobby-copy-link" class="secondary">📋 複製邀請連結</button></div><div class="mode-banner local"><span>${modeDesc}</span><small>開局分散 6 校區</small></div>${minigameNotice}<div id="lobby-players-list" class="lobby-roster">${rosterHtml}</div><div class="online-field">快速切換代表英雄<div class="hero-mini-picker">${heroBadgeOption(players.find(p=>p.userId===me?.userId)?.heroId||HEROES[0].id)}</div></div><div class="button-row" style="margin-top:12px">${isHost?'<button type="button" id="lobby-start-btn" class="primary">🚀 全員出發，開始對戰！</button>':'<button type="button" class="secondary" disabled>⏳ 等待房主按下開始對戰…</button>'}<button type="button" id="lobby-leave-btn" class="secondary">← 離開房間</button></div>`,{eyebrow:'BATTLE ROOM LOBBY',locked:true,close:false});
   $('lobby-copy-link').onclick=()=>{navigator.clipboard?.writeText(inviteUrl).then(()=>notify(`已複製房號 ${code} 邀請連結！`),()=>notify(`房號：${code}`));};
   document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=async()=>{
    try{currentState=await updateLobbyHero(code,b.dataset.onlineHero);renderLobby();}catch(err){notify(err.message);}
@@ -1126,6 +1131,7 @@ function enterActiveBattle(state){
   durationMinutes:room.durationMinutes,
   roomCode:room.roomCode,
   endsAt:room.endsAt,
+  minigameIds:room.minigameIds,
   localIndex:myIdx,
  });
  cachedBattleRoom=room;

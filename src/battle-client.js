@@ -1,6 +1,7 @@
 import { HEROES } from './characters.js';
 import { BATTLE_SPAWNS, pickBattleSpawn } from './data.js';
 import { getSupabaseClient, getProfile, getOnlineMode } from './online-client.js';
+import { normalizeBattleMinigameIds, pickBattleMinigameIds } from './minigames/booth-tiles.js';
 
 const LOCAL_ROOMS_KEY = 'daxi-battle-rooms-v1';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -100,7 +101,23 @@ export function normalizeRoomCode(raw = '') {
 function readLocalRooms() {
   try {
     const raw = localStorage.getItem(LOCAL_ROOMS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const rooms = raw ? JSON.parse(raw) : {};
+    if (!rooms || typeof rooms !== 'object' || Array.isArray(rooms)) return {};
+    let removed = false;
+    for (const [code, entry] of Object.entries(rooms)) {
+      const room = entry?.room;
+      const timestamp = room?.status === 'finished'
+        ? room.finished_at || room.updated_at
+        : room?.status === 'playing'
+          ? room.ends_at || room.updated_at
+          : room?.created_at || room?.updated_at;
+      if (timestamp && Date.now() - new Date(timestamp).getTime() >= 7 * 24 * 60 * 60 * 1000) {
+        delete rooms[code];
+        removed = true;
+      }
+    }
+    if (removed) writeLocalRooms(rooms);
+    return rooms;
   } catch {
     return {};
   }
@@ -133,6 +150,7 @@ export function normalizeBattleRoomRow(row) {
     properties: row.properties && typeof row.properties === 'object' ? row.properties : {},
     battleLog: Array.isArray(row.battle_log) ? row.battle_log : [],
     raceState: row.race_state && typeof row.race_state === 'object' ? row.race_state : null,
+    minigameIds: normalizeBattleMinigameIds(row.minigame_ids),
     updatedAt: row.updated_at || null,
   };
 }
@@ -333,6 +351,8 @@ export async function createBattleRoom({
       turn_deadline: null,
       properties: {},
       battle_log: [],
+      minigame_ids: pickBattleMinigameIds(),
+      created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
     players: [{
@@ -720,6 +740,8 @@ export async function finishBattleRoom(roomCode) {
   const map = readLocalRooms();
   if (map[code]) {
     map[code].room.status = 'finished';
+    map[code].room.finished_at = new Date().toISOString();
+    map[code].room.updated_at = map[code].room.finished_at;
     writeLocalRooms(map);
   }
   return getBattleRoomState(code);

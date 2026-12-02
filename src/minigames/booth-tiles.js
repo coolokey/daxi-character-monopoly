@@ -6,6 +6,20 @@ export { MARBLE_BOOTH_TILES, isMarbleBoothTile };
 export const CARNIVAL_GAME_IDS = Object.freeze(['b05', 'k08', 'b23', 'b08', 'b20', 'b21']);
 export const ALL_MINIGAME_IDS = Object.freeze(['k13', ...CARNIVAL_GAME_IDS]);
 
+export function normalizeBattleMinigameIds(ids) {
+  return Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every(id => ALL_MINIGAME_IDS.includes(id))
+    ? [...ids] : [];
+}
+
+export function pickBattleMinigameIds(random = Math.random) {
+  const pool = [...ALL_MINIGAME_IDS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.max(0, Math.floor(random() * (i + 1))));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
 /**
  * Progressively enabled across Batch 1 -> Batch 2 -> Batch 3 so every checkpoint
  * never routes players into an unimplemented game stub.

@@ -38,6 +38,33 @@ function stopSynth() {
   synthVoices.clear();
 }
 
+/** Short, original wooden plock and dice bounce tones. */
+function playPercussion(name) {
+  const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+  if (!AudioContext) return;
+  context ??= new AudioContext();
+  context.resume().catch(() => {});
+  if (!synthOutput) {
+    synthOutput = context.createGain();
+    synthOutput.connect(context.destination);
+  }
+  synthOutput.gain.value = current.volume;
+  const start = context.currentTime;
+  const osc = context.createOscillator();
+  const envelope = context.createGain();
+  const hop = name === 'hop';
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(hop ? 530 : 190, start);
+  osc.frequency.exponentialRampToValueAtTime(hop ? 250 : 85, start + (hop ? .105 : .18));
+  envelope.gain.setValueAtTime(0, start);
+  envelope.gain.linearRampToValueAtTime(hop ? .2 : .34, start + .008);
+  envelope.gain.exponentialRampToValueAtTime(.001, start + (hop ? .13 : .22));
+  osc.connect(envelope); envelope.connect(synthOutput);
+  osc.onended = () => { synthVoices.delete(osc); osc.disconnect(); envelope.disconnect(); };
+  synthVoices.add(osc);
+  osc.start(start); osc.stop(start + (hop ? .14 : .23));
+}
+
 function silenceEffects() {
   for (const audio of activeEffects) {
     audio.pause();
@@ -105,6 +132,10 @@ export function play(name, settings = {}) {
     return;
   }
   try {
+    if (name === 'hop' || name === 'diceBounce') {
+      playPercussion(name);
+      return;
+    }
     if (audioNames[name]) {
       let audio = pool.get(name);
       if (!audio) {

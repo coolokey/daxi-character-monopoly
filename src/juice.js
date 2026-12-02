@@ -49,6 +49,23 @@ export function spawnParticles(count = 14, { x = 50, y = 48, palette, reduced = 
   }
 }
 
+/** A lightweight paper burst reserved for successful classroom claims and upgrades. */
+export function spawnConfetti({x=50,y=44,reduced=false}={}){
+  if(reduced)return;
+  const layer=ensureLayer();if(!layer)return;
+  const colors=['#ffcf43','#ff6f7d','#4fd4cf','#7ad883','#b78df0','#fff8d6'];
+  for(let i=0;i<30;i++){
+    const p=document.createElement('i'),angle=(i/30)*Math.PI*2,dist=75+Math.random()*125;
+    p.className='fx-confetti';p.style.left=`${x}%`;p.style.top=`${y}%`;
+    p.style.background=colors[i%colors.length];
+    p.style.setProperty('--dx',`${Math.cos(angle)*dist}px`);
+    p.style.setProperty('--dy',`${Math.sin(angle)*dist-25}px`);
+    p.style.setProperty('--rot',`${Math.round((Math.random()-.5)*1080)}deg`);
+    p.style.animationDelay=`${i%5*16}ms`;
+    layer.appendChild(p);setTimeout(()=>p.remove(),1250);
+  }
+}
+
 /** Briefly pulses a soft viewport edge glow on key moments. */
 export function pulseScreen(tone = 'gold', { reduced = false } = {}) {
   if (reduced) return;

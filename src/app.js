@@ -24,8 +24,6 @@ import {raceTileCandidates} from './race-rules.js';
 import {createMarbleView} from './marble-ui.js';
 import {MARBLE_BOOTH_TILES} from './marble-physics.js';
 import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
-import {mountBoothMinigame} from './minigames/host.js';
-import {getMinigameAdapter} from './minigames/registry.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -45,7 +43,7 @@ let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)')
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
 let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
-let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceRewardSynced=false,marbleView=null,minigameHost=null;
+let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceRewardSynced=false,marbleView=null,minigameHost=null,minigameLoading=false;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -574,8 +572,16 @@ function presentMarbleEvent(e){
   },
  });
 }
-function presentMinigameEvent(e){
- if(!game||minigameHost||marbleView)return;
+async function presentMinigameEvent(e){
+ if(!game||minigameHost||marbleView||minigameLoading)return;
+ const activeGame=game;
+ minigameLoading=true;
+ try{
+ const [{mountBoothMinigame},{getMinigameAdapter}]=await Promise.all([
+  import('./minigames/host.js'),
+  import('./minigames/registry.js'),
+ ]);
+ if(game!==activeGame||game.phase!=='event'||game.queue[0]!==e)return;
  const adapter=getMinigameAdapter(e.gameId);
  if(!adapter){
   const res=resolveMinigame(game,{tier:'silver',label:'校慶補給站'});
@@ -629,6 +635,12 @@ function presentMinigameEvent(e){
    if(game.phase==='event')presentEvent();
   },
  });
+ }catch(err){
+  if(game!==activeGame)return;
+  settings.presentationActive=false;
+  panel('攤位暫時無法載入','<p>請檢查連線後重新載入遊戲，再從首頁繼續存檔；這回合的攤位進度會保留。</p><button id="retry-minigame" class="primary" type="button">重新載入遊戲</button>',{locked:true,close:false});
+  $('retry-minigame').onclick=()=>location.reload();
+ }finally{minigameLoading=false;}
 }
 function gTurnOrZero(){return game?.turn||1;}
 function presentCard(e){

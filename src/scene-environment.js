@@ -232,6 +232,35 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   }
  }
 
+ // Bunting lives only in clearance-checked outer lawns, leaving route and lots untouched.
+ const bunting=new T.Group();bunting.name='perimeter-bunting';env.add(bunting);
+  const buntingGeo=trackGeo(new T.BufferGeometry());
+  buntingGeo.setAttribute('position',new T.Float32BufferAttribute([-.78,0,0,.78,0,0,0,-1.5,0],3));
+  buntingGeo.computeVertexNormals();
+  const buntingMat=trackMat(new T.MeshStandardMaterial({color:'#ffffff',side:T.DoubleSide,roughness:.78}));
+  const poleGeo=trackGeo(new T.CylinderGeometry(.14,.18,9,6));
+  const poleMat=trackMat(new T.MeshStandardMaterial({color:'#f4dfad',roughness:.85}));
+  const strands=[];
+  for(const z of [-155*S,171*S])for(let x=-255*S;x<=195*S&&strands.length<7;x+=45*S){
+   if(Array.from({length:9},(_,i)=>x+(i-4)*2.2).every(px=>isClear(px,z,2.1)&&treePts.every(t=>Math.hypot(t.x-px,t.z-z)>5)))strands.push({x,z});
+  }
+  const pennants=new T.InstancedMesh(buntingGeo,buntingMat,strands.length*9);
+  const poles=new T.InstancedMesh(poleGeo,poleMat,strands.length*2);
+  pennants.name='perimeter-pennants';poles.name='perimeter-poles';
+  const poleDummy=new T.Object3D(),flagColors=['#f36d72','#ffd36b','#3cb8b2','#90a3e6','#fff3d5'];
+  strands.forEach((strand,sIdx)=>{
+   for(let i=0;i<9;i++){
+    poleDummy.position.set(strand.x+(i-4)*2.2,10.35-Math.sin(i/8*Math.PI)*.48,strand.z);
+    poleDummy.rotation.set(0,0,0);poleDummy.scale.setScalar(1);poleDummy.updateMatrix();
+    pennants.setMatrixAt(sIdx*9+i,poleDummy.matrix);pennants.setColorAt(sIdx*9+i,new T.Color(flagColors[(sIdx+i)%flagColors.length]));
+   }
+   for(const side of [-1,1]){
+    poleDummy.position.set(strand.x+side*10.1,5.5,strand.z);poleDummy.updateMatrix();poles.setMatrixAt(sIdx*2+(side+1)/2,poleDummy.matrix);
+   }
+  });
+  bunting.add(pennants,poles);disposables.push(pennants,poles);
+
+ let crownHighlights;
  if(treePts.length){
   const trunkGeo=trackGeo(curvedTube([[0,0,0],[-.18,2.2,0],[.20,4.6,.08]],.38));
   const crownGeo=trackGeo(organicCrown(2.5,3));
@@ -247,7 +276,12 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
    dummy.position.set(t.x,1+5.6*t.s,t.z);dummy.scale.set(t.s*1.05,t.s*.92,t.s);dummy.updateMatrix();
    crowns.setMatrixAt(i,dummy.matrix);
   });
-  world.add(trunks,crowns);
+   crownHighlights=new T.InstancedMesh(crownGeo,trackMat(new T.MeshStandardMaterial({color:'#8bc78d',roughness:.83})),treePts.length);
+   treePts.forEach((t,i)=>{
+    dummy.position.set(t.x-.35*t.s,1+7.05*t.s,t.z+.2*t.s);dummy.scale.set(t.s*.69,t.s*.51,t.s*.63);dummy.updateMatrix();
+    crownHighlights.setMatrixAt(i,dummy.matrix);
+   });
+   world.add(trunks,crowns,crownHighlights);disposables.push(crownHighlights);
  }
 
  if(bushPts.length){
@@ -286,6 +320,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   update(t,reduced){
    if(reduced)return;
    const sec=t*.001;
+    bunting.rotation.z=Math.sin(sec*1.4)*.0018;
    for(const c of clouds){
     const a=c.ang+sec*c.speed*.08;
     c.node.position.x=-25*S+Math.cos(a)*c.r;
@@ -302,6 +337,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   },
   dispose(){
    flowerMeadow.dispose();
+   if(crownHighlights)world.remove(crownHighlights);
    for(const d of disposables)d.dispose?.();
    scene.remove(env);
   }

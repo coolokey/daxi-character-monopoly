@@ -13,16 +13,37 @@
 }
 
 .mg-head {
-  padding: 10px clamp(16px, 3vw, 32px);
-  background: linear-gradient(135deg, #1b4c89, #153768);
-  border-bottom: 3px solid #ffcf4d;
+  position: relative;
+  padding: 10px clamp(16px, 3vw, 32px) 13px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 42px,
+      rgba(255, 227, 116, 0.04) 42px 84px
+    ),
+    linear-gradient(135deg, #1d5191, #133463);
+  border-bottom: 3px solid #f7c744;
   color: #fffdf5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  z-index: 2;
-  box-shadow: 0 4px 16px #0b1f3b40;
+  z-index: 3;
+  box-shadow: 0 5px 18px #0a1b3658;
+}
+
+.mg-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 9px;
+  background:
+    radial-gradient(circle at 12px 0, #df5d4f 11px, transparent 11.6px) 0 0 / 48px 9px repeat-x,
+    radial-gradient(circle at 36px 0, #fff4cf 11px, transparent 11.6px) 0 0 / 48px 9px repeat-x;
+  filter: drop-shadow(0 2px 2px rgba(16, 42, 82, 0.25));
+  pointer-events: none;
 }
 
 .mg-eyebrow {
@@ -30,7 +51,7 @@
   color: #b9eef7;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .mg-head h2 {
@@ -48,29 +69,31 @@
 }
 
 .mg-shield-pill {
-  padding: 5px 12px;
+  padding: 5px 13px;
   border-radius: 999px;
   background: #ffffff1f;
-  border: 1px solid #ffffff52;
+  border: 1.5px solid #ffffff66;
   font-size: 12.5px;
   font-weight: 800;
   color: #e4f8ff;
 }
 
 .mg-shield-pill.is-active {
-  background: #fff3b8;
+  background: linear-gradient(180deg, #fff8cc, #ffe37a);
   border-color: #ffffff;
   color: #7d480d;
-  box-shadow: 0 2px 0 #c68a24;
+  box-shadow: 0 3px 0 #c68a24, 0 0 12px #ffdf6880;
 }
 
 .mg-player-tag {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: #fffdf2;
+  background: linear-gradient(180deg, #fffef8, #f7ecd2);
+  border: 1.5px solid #e7c87e;
   color: #1b487e;
   font-size: 12.5px;
   font-weight: 900;
+  box-shadow: 0 2px 0 #102a5255;
 }
 
 .mg-stage {
@@ -89,9 +112,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
-  opacity: 0.68;
-  filter: blur(1px);
+  object-position: center 45%;
+  opacity: 0.78;
   z-index: 0;
   pointer-events: none;
 }
@@ -100,9 +122,11 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-left: 12px solid #df5d4f;
-  border-right: 12px solid #35a7b8;
-  box-shadow: inset 0 0 60px #123c4228;
+  border-left: 12px solid #c78342;
+  border-right: 12px solid #c78342;
+  box-shadow:
+    inset 0 0 0 2.5px #f5cf6b,
+    inset 0 12px 32px #102a5230;
   pointer-events: none;
   z-index: 1;
 }
@@ -127,21 +151,25 @@
 }
 
 .mg-panel {
-  background: linear-gradient(180deg, #fffdf4, #fff5dc);
-  border-top: 4px solid #ffcb3b;
-  padding: 12px clamp(14px, 3vw, 28px) max(14px, env(safe-area-inset-bottom));
+  position: relative;
+  background:
+    radial-gradient(circle at 18px 18px, rgba(214, 174, 108, 0.08) 1px, transparent 1.5px) 0 0 / 24px 24px,
+    linear-gradient(180deg, #fffdf4 0%, #fff4da 100%);
+  border-top: 4px solid #f5be3d;
+  padding: 13px clamp(14px, 3vw, 28px) max(14px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.15fr);
   gap: 14px;
   align-items: start;
   max-height: 44vh;
   overflow-y: auto;
+  box-shadow: 0 -8px 24px #102a5236;
 }
 
 .mg-cap {
   font-size: 12px;
   font-weight: 900;
-  color: #3f6f8c;
+  color: #3a6988;
   margin-bottom: 6px;
 }
 
@@ -163,21 +191,23 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid #d5e6ed;
+  background: linear-gradient(180deg, #ffffff, #fff9ea);
+  border: 1.5px solid #e4c67a;
   font-size: 11.5px;
   font-weight: 800;
   color: #173e72;
+  box-shadow: 0 2px 0 #e2cba0;
 }
 
 .mg-ticker {
   padding: 8px 12px;
   border-radius: 12px;
   background: #eaf7fb;
-  border: 1px solid #bce2ed;
+  border: 1.5px solid #aedbeb;
   color: #134a66;
   font-size: 13px;
   font-weight: 800;
+  box-shadow: inset 0 1px 0 #ffffffc0;
 }
 
 .mg-ticker[data-tone="good"] {
@@ -193,16 +223,22 @@
 }
 
 .mg-card {
-  background: #ffffff;
-  border: 2px solid #e1edf2;
+  background: linear-gradient(180deg, #ffffff, #fffaf0);
+  border: 2px solid #dec692;
   border-radius: 18px;
   padding: 12px 14px;
-  box-shadow: 0 6px 18px #183d6a14;
+  box-shadow: 0 5px 0 #d4be90, 0 10px 22px #183d6a1a;
+}
+
+.mg-card.is-done {
+  border-color: #f2be45;
+  background: linear-gradient(180deg, #fffef7, #fff4cf);
+  box-shadow: 0 5px 0 #c99226, 0 10px 24px #78480a26;
 }
 
 .mg-card h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: 15.5px;
   color: #173e72;
 }
 
@@ -226,13 +262,24 @@
   text-align: left;
   padding: 9px 11px;
   border-radius: 12px;
-  border: 2px solid #f0be4a;
-  background: linear-gradient(180deg, #fffbe7, #ffeeb3);
+  border: 2px solid #edb63e;
+  background: linear-gradient(180deg, #fffdf0, #ffeaa8);
   color: #4b2d0a;
   font: inherit;
   font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: 0 3px 0 #cf9422;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+
+.mg-choice-btn:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+
+.mg-choice-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cf9422;
 }
 
 .mg-choice-btn i {
@@ -242,6 +289,7 @@
   height: 22px;
   border-radius: 50%;
   background: #fff;
+  border: 1px solid #e6be6a;
   color: #9e6212;
   font-style: normal;
   font-size: 12px;
@@ -254,39 +302,64 @@
   padding: 9px 12px;
   border-radius: 12px;
   border: 2px solid #4db9d3;
-  background: linear-gradient(180deg, #effbff, #d7f2fb);
+  background: linear-gradient(180deg, #effbff, #d0effb);
   color: #124c66;
   font: inherit;
   font-size: 13px;
   font-weight: 900;
   cursor: pointer;
+  box-shadow: 0 3px 0 #3194ae;
+}
+
+.mg-umbrella-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #3194ae;
 }
 
 .mg-primary-btn,
 .mg-collect-btn {
   width: 100%;
-  border: 2px solid #fffdf5;
+  border: 2px solid #ffe4df;
   border-radius: 14px;
-  background: linear-gradient(135deg, #ff8d7b, #f45b79);
+  background: linear-gradient(180deg, #ff8f7c 0%, #f45b79 100%);
   color: #ffffff;
   font: inherit;
   font-size: 15px;
   font-weight: 900;
-  padding: 12px 16px;
+  padding: 11px 16px;
   cursor: pointer;
-  box-shadow: 0 4px 0 #bf4566;
+  box-shadow: 0 4px 0 #b83d5e, inset 0 1.5px 0 #ffffff8c;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+
+.mg-primary-btn:hover:not(:disabled),
+.mg-collect-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.mg-primary-btn:active:not(:disabled),
+.mg-collect-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #b83d5e;
 }
 
 .mg-secondary-btn {
-  border: 2px solid #75b9ce;
+  border: 2px solid #59afc8;
   border-radius: 12px;
-  background: #ffffff;
+  background: linear-gradient(180deg, #ffffff, #e8f7fc);
   color: #173e72;
   font: inherit;
   font-size: 13.5px;
   font-weight: 900;
   padding: 9px 12px;
   cursor: pointer;
+  box-shadow: 0 3px 0 #3a8ea9;
+  transition: transform 0.1s ease;
+}
+
+.mg-secondary-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #3a8ea9;
 }
 
 .mg-btn-row {
@@ -302,9 +375,9 @@
 
 .mg-prize-text {
   margin: 4px 0 10px;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 900;
-  color: #b45a13;
+  color: #a9520e;
 }
 
 .mg-fallback-box {
@@ -337,7 +410,7 @@
   .mg-head {
     flex-direction: column;
     align-items: flex-start;
-    padding: 8px 12px;
+    padding: 8px 12px 11px;
     gap: 5px;
   }
   .mg-stage::before {
@@ -347,7 +420,7 @@
   .mg-panel {
     grid-template-columns: 1fr;
     gap: 8px;
-    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 9px 12px max(12px, env(safe-area-inset-bottom));
     max-height: none;
   }
 }

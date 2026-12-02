@@ -12,6 +12,14 @@ import {
   setPowerReel,
   stepMinerSimulation,
 } from '../../miner-physics.js';
+import {
+  createAmbientMotes,
+  drawAmbientMotes,
+  drawSoftStageVignette,
+  drawSunbeamRays,
+  drawWatercolorPaperOverlay,
+  getStageBackdropImage,
+} from '../art-fx.js';
 
 const VIRTUAL_W = 800;
 const VIRTUAL_H = 600;
@@ -897,6 +905,8 @@ export const minerAdapter = {
       ctaBtn = actionEl.querySelector('#mg-miner-cta');
     }
 
+    const stageBgImg = getStageBackdropImage('art/minigames/b05-stage.jpg');
+    const motes = createAmbientMotes(ctx?.seed ?? 2026, 14);
     const particles = [];
     const popups = [];
     let destroyed = false;
@@ -1001,7 +1011,7 @@ export const minerAdapter = {
 
     const render = (nowSec) => {
       syncCanvasSize();
-      const { dpr, scale, offsetX, offsetY } = viewMetrics;
+      const { cssW, cssH, dpr, scale, offsetX, offsetY } = viewMetrics;
       g2d.setTransform(1, 0, 0, 1, 0, 0);
       drawFullCanvasMargins();
 
@@ -1009,7 +1019,36 @@ export const minerAdapter = {
       g2d.translate(offsetX * dpr, offsetY * dpr);
       g2d.scale(scale * dpr, scale * dpr);
 
-      g2d.drawImage(backdrop, 0, 0, VIRTUAL_W, VIRTUAL_H);
+      if (stageBgImg?.complete && stageBgImg.naturalWidth > 0) {
+        const iw = stageBgImg.naturalWidth;
+        const ih = stageBgImg.naturalHeight;
+        const splitY = ih * 0.49;
+        const topDestY = -offsetY / scale;
+        const topDestH = (LAWN_Y + 14) - topDestY;
+        const botDestH = (cssH - offsetY) / scale - (LAWN_Y + 14);
+        // Stretch upper sky+tent+lawn cleanly to LAWN_Y + 14, and lower strata across soil pit
+        g2d.drawImage(stageBgImg, 0, 0, iw, splitY, -offsetX / scale, topDestY, cssW / scale, topDestH);
+        g2d.drawImage(stageBgImg, 0, splitY, iw, ih - splitY, -offsetX / scale, LAWN_Y + 14, cssW / scale, Math.max(VIRTUAL_H - LAWN_Y, botDestH));
+        drawSunbeamRays(g2d, VIRTUAL_W, LAWN_Y + 80, { color: 'rgba(255, 245, 200, 0.16)', rays: 2 });
+        // Crisp dig-pit timber frame overlay so arena walls stay unmistakable
+        const lx = toVx(ARENA.xMin);
+        const rx = toVx(ARENA.xMax);
+        const by = toVy(ARENA.yBottom);
+        g2d.fillStyle = '#8b5a34';
+        g2d.strokeStyle = INK;
+        g2d.lineWidth = 2.2;
+        g2d.fillRect(lx - 11, LAWN_Y + 10, 11, by - LAWN_Y);
+        g2d.strokeRect(lx - 11, LAWN_Y + 10, 11, by - LAWN_Y);
+        g2d.fillRect(rx, LAWN_Y + 10, 11, by - LAWN_Y);
+        g2d.strokeRect(rx, LAWN_Y + 10, 11, by - LAWN_Y);
+        g2d.fillRect(lx - 11, by - 4, rx - lx + 22, 12);
+        g2d.strokeRect(lx - 11, by - 4, rx - lx + 22, 12);
+        drawSoftStageVignette(g2d, cssW / scale, Math.max(VIRTUAL_H, cssH / scale), 'rgba(38, 22, 10, 0.16)');
+      } else {
+        g2d.drawImage(backdrop, 0, 0, VIRTUAL_W, VIRTUAL_H);
+      }
+      drawWatercolorPaperOverlay(g2d, cssW / scale, Math.max(VIRTUAL_H, cssH / scale), 0.065);
+      drawAmbientMotes(g2d, motes, VIRTUAL_W, LAWN_Y + 20, nowSec, reducedMotion);
 
       // Draw buried entities first, then carried entity on hook
       for (const ent of sim.entities) {

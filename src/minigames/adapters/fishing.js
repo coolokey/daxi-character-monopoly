@@ -14,6 +14,13 @@ import {
   setReelingHeld,
   stepFishingSimulation,
 } from '../../fishing-physics.js';
+import {
+  createAmbientMotes,
+  drawAmbientMotes,
+  drawSoftStageVignette,
+  drawSunbeamRays,
+  drawWatercolorPaperOverlay,
+} from '../art-fx.js';
 
 const LANE_LABELS = Object.freeze([
   '1. 左側荷花灣',
@@ -37,6 +44,7 @@ export const fishingAdapter = {
   title: 'B08｜瘋狂釣魚',
   eyebrow: '✦ 大溪校慶嘉年華・生態池垂釣攤位',
   markerColor: '#37a9c8',
+  stageBgPath: 'art/race-arena-bg.jpg',
   selfHandlesPrep: false,
   supportsQuickStart: true,
   controlsHint: '選好 3 條水路後拋竿，咬鉤瞬間提竿，按住收線並將張力維持在甜蜜金區！',
@@ -109,6 +117,7 @@ export const fishingAdapter = {
 
     const popups = [];
     const ripples = [];
+    const pondMotes = createAmbientMotes(seed, 18);
     let settled = false;
     let disposed = false;
     let rafId = 0;
@@ -534,13 +543,14 @@ export const fishingAdapter = {
 
       // 1. Daxi Campus Sky & Watercolor Greenery Backdrop
       const skyGrad = ctx.createLinearGradient(0, 0, 0, surfY);
-      skyGrad.addColorStop(0, '#dff5fc');
+      skyGrad.addColorStop(0, '#cceff9');
       skyGrad.addColorStop(0.65, '#f6f3df');
-      skyGrad.addColorStop(1, '#cbeac5');
+      skyGrad.addColorStop(1, '#c5e8bd');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, surfY);
+      drawSunbeamRays(ctx, w, surfY, { color: 'rgba(255, 245, 200, 0.25)', rays: 2 });
 
-      // Soft distant hills & trees
+      // Soft distant hills & shoreline watercolor shrubs
       ctx.fillStyle = '#97cf96';
       ctx.beginPath();
       ctx.moveTo(0, surfY);
@@ -550,7 +560,15 @@ export const fishingAdapter = {
       ctx.closePath();
       ctx.fill();
 
-      // Traditional red campus gazebo pillars on banks
+      // Bank bushes framing outer edges
+      for (const [bx, br, col] of [[w * 0.04, 24, '#6fb875'], [w * 0.16, 18, '#84c982'], [w * 0.84, 20, '#84c982'], [w * 0.96, 26, '#67af6e']]) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(bx, surfY - 2, br, Math.PI, 0);
+        ctx.fill();
+      }
+
+      // Traditional red campus gazebo pillars & warm eaves on banks
       const drawPillar = x => {
         ctx.fillStyle = '#c94038';
         ctx.strokeStyle = '#243447';
@@ -566,11 +584,14 @@ export const fishingAdapter = {
 
       // 2. Underwater Split-Water Eco-Pond
       const waterGrad = ctx.createLinearGradient(0, surfY, 0, h);
-      waterGrad.addColorStop(0, '#5cc9de');
+      waterGrad.addColorStop(0, '#62cfe3');
       waterGrad.addColorStop(0.45, '#2b8cad');
       waterGrad.addColorStop(1, '#144e6e');
       ctx.fillStyle = waterGrad;
       ctx.fillRect(0, surfY, w, h - surfY);
+      drawSoftStageVignette(ctx, w, h, 'rgba(10, 42, 66, 0.22)');
+      drawAmbientMotes(ctx, pondMotes, w, h - surfY, t, reducedMotion, '215, 252, 255');
+      drawWatercolorPaperOverlay(ctx, w, h, 0.06);
 
       // Turquoise underwater light rays
       ctx.save();

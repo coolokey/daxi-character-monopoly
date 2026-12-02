@@ -11,6 +11,12 @@ import {
   fastResolveTower,
   stepTowerSimulation,
 } from '../../tower-physics.js';
+import {
+  createAmbientMotes,
+  drawAmbientMotes,
+  drawWatercolorPaperOverlay,
+  getStageBackdropImage,
+} from '../art-fx.js';
 
 const INK = '#173e72';
 
@@ -217,6 +223,7 @@ export const towerAdapter = {
   title: 'K08｜最高之塔',
   eyebrow: '✦ 大溪山嵐建築工坊・校舍疊疊樂',
   markerColor: '#aa9bea',
+  stageBgPath: 'art/minigames/k08-stage.jpg',
   controlsHint: '抓準中心光環時機「點擊／按空白鍵放下校舍積木」，連擊 Perfect 可微幅回寬！',
   shieldHint: '緊急防風支架救回 1 次失誤＋結算 ＋10 金幣',
   legendHtml: [
@@ -293,6 +300,8 @@ export const towerAdapter = {
     let shakeAmp = 0;
     let shieldFlashUntil = -1;
 
+    const stageBgImg = getStageBackdropImage('art/minigames/k08-stage.jpg');
+    const motes = createAmbientMotes(ctx?.seed ?? 2026, 14);
     const sparkles = [];
     const callouts = [];
 
@@ -532,11 +541,23 @@ export const towerAdapter = {
         g2d.restore();
       }
 
-      // Daxi terraced hills & red-tiled roofs near campus ground
+      // Daxi terraced hills & red-tiled roofs near campus ground (with illustrated watercolor plate)
       const groundScreenY = toScreenY(-BLOCK_HEIGHT * 0.5);
-      if (groundScreenY < viewH + 140) {
+      if (stageBgImg?.complete && stageBgImg.naturalWidth > 0) {
+        const iw = stageBgImg.naturalWidth;
+        const ih = stageBgImg.naturalHeight;
+        const plateScale = Math.max(viewW / iw, (viewH * 1.15) / ih);
+        const dw = iw * plateScale;
+        const dh = ih * plateScale;
+        const dx = (viewW - dw) * 0.5;
+        // Align painted sandy ground horizon (~91% of image height) directly with groundScreenY!
+        const dy = groundScreenY - dh * 0.91;
+        g2d.save();
+        g2d.globalAlpha = Math.max(0.18, 0.94 - skyT * 0.52);
+        g2d.drawImage(stageBgImg, dx, dy, dw, dh);
+        g2d.restore();
+      } else if (groundScreenY < viewH + 140) {
         const hillBase = groundScreenY;
-        // Back ridge
         g2d.fillStyle = '#7ec58a';
         g2d.beginPath();
         g2d.moveTo(0, viewH);
@@ -546,45 +567,9 @@ export const towerAdapter = {
         g2d.lineTo(viewW, viewH);
         g2d.closePath();
         g2d.fill();
-
-        // Foreground terraced hill
-        g2d.fillStyle = '#5ba771';
-        g2d.beginPath();
-        g2d.moveTo(0, viewH);
-        g2d.lineTo(0, hillBase - 14);
-        g2d.quadraticCurveTo(viewW * 0.25, hillBase - 36, viewW * 0.5, hillBase - 10);
-        g2d.quadraticCurveTo(viewW * 0.78, hillBase - 34, viewW, hillBase - 12);
-        g2d.lineTo(viewW, viewH);
-        g2d.closePath();
-        g2d.fill();
-
-        // Cozy red-tiled Daxi campus side roofs flanking the tower plaza
-        const cottages = [
-          { rx: viewW * 0.14, rw: 56, rh: 24 },
-          { rx: viewW * 0.82, rw: 62, rh: 26 },
-        ];
-        for (const c of cottages) {
-          const cy = hillBase - 6;
-          g2d.save();
-          g2d.lineJoin = 'round';
-          g2d.fillStyle = '#fff6e0';
-          g2d.strokeStyle = INK;
-          g2d.lineWidth = 1.6;
-          g2d.fillRect(c.rx - c.rw * 0.42, cy - c.rh, c.rw * 0.84, c.rh);
-          g2d.strokeRect(c.rx - c.rw * 0.42, cy - c.rh, c.rw * 0.84, c.rh);
-          // Red tiled gable roof
-          g2d.fillStyle = '#df5d4f';
-          g2d.beginPath();
-          g2d.moveTo(c.rx - c.rw * 0.55, cy - c.rh + 2);
-          g2d.lineTo(c.rx, cy - c.rh - 18);
-          g2d.lineTo(c.rx + c.rw * 0.55, cy - c.rh + 2);
-          g2d.closePath();
-          g2d.fill();
-          g2d.stroke();
-          g2d.restore();
-        }
-
-        // Campus stone terrace ground
+      }
+      if (groundScreenY < viewH + 140) {
+        const hillBase = groundScreenY;
         g2d.fillStyle = '#e7d9bc';
         g2d.fillRect(0, hillBase, viewW, Math.max(0, viewH - hillBase));
         g2d.strokeStyle = INK;
@@ -594,6 +579,8 @@ export const towerAdapter = {
         g2d.lineTo(viewW, hillBase);
         g2d.stroke();
       }
+      drawWatercolorPaperOverlay(g2d, viewW, viewH, 0.06);
+      drawAmbientMotes(g2d, motes, viewW, viewH, sim.elapsed, reducedMotion);
 
       // Draw stacked tower blocks
       const blockHpx = BLOCK_HEIGHT * pxPerUnit;

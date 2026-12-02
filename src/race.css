@@ -10,16 +10,37 @@
 }
 
 .race-head {
-  padding: 11px clamp(16px, 3vw, 32px);
-  background: linear-gradient(135deg, #1b4c89, #153768);
-  border-bottom: 3px solid #ffcf4d;
+  position: relative;
+  padding: 11px clamp(16px, 3vw, 32px) 14px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 42px,
+      rgba(255, 227, 116, 0.04) 42px 84px
+    ),
+    linear-gradient(135deg, #1d5191, #133463);
+  border-bottom: 3px solid #f7c744;
   color: #fffdf5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  z-index: 2;
-  box-shadow: 0 4px 16px #0b1f3b40;
+  z-index: 3;
+  box-shadow: 0 5px 18px #0a1b3658;
+}
+
+.race-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 9px;
+  background:
+    radial-gradient(circle at 12px 0, #df5d4f 11px, transparent 11.6px) 0 0 / 48px 9px repeat-x,
+    radial-gradient(circle at 36px 0, #fff4cf 11px, transparent 11.6px) 0 0 / 48px 9px repeat-x;
+  filter: drop-shadow(0 2px 2px rgba(16, 42, 82, 0.25));
+  pointer-events: none;
 }
 
 .race-eyebrow {
@@ -73,9 +94,11 @@
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, #173e7226 0%, transparent 18%),
-    linear-gradient(0deg, #173e7238 0%, transparent 16%);
+  border-left: 10px solid #c78342;
+  border-right: 10px solid #c78342;
+  box-shadow:
+    inset 0 0 0 2px #f5cf6b,
+    inset 0 12px 28px #173e7228;
   z-index: 2;
   pointer-events: none;
 }
@@ -89,8 +112,10 @@
 }
 
 .race-panel {
-  background: linear-gradient(180deg, #fffdf4, #fff6dd);
-  border-top: 4px solid #ffcf4d;
+  background:
+    radial-gradient(circle at 18px 18px, rgba(214, 174, 108, 0.08) 1px, transparent 1.5px) 0 0 / 24px 24px,
+    linear-gradient(180deg, #fffdf4, #fff4da);
+  border-top: 4px solid #f5be3d;
   padding: 14px clamp(16px, 3vw, 32px) 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 470px);
@@ -178,11 +203,11 @@
 }
 
 .race-question {
-  background: #ffffff;
-  border: 2px solid #e1edf2;
+  background: linear-gradient(180deg, #ffffff, #fffaf0);
+  border: 2px solid #dec692;
   border-radius: 18px;
   padding: 12px 14px;
-  box-shadow: 0 4px 0 #d6e4ec;
+  box-shadow: 0 5px 0 #d4be90, 0 10px 20px #183d6a14;
 }
 
 .race-question h3 {

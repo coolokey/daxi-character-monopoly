@@ -12,6 +12,10 @@ import {
   shootCueBall,
   stepPoolSimulation,
 } from '../../pool-physics.js';
+import {
+  drawSoftStageVignette,
+  drawWatercolorPaperOverlay,
+} from '../art-fx.js';
 
 const AIM_STEP_RAD = 0.085;
 const DRAG_CANCEL_PX = 14;
@@ -145,6 +149,7 @@ export const poolAdapter = {
   title: 'B20｜海盜撞球',
   eyebrow: '✦ 大溪校慶嘉年華・海盜甲板撞球',
   markerColor: '#2d7c74',
+  stageBgPath: 'art/minigames/k13-stage.jpg',
   supportsQuickStart: true,
   controlsHint: '在球桌拖曳往後拉蓄力出桿（放回 ≤14px 取消），或用右側按鈕調角度發射！',
   shieldHint: '救援 1 次洗袋＋加贈 1 桿＋結算 ＋10 金幣',
@@ -526,7 +531,7 @@ export const poolAdapter = {
       ctx.strokeStyle = '#331c0c';
       ctx.stroke();
 
-      // Inner warm wood bevel
+      // Inner warm wood bevel + subtle grain accents
       drawRoundedRectPath(
         ctx,
         feltLeft - railPx * 0.35,
@@ -538,6 +543,9 @@ export const poolAdapter = {
       ctx.strokeStyle = '#cf8f4e';
       ctx.lineWidth = Math.max(1.2, scale * 0.03);
       ctx.stroke();
+
+      drawSoftStageVignette(ctx, cssW, cssH, 'rgba(18, 28, 38, 0.16)');
+      drawWatercolorPaperOverlay(ctx, cssW, cssH, 0.055);
 
       // Brass diamond sights on side rails
       for (const syWorld of [-2.4, 2.4]) {

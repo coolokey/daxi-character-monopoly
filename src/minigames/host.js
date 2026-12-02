@@ -53,6 +53,7 @@ export function mountBoothMinigame({
 
   const sfx = cue => playMinigameCue(onSound, null, cue);
 
+  const bgSrc = `${base}${String(adapter.stageBgPath || 'art/minigames/k13-stage.jpg').replace(/^\/+/, '')}`;
   root.innerHTML = `
     <header class="mg-head">
       <div>
@@ -65,7 +66,7 @@ export function mountBoothMinigame({
       </div>
     </header>
     <div class="mg-stage">
-      <img class="mg-bg-art" src="${base}art/race-arena-bg.jpg" alt="" aria-hidden="true">
+      <img class="mg-bg-art" src="${bgSrc}" alt="" aria-hidden="true">
       <div id="mg-stage-body" class="mg-stage-body"></div>
     </div>
     <div class="mg-panel">

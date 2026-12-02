@@ -67,6 +67,21 @@ try {
       await page.click('#minigame-host [data-mg-q="0"]');
       await page.waitForSelector('#mg-start-btn', { timeout: 5000 });
       await page.click('#mg-start-btn');
+      // Wait until stage backdrop images (both DOM & Canvas2D preloaded) finish decoding before screenshot
+      await page.evaluate(async bgRel => {
+        if (bgRel) {
+          const im = new Image();
+          im.src = `/${bgRel.replace(/^\/+/, '')}`;
+          await new Promise(r => {
+            if (im.complete) return r();
+            im.onload = r;
+            im.onerror = r;
+          });
+        }
+        await Promise.all([...document.querySelectorAll('#minigame-host img')].map(el => (
+          el.complete ? null : new Promise(r => { el.onload = r; el.onerror = r; })
+        )));
+      }, gameId === 'b05' ? 'art/minigames/b05-stage.jpg' : gameId === 'k08' ? 'art/minigames/k08-stage.jpg' : 'art/minigames/k13-stage.jpg');
       await page.waitForTimeout(850);
 
       // Step 2: Capture active playing state screenshot on real canvas

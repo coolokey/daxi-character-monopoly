@@ -11,6 +11,12 @@ import {
   setClawMove,
   stepClawSimulation,
 } from '../../claw-physics.js';
+import {
+  createAmbientMotes,
+  drawAmbientMotes,
+  drawSunbeamRays,
+  drawWatercolorPaperOverlay,
+} from '../art-fx.js';
 
 const VIRT_W = 800;
 const VIRT_H = 600;
@@ -348,6 +354,7 @@ export const clawAdapter = {
   title: 'B23｜夾娃娃大作戰',
   eyebrow: '✦ 大溪校慶嘉年華・技巧夾物攤位',
   markerColor: '#df5d4f',
+  stageBgPath: 'art/minigames/k13-stage.jpg',
   supportsQuickStart: true,
   controlsHint: '長按左右移動對準布偶，按下「🎯 抓取！」抓緊擺盪時機（3 次機會，限時 20 秒）。',
   shieldHint: '金色防滑爪套（抓力 ＋0.25、擺盪穩定 40%＋結算 ＋10 金幣）',
@@ -410,6 +417,7 @@ export const clawAdapter = {
 
     const popups = [];
     const sparkles = [];
+    const clawMotes = createAmbientMotes(seed, 12);
     let shakeTimer = 0;
     let rafId = 0;
     let lastTs = 0;
@@ -614,23 +622,17 @@ export const clawAdapter = {
         c2d.translate(Math.sin(sim.elapsed * 55) * mag, Math.cos(sim.elapsed * 48) * mag * 0.6);
       }
 
-      // 1. Sunlit watercolor sky backdrop
-      const skyGrad = c2d.createLinearGradient(0, 0, 0, VIRT_H);
-      skyGrad.addColorStop(0, '#eef9fc');
-      skyGrad.addColorStop(0.65, '#fffdf4');
-      skyGrad.addColorStop(1, '#fbeed3');
+      // 1. Soft sunlit radial wash (lets k13 carnival booth surround shine behind)
+      c2d.clearRect(0, 0, VIRT_W, VIRT_H);
+      const skyGrad = c2d.createRadialGradient(VIRT_W * 0.5, VIRT_H * 0.45, 90, VIRT_W * 0.5, VIRT_H * 0.45, VIRT_W * 0.65);
+      skyGrad.addColorStop(0, 'rgba(255, 253, 244, 0.72)');
+      skyGrad.addColorStop(1, 'rgba(251, 238, 211, 0.25)');
       c2d.fillStyle = skyGrad;
       c2d.fillRect(0, 0, VIRT_W, VIRT_H);
 
-      // Soft sunbeams
-      c2d.fillStyle = 'rgba(255, 232, 163, 0.25)';
-      c2d.beginPath();
-      c2d.moveTo(140, 88);
-      c2d.lineTo(340, 88);
-      c2d.lineTo(440, 560);
-      c2d.lineTo(200, 560);
-      c2d.closePath();
-      c2d.fill();
+      drawSunbeamRays(c2d, VIRT_W, VIRT_H, { color: 'rgba(255, 241, 184, 0.22)', rays: 3 });
+      drawWatercolorPaperOverlay(c2d, VIRT_W, VIRT_H, 0.055);
+      drawAmbientMotes(c2d, clawMotes, VIRT_W, VIRT_H, sim.elapsed, reducedMotion);
 
       // 2. Cabinet outer frame (Storybook carnival booth)
       const cabLeft = w2cX(CABINET.xMin) - 18;

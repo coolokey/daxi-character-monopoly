@@ -55,7 +55,7 @@ export function createMarbleView({
       </div>
     </header>
     <div class="marble-stage">
-      <img class="marble-bg-art" src="${base}art/race-arena-bg.jpg" alt="" aria-hidden="true">
+      <img class="marble-bg-art" src="${base}art/minigames/k13-stage.jpg" alt="" aria-hidden="true">
       <canvas id="marble-canvas" aria-label="3D 校園木造彈珠競速台"></canvas>
     </div>
     <div class="marble-panel">

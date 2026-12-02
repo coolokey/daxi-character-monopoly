@@ -16,6 +16,10 @@ import {
   setPaddleTarget,
   stepBrickSimulation,
 } from '../../brick-physics.js';
+import {
+  drawSoftStageVignette,
+  drawWatercolorPaperOverlay,
+} from '../art-fx.js';
 
 const CRYSTAL_COLORS = Object.freeze({
   cyan: { fill: '#6ce8f7', edge: '#b8f9ff', glow: '#38bdf8' },
@@ -448,12 +452,31 @@ export const brickAdapter = {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      // Soft warm storybook astronomy backdrop behind cabinet
+      // Soft warm storybook astronomy dusk rooftop backdrop behind cabinet
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
       bgGrad.addColorStop(0, '#13315c');
-      bgGrad.addColorStop(1, '#1e447f');
+      bgGrad.addColorStop(0.68, '#234a8a');
+      bgGrad.addColorStop(1, '#3b578d');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
+
+      // Subtle astronomy observatory dome & Daxi hills silhouette along lower flanks
+      ctx.save();
+      ctx.fillStyle = 'rgba(13, 31, 61, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, height * 0.84);
+      ctx.quadraticCurveTo(width * 0.25, height * 0.76, width * 0.5, height * 0.86);
+      ctx.quadraticCurveTo(width * 0.78, height * 0.77, width, height * 0.84);
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(width * 0.12, height * 0.82, 26, Math.PI, 0);
+      ctx.fill();
+      ctx.restore();
+      drawSoftStageVignette(ctx, width, height, 'rgba(10, 22, 46, 0.25)');
+      drawWatercolorPaperOverlay(ctx, width, height, 0.06);
 
       // Honey-oak tabletop arcade cabinet outer frame
       const oakGrad = ctx.createLinearGradient(cabX, cabY, cabX, cabY + cabH);

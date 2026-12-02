@@ -18,7 +18,6 @@ import {spawnFloatText,spawnParticles,pulseScreen,playGachaReveal} from './juice
 import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {speakHero,stopHeroVoice,syncHeroVoiceVolume} from './voices.js';
-import {createScene} from './scene.js';
 import {createRaceView} from './race-ui.js';
 import {raceTileCandidates} from './race-rules.js';
 import {createMarbleView} from './marble-ui.js';
@@ -233,8 +232,9 @@ modal.addEventListener('close',()=>{lockedModal=false;});
 modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')){e.preventDefault();setup();}});
 modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
 
-function initializeScene(){
+async function initializeScene(){
  try{
+  const {createScene}=await import('./scene.js');
   scene=createScene($('board'),showLand,settings,showAttraction);
   render();
   if(game)scene.setMode('follow',true);

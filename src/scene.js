@@ -9,6 +9,7 @@ import {addCampusScenery} from './scene-scenery.js';
 import {addCampusEnvironment,createLawnTexture} from './scene-environment.js';
 import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
 import {createLandmarkModel,animateLandmark} from './landmarks.js';
+import {MARBLE_BOOTH_TILES} from './marble-physics.js';
 const S=MAP_SCALE/1.8;
 const materials=new Map(),boxGeo=new RoundedBoxGeometry(1,1,1,2,.08),sphereGeo=new T.SphereGeometry(1,10,7),cylGeo=new T.CylinderGeometry(1,1,1,12),coneGeo=new T.ConeGeometry(1,1,10);
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.78}));return materials.get(c);};
@@ -49,6 +50,16 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const raceRing=new T.Mesh(new T.TorusGeometry(2.1,.45,8,24),new T.MeshStandardMaterial({color:'#ffcf4d',emissive:'#986100',emissiveIntensity:.75}));raceRing.rotation.x=-Math.PI/2;raceRing.position.y=2.4;raceMarker.add(raceRing);
  const raceArrow=new T.Mesh(new T.ConeGeometry(1.15,2.5,8),new T.MeshStandardMaterial({color:'#f45d6e',emissive:'#54121c',emissiveIntensity:.5}));raceArrow.rotation.z=Math.PI;raceArrow.position.y=7.8;raceMarker.add(raceArrow);
  function setRaceTile(index){const tile=ROUTE[index];raceMarker.visible=Boolean(tile);if(tile)raceMarker.position.set(tile.x,0,tile.z);}
+ const marbleBoothGroup=new T.Group();world.add(marbleBoothGroup);
+ const boothRingMat=new T.MeshStandardMaterial({color:'#38c4d9',emissive:'#136b7d',emissiveIntensity:.65});
+ const boothOrbMat=new T.MeshStandardMaterial({color:'#ffd352',emissive:'#a86d00',emissiveIntensity:.5,roughness:.25});
+ const boothOrbs=MARBLE_BOOTH_TILES.map(idx=>{
+  const t=ROUTE[idx];if(!t)return null;
+  const g=new T.Group();g.position.set(t.x,0,t.z);marbleBoothGroup.add(g);
+  const r=new T.Mesh(new T.TorusGeometry(1.85,.34,8,20),boothRingMat);r.rotation.x=-Math.PI/2;r.position.y=2.2;g.add(r);
+  const orb=new T.Mesh(new T.SphereGeometry(.85,14,10),boothOrbMat);orb.position.y=4.4;g.add(orb);
+  return orb;
+ }).filter(Boolean);
  const lawnTex=createLawnTexture();
  const lawnMesh=new T.Mesh(boxGeo,new T.MeshStandardMaterial({map:lawnTex,color:lawnTex?'#ffffff':'#45c68a',roughness:.92}));
  lawnMesh.position.set(-25*S,.2,8*S);lawnMesh.scale.set(584*S,1,404*S);lawnMesh.receiveShadow=true;world.add(lawnMesh);
@@ -266,7 +277,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
- function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('race-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(currentGame&&tokens.length){
+ function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('race-overlay')||document.getElementById('marble-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;marbleBoothGroup.visible=!['battle-realtime','battle-turn'].includes(currentGame?.mode);if(marbleBoothGroup.visible&&!settings.reduced){boothOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i)*.35;});}if(currentGame&&tokens.length){
   const activeIdx=Math.max(0,Math.min(active,tokens.length-1));
   tokens.forEach((token,i)=>{const p=currentGame.players[i];if(!p)return;const at=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=at.x+off.x,tz=at.z+off.z;
    const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});

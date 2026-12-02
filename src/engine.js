@@ -2,6 +2,7 @@ import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
+import {isMarbleBoothTile,computeSlotReward} from './marble-physics.js';
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
 export function randomInt(n){if(!Number.isInteger(n)||n<1)throw Error('隨機範圍錯誤');const v=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{globalThis.crypto.getRandomValues(v);}while(v[0]>=limit);return v[0]%n;}
@@ -311,7 +312,18 @@ export function advance(g){
   }
   else if(tile.type==='junction'){p.coins+=15;log(g,`停在${JUNCTION_MAP[tile.junction].name}，獲得 ＋15 校園探索補給！`);g.phase='end';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
-  else if(tile.type==='quest'||tile.type==='coin'){if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});g.phase='event';}
+  else if(tile.type==='quest'||tile.type==='coin'){
+   if(tile.type==='coin'&&isMarbleBoothTile(tile.index)&&!['battle-realtime','battle-turn'].includes(g.mode)){
+    p.coins+=25;
+    log(g,'發現校慶彈珠競速攤位！先享 25 枚補給，準備挑戰彈珠台！');
+    g.queue.push({kind:'marble',zone:tile.zone,id:`marble-${tile.index}`,tileIndex:tile.index});
+    g.phase='event';
+   }else{
+    if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}
+    g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});
+    g.phase='event';
+   }
+  }
   else{g.phase='end';}
  }return tile;
 }
@@ -323,6 +335,18 @@ export function canBuy(g,id){return Boolean(g.phase==='end'&&Object.hasOwn(ROOM_
 export function buyRoom(g,id){if(!canBuy(g,id))throw Error('需在本回合答對目前土地的情境，且金幣足夠，才能購買。');const p=g.players[g.current];p.coins-=ROOM_MAP[id].price;g.properties[id]={owner:p.id,level:0,style:null};g.permit=null;log(g,`以 ${ROOM_MAP[id].price} 金幣取得${ROOM_MAP[id].name}的遊戲土地權。`);}
 export function decorateRoom(g,id,style){requirePhase(g,'end');const prop=g.properties[id],cost=getDecorateCost(g,id);if(!Object.hasOwn(ROOM_MAP,id)||!prop||prop.owner!==g.current||!DECORATIONS.some(d=>d.id===style)||prop.level>=3||g.players[g.current].coins<cost)throw Error(`只能布置自己的土地；每次 ${cost} 金幣，最高 3 級。`);g.players[g.current].coins-=cost;prop.style=style;prop.level++;log(g,`將${ROOM_MAP[id].name}布置為${DECORATIONS.find(d=>d.id===style).name}，提升至 ${prop.level} 級。`);}
 export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
+export function resolveMarble(g,{slotIndex=0,shielded=false}={}){
+ requirePhase(g,'event');
+ const e=g.queue.shift(),p=g.players[g.current];
+ if(!e||e.kind!=='marble')throw Error('目前不是彈珠競速事件');
+ const reward=computeSlotReward(slotIndex,shielded);
+ p.coins+=reward.coins;
+ let itemResult={granted:null,overflowCoins:0};
+ if(reward.grantItem)itemResult=grantRandomItem(g,p.id);
+ log(g,`校慶彈珠競速落入「${reward.slot.label}」${shielded?'（🛡️ 金品護盾加持）':''}，獲得 ＋${reward.coins} 金幣！`);
+ g.phase=g.queue.length?'event':'end';
+ return {...reward,itemResult,event:e};
+}
 export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
 export function endTurn(g){
@@ -371,7 +395,7 @@ export function restore(raw){
    else if(p.activeBranch!==null&&(!p.activeBranch||typeof p.activeBranch!=='object'||!Object.hasOwn(JUNCTION_MAP,p.activeBranch.junctionId)||!JUNCTION_MAP[p.activeBranch.junctionId].branches.some(b=>b.id===p.activeBranch.branchId)))return null;
   }
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
-  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;
+  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny','marble'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))))return null;
   if(g.phase==='branch'&&(!g.pendingJunction||ROUTE[g.players[g.current].position].junction!==g.pendingJunction||g.remaining<1))return null;
   if(g.phase!=='branch'&&g.pendingJunction!==null)return null;
   if((g.phase==='moving'||g.phase==='branch')&&g.remaining<1||!['moving','branch'].includes(g.phase)&&g.remaining!==0||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;

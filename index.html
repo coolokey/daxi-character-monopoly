@@ -20,7 +20,7 @@
  <div id="app">
   <header class="topbar">
    <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園嘉年華 · KINDNESS ADVENTURE</small></span></a>
-   <nav aria-label="遊戲工具"><button id="blitz-btn" class="tool online-pill blitz-pill" aria-label="開啟每日 3 題快閃挑戰"><span id="blitz-label">⚡ 快閃</span><em id="blitz-dot" class="pill-badge">0/3</em></button><button id="rank-btn" class="tool online-pill" aria-label="開啟校園榮譽榜">🏆 排行</button><button id="account-btn" class="tool online-pill account-pill" aria-label="登入或查看帳號">👤 登入</button><button id="journey-btn" class="tool" aria-expanded="false" aria-controls="journey-drawer">旅程</button><button id="sound-btn" class="tool" aria-label="音效設定">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定">設定</button></nav>
+   <nav id="top-tools" aria-label="遊戲工具"><button id="blitz-btn" class="tool online-pill blitz-pill" aria-label="開啟每日 3 題快閃挑戰"><span id="blitz-label">⚡ 快閃</span><em id="blitz-dot" class="pill-badge">0/3</em></button><button id="rank-btn" class="tool online-pill" aria-label="開啟校園榮譽榜">🏆 排行</button><button id="account-btn" class="tool online-pill account-pill" aria-label="登入或查看帳號">👤 登入</button><button id="journey-btn" class="tool" aria-expanded="false" aria-controls="journey-drawer">☰ 選單</button></nav>
   </header>
   <main class="game-layout">
    <section class="board-area" aria-label="校園立體棋盤">
@@ -43,12 +43,16 @@
     <button id="roll-btn" class="roll-button"><span class="dice-pair"><span id="dice" class="dice" aria-hidden="true"></span><span id="dice-second" class="dice" aria-hidden="true" hidden></span></span><span class="roll-copy"><b id="roll-label">開始冒險</b><small id="roll-hint">選擇 2～4 位夥伴</small><small id="dice-total">1 點</small></span><span class="roll-spark" aria-hidden="true">✦</span></button>
     <button id="build-btn" class="build-button" hidden>購買教室土地</button>
    </aside>
-   <aside id="journey-drawer" class="journey-drawer" aria-label="旅程資訊" hidden>
-    <div class="drawer-heading"><div><span class="eyebrow">OUR CAMPUS STORY</span><h2>旅程手冊</h2></div><button id="journey-close" aria-label="收合旅程資訊">×</button></div>
+   <aside id="journey-drawer" class="journey-drawer" aria-label="遊戲選單與旅程資訊" hidden>
+    <div class="drawer-heading"><div><span class="eyebrow">CAMPUS MENU</span><h2>選單與旅程</h2></div><button id="journey-close" aria-label="收合遊戲選單">×</button></div>
+    <div id="menu-online-actions" class="drawer-online-actions" aria-label="帳號與校園活動"></div>
+    <div class="drawer-section-label">校園探索</div>
     <div class="drawer-tools"><button id="guide-btn" class="tool">怎麼玩</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="properties-btn" class="tool">教室土地簿</button></div>
+    <div class="drawer-section-label">遊戲設定</div>
+    <div class="drawer-settings"><button id="sound-btn" class="tool" aria-label="切換音樂">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定與存檔">設定與存檔</button><button id="learning-btn" class="tool">教學與素材來源</button></div>
     <div class="shared-goal"><div><span>校園土地開拓紀錄</span><b id="shared-count">0／95</b></div><div class="meter"><i id="shared-meter"></i></div><p>停格答題取得資格，買下土地再自由布置。</p></div>
     <div class="journal-heading"><h2>冒險小記</h2><button id="history-btn">查看紀錄</button></div><div id="recent-log" class="recent-log"></div>
-    <div class="panel-footer"><span>一起玩，把友善變成日常。</span><a id="models-link" href="./models.html" target="_blank" rel="noopener">3D 建築展示</a><button id="learning-btn">教學與素材來源</button></div>
+    <div class="panel-footer"><span>一起玩，把友善變成日常。</span><a id="models-link" href="./models.html" target="_blank" rel="noopener">3D 建築展示</a></div>
    </aside>
   </main>
   <footer class="players-bar" id="players-bar" aria-label="玩家狀態"></footer>

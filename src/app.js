@@ -6,6 +6,7 @@ import './dice-stage.css';
 import './items.css';
 import './online.css';
 import './home.css';
+import './hud-glass.css';
 import './race.css';
 import './marble.css';
 import './minigames/host.css';
@@ -231,6 +232,14 @@ function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=
  if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=closeModalOrHome;
 }
 function setJourneyOpen(open){$('journey-drawer').hidden=!open;$('journey-btn').setAttribute('aria-expanded',String(open));}
+function syncHudActions(){
+ const destination=game?$('menu-online-actions'):$('top-tools');
+ for(const id of ['blitz-btn','rank-btn','account-btn']){
+  const button=$(id);
+  if(game)destination.append(button);
+  else destination.insertBefore(button,$('journey-btn'));
+ }
+}
 modal.addEventListener('close',()=>{lockedModal=false;});
 modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')){e.preventDefault();setup();}});
 modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
@@ -262,10 +271,11 @@ function updateFallback(){
 }
 function render(){
  if(game)queueScene();
- const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);renderMinimap(view);
+ const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);document.body.classList.toggle('local-turn',!!game&&!game.mode&&game.players.length>=2);syncHudActions();renderMinimap(view);
  $('turn-number').textContent=!game?'邀請夥伴，一起出發':game.mode==='practice'?`🎓 單機練習 · 第 ${game.turn} 回合`:game.mode==='battle-realtime'?`⚡ 同步搶地・第 ${game.turn} 步`:game.mode==='battle-turn'?`🌐 輪流對戰・第 ${Math.ceil(game.turn/game.players.length)}/${game.maxTurns} 輪`:`第 ${game.turn} 回合`;
  $('phase-label').textContent=!game?'練習 / 對戰 / 共玩':game.ranked===false?'不計入排行榜':({roll:'準備擲骰',moving:'沿路線前進',branch:'選擇前進路線',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]);
- $('active-player').innerHTML=`${portrait(view.current)}<div><h2>${game?heroFor(view.current).name:'準備好冒險了嗎？'}</h2><p>${game?`${p.name}・金幣 ${p.coins}・行動星 ${p.stars}${game.loopMap?` · 第 ${(p.laps||0)+1} 圈`:''}`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
+ $('active-player').style.setProperty('--turn-color',heroFor(view.current).color);
+ $('active-player').innerHTML=`${portrait(view.current)}<div class="active-player-copy">${game?'<span class="turn-overline">現在輪到</span>':''}<h2>${game?esc(p.name):'準備好冒險了嗎？'}</h2><p>${game?`${heroFor(view.current).name} · 金幣 ${p.coins} · 行動星 ${p.stars}${game.loopMap?` · 第 ${(p.laps||0)+1} 圈`:''}`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
  $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:tile.junction?JUNCTION_MAP[tile.junction].name:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  const canAct=!game||(game.mode!=='battle-turn'||isMyBattleTurn());

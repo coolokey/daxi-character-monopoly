@@ -133,7 +133,7 @@ async function submitRaceAnswer(questionId,choice){
  if(!game||questionId!==raceQuestionId)return;
  try{
   const result=await answerBattleRace(game.roomCode,questionId,choice);
-  raceView?.feedback(result.correct?'答對！向前衝 2 格！':'再想想，下一題繼續加油！');
+  raceView?.feedback(result.correct?'答對！向前衝 2 格！':'再想想，下一題繼續加油！',result.correct?'good':'oops');
   if(!result.correct)raceView?.stumble();
   raceQuestionId=null;
   if(!result.finished){raceQuestionLoading=true;await new Promise(resolve=>setTimeout(resolve,2100));raceQuestionLoading=false;await loadRaceQuestion();}
@@ -163,7 +163,7 @@ function handleRaceState(room,remotePlayers=null){
   runId++;animating=false;lockedModal=false;if(modal.open)modal.close();
   const roster=(state.roster||[]).map(id=>{
    const remote=remotePlayers?.find(p=>p.userId===id),local=game.players.find(p=>p.userId===id);
-   return {userId:id,nickname:remote?.nickname||local?.name||'參賽者'};
+   return {userId:id,nickname:remote?.nickname||local?.name||'參賽者',heroId:remote?.heroId||local?.heroId||null};
   });
   raceView=createRaceView(roster,getProfile()?.userId,submitRaceAnswer,()=>{
    raceDismissed=true;raceView?.dispose();raceView=null;

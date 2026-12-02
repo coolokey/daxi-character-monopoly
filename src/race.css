@@ -1,10 +1,338 @@
-#race-overlay{position:fixed;inset:0;z-index:10000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#08374f;color:#fff;font-family:inherit}
-#race-overlay canvas{width:100%;height:100%;display:block}
-.race-head{padding:12px clamp(16px,3vw,34px);background:#09334ee8;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:1}
-.race-head h2{margin:0;font-size:clamp(19px,3vw,32px);color:#ffdc67}.race-head small{display:block;color:#d2f7f9}
-.race-stage{position:relative;min-height:220px;overflow:hidden}.race-stage:after{content:'🍌　📚　✏️　🍌';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:clamp(17px,2vw,28px);pointer-events:none}
-.race-panel{background:#092f46f5;border-top:3px solid #ffcc60;padding:14px clamp(16px,3vw,34px);display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,440px);align-content:start;gap:20px;max-height:45vh;overflow:auto}
-.race-standings{display:flex;flex-wrap:wrap;gap:8px;align-content:start}.race-chip{padding:7px 10px;border-radius:10px;background:#ffffff1c;border:1px solid #ffffff38;font-size:13px}.race-chip.is-me{border-color:#ffe17a;background:#6e551e}.race-chip b{color:#ffe17a}
-.race-question h3{margin:0 0 9px;font-size:18px}.race-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.race-choices button,.race-return{border:2px solid #ffcc60;border-radius:12px;background:#fff3cb;color:#183c4e;font-weight:800;padding:11px;cursor:pointer}.race-choices button:disabled{opacity:.55;cursor:default}.race-feedback{min-height:22px;color:#ffdf82;margin-top:8px}
-@media(max-width:720px){#race-overlay{grid-template-rows:auto minmax(210px,300px) minmax(0,1fr)}.race-panel{grid-template-columns:1fr;gap:10px;max-height:none}.race-standings{max-height:85px;overflow:auto}.race-choices button{font-size:13px;padding:9px}.race-head{align-items:flex-start}}
-@media(prefers-reduced-motion:reduce){#race-overlay *{animation:none!important;transition:none!important}}
+#race-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #173e72;
+  color: #173e72;
+  font-family: inherit;
+}
+
+.race-head {
+  padding: 11px clamp(16px, 3vw, 32px);
+  background: linear-gradient(135deg, #1b4c89, #153768);
+  border-bottom: 3px solid #ffcf4d;
+  color: #fffdf5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 2;
+  box-shadow: 0 4px 16px #0b1f3b40;
+}
+
+.race-eyebrow {
+  display: block;
+  color: #b9eef7;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.race-head h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.7vw, 28px);
+  color: #ffe374;
+  text-shadow: 0 2px 0 #102a52;
+}
+
+#race-state-label {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff5c8;
+  color: #7c4814;
+  border: 2px solid #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #c68d28;
+}
+
+.race-stage {
+  position: relative;
+  min-height: 220px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #98dff4 0%, #c6efd2 56%, #74c579 100%);
+}
+
+.race-bg-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.race-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #173e7226 0%, transparent 18%),
+    linear-gradient(0deg, #173e7238 0%, transparent 16%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+#race-overlay canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.race-panel {
+  background: linear-gradient(180deg, #fffdf4, #fff6dd);
+  border-top: 4px solid #ffcf4d;
+  padding: 14px clamp(16px, 3vw, 32px) 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 470px);
+  align-content: start;
+  gap: 18px;
+  max-height: 44vh;
+  overflow: auto;
+  z-index: 2;
+  box-shadow: 0 -8px 24px #102a5238;
+}
+
+.race-section-cap {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #4f7094;
+  margin-bottom: 8px;
+}
+
+.race-standings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: start;
+}
+
+.race-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #d7e7ee;
+  color: #1d4675;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 #c6dae4;
+}
+
+.race-chip.is-me {
+  border-color: #f6b62f;
+  background: #fff4be;
+  box-shadow: 0 3px 0 #d59321;
+}
+
+.race-rank {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e3f2f8;
+  color: #21578a;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.race-chip.is-me .race-rank {
+  background: #f5b427;
+  color: #6b3c09;
+}
+
+.race-chip-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 15%;
+  border: 1px solid #d5e4eb;
+  background: #fff9e3;
+}
+
+.race-chip-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-chip b {
+  color: #bd6a16;
+  font-weight: 900;
+}
+
+.race-question {
+  background: #ffffff;
+  border: 2px solid #e1edf2;
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 0 #d6e4ec;
+}
+
+.race-question h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #173e72;
+}
+
+.race-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.race-choices button,
+.race-return {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 2px solid #f0be4a;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fffbe7, #ffeeb3);
+  color: #173e72;
+  font-weight: 800;
+  font-size: 13.5px;
+  line-height: 1.35;
+  padding: 10px 12px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #d49d2d;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.race-choices button:hover:not(:disabled),
+.race-return:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+}
+
+.race-choices button i {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #fffdf5;
+  border: 1px solid #e6c16d;
+  color: #9e5c15;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.race-return {
+  grid-column: 1 / -1;
+  justify-content: center;
+  background: linear-gradient(135deg, #ff8d7b, #f45b79);
+  border-color: #ffbeb6;
+  color: #ffffff;
+  font-size: 15px;
+  box-shadow: 0 4px 0 #bf4566;
+}
+
+.race-choices button:disabled {
+  opacity: 0.56;
+  cursor: default;
+  transform: none;
+}
+
+.race-feedback {
+  min-height: 22px;
+  margin-top: 9px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1f648e;
+}
+
+.race-feedback[data-tone="good"] {
+  color: #1c8559;
+}
+
+.race-feedback[data-tone="oops"] {
+  color: #c24b2e;
+}
+
+.race-feedback.is-pop {
+  animation: race-pop 0.32s ease;
+}
+
+@keyframes race-pop {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  60% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 720px) {
+  #race-overlay {
+    grid-template-rows: auto minmax(240px, 38vh) minmax(0, 1fr);
+  }
+  .race-head {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px 14px;
+    gap: 6px;
+  }
+  #race-state-label {
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+  .race-panel {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 10px;
+    padding: 10px 14px 14px;
+    max-height: none;
+  }
+  .race-standings {
+    max-height: 116px;
+    padding-bottom: 4px;
+    overflow: auto;
+    gap: 6px;
+  }
+  .race-chip {
+    font-size: 12px;
+    padding: 4px 8px 4px 5px;
+    gap: 5px;
+  }
+  .race-chip-avatar {
+    width: 20px;
+    height: 20px;
+  }
+  .race-question {
+    padding: 10px 11px;
+  }
+  .race-question h3 {
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+  .race-choices button {
+    font-size: 12.5px;
+    padding: 8px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #race-overlay * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

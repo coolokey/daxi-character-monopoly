@@ -192,7 +192,11 @@ function formatCountdownMs(ms){
  const s=Math.max(0,Math.ceil(ms/1000)),mm=String(Math.floor(s/60)).padStart(2,'0'),ss=String(s%60).padStart(2,'0');
  return `${mm}:${ss}`;
 }
+function canHostFinishBattle(){
+ return isBattleMode()&&game.phase!=='finished'&&!animating&&!battleFinishing&&cachedBattleRoom?.status==='playing'&&cachedBattleRoom.hostUserId===getProfile()?.userId;
+}
 function updateBattleHud(){
+ if($('battle-host-actions'))$('battle-host-actions').hidden=!canHostFinishBattle();
  const hud=$('battle-hud');if(!hud)return;
  if(!isBattleMode()||!game){hud.hidden=true;return;}
  hud.hidden=false;
@@ -858,9 +862,14 @@ function showGuide(){
 function showSettings(){
  if(animating)return;
  const cloudBtn=cloudSaveInfo?.game?`<button id="settings-load-cloud" class="secondary">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
- panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器；若已於上方「👤 登入」連線 Supabase 雲端帳號，進度也會同步備份至雲端。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label>${cloudBtn}<button id="restart-btn" class="secondary">開始新旅程</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。</p>`);
+ const activeBattle=isBattleMode()&&game.phase!=='finished';
+ const hostEndBtn=canHostFinishBattle()?'<button type="button" id="settings-end-battle" class="end-battle-action">房主結束本場</button>':'';
+ const restartLabel=activeBattle?'離開對戰畫面':'開始新旅程';
+ const settingsNote=activeBattle?'離開畫面不會結束線上房間；房主可用「結束本場」讓所有玩家立即結算。':'匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。';
+ panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器；若已於上方「👤 登入」連線 Supabase 雲端帳號，進度也會同步備份至雲端。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label>${cloudBtn}${hostEndBtn}<button id="restart-btn" class="secondary">${restartLabel}</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">${settingsNote}</p>`);
  $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();if(settings.muted)stopHeroVoice();else startMusic(settings);};$('music-volume-setting').oninput=e=>{settings.musicVolume=Number(e.target.value);saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();syncHeroVoiceVolume(settings);};
  if($('settings-load-cloud'))$('settings-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
+ if($('settings-end-battle'))$('settings-end-battle').onclick=showEndBattleConfirm;
  $('export-save').onclick=()=>{if(!game){notify('開始遊戲後就能匯出備份。');return;}download('大溪品德奇旅_遊戲備份.json',JSON.stringify(game,null,2),'application/json');};
  $('import-save').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>1e6){$('import-status').textContent='檔案過大，請使用本遊戲匯出的 JSON 備份。';return;}const raw=await file.text(),candidate=restore(raw)||migrateV3(raw)||migrateV2(raw);if(!candidate){$('import-status').textContent='這份備份格式或版本不符，原本的遊戲已保留。第 1 版存檔不會被覆寫，可使用第 2、3 或第 4 版備份。';return;}stopBattleSession();runId++;game=candidate;save();modal.close();render();if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();};
  $('restart-btn').onclick=()=>{const wasBattle=isBattleMode();stopBattleSession();if(!wasBattle)saved=game;game=null;render();setup();};
@@ -1227,6 +1236,31 @@ function enterActiveBattle(state){
  },1000);
 }
 
+function showEndBattleConfirm(){
+ if(!canHostFinishBattle()){notify('只有目前對戰的房主能結束本場。');return;}
+ const code=game.roomCode;
+ panel('確定結束本場對戰？',`<p>房號 <b>${esc(code)}</b> 將立即依目前成績結算，所有玩家都會看見最終結果。</p><p class="fineprint">如果只是想離開畫面，請到「設定與存檔」選擇「離開對戰畫面」。</p><div class="button-row"><button type="button" id="confirm-end-battle" class="end-battle-action">確認結束並結算</button><button type="button" id="cancel-end-battle" class="secondary">繼續對戰</button></div>`,{eyebrow:'BATTLE HOST CONTROL'});
+ $('cancel-end-battle').onclick=()=>modal.close();
+ $('confirm-end-battle').onclick=async()=>{
+  if(!canHostFinishBattle()){notify('房間狀態已更新，請重新查看戰況。');return;}
+  const button=$('confirm-end-battle');
+  button.disabled=true;
+  battleFinishing=true;
+  try{
+   const state=await finishBattleRoom(code);
+   if(game?.roomCode!==code)return;
+   cachedBattleRoom=state.room;
+   game.phase='finished';
+   render();
+   showBattleResultsModal();
+  }catch(err){
+   battleFinishing=false;
+   if(button.isConnected)button.disabled=false;
+   notify(err?.message||'結束對戰失敗，請稍後再試。');
+  }
+ };
+}
+
 function showBattleStandingsModal(){
  if(!game)return;
  const rows=computeBattleScores(game),meId=game.localIndex??0;
@@ -1262,6 +1296,7 @@ $('account-btn').onclick=()=>showAccountModal('pin');
 $('blitz-btn').onclick=()=>showDailyBlitzModal();
 $('rank-btn').onclick=()=>showLeaderboardModal('class');
 $('guide-btn').onclick=showGuide;$('atlas-btn').onclick=showAtlas;$('settings-btn').onclick=showSettings;$('learning-btn').onclick=showLearning;$('history-btn').onclick=showHistory;
+$('end-battle-btn').onclick=showEndBattleConfirm;
 $('journey-btn').onclick=()=>setJourneyOpen($('journey-drawer').hidden);$('journey-close').onclick=()=>{setJourneyOpen(false);$('journey-btn').focus();};
 $('board').addEventListener('pointerdown',()=>setJourneyOpen(false));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)setJourneyOpen(false);});
 $('sound-btn').onclick=()=>{settings.muted=!settings.muted;saveSettings();if(settings.muted)stopHeroVoice();else{startMusic(settings);play('click',settings);}};

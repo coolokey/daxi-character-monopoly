@@ -210,6 +210,26 @@ body.local-turn #active-player::after {
   box-shadow: 0 2px 5px #17407016;
 }
 .drawer-online-actions .account-pill { grid-column: 1 / -1; }
+.drawer-battle-actions {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid #e9bba6;
+  border-radius: 15px;
+  background: #fff4ea;
+}
+.drawer-battle-actions .drawer-section-label { margin: 0 0 7px; color: #834631; }
+.end-battle-action {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #d99879;
+  border-radius: 11px;
+  background: #ffe6d8;
+  color: #833c2b;
+  font-size: 12px;
+  font-weight: 900;
+}
+.drawer-battle-actions .end-battle-action { width: 100%; }
+.end-battle-action:hover:not(:disabled) { background: #ffd5bf; }
 .journey-drawer .drawer-tools { margin-top: 0; }
 .journey-drawer .panel-footer { margin-top: 8px; }
 .journey-drawer #models-link { color: #1f5e85; font-weight: 900; }

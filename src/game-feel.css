@@ -12,7 +12,7 @@ dialog.event-challenge{border-color:#d6c6ff;background:#e9dfff;box-shadow:0 10px
 dialog.event-lucky .modal-body{background:radial-gradient(circle at 50% -10%,#fff6bd,#fff7dc 48%,#fff1c9)}
 dialog.event-challenge .modal-body{background:radial-gradient(circle at 50% -10%,#f2e9ff,#f6f2ff 54%,#e7ebff)}
 dialog.event-lucky .card-visual{box-shadow:0 0 34px #ffcd4db3,0 9px 0 #c8963066}
-dialog.event-reveal{perspective:1200px;overflow:visible}
+dialog.event-reveal{perspective:1200px;overflow-y:auto;overscroll-behavior:contain}
 dialog.event-reveal .modal-body{transform-origin:center center;backface-visibility:hidden;transform-style:preserve-3d;animation:party-card-flip .66s cubic-bezier(.18,.82,.22,1) both}
 dialog.event-challenge .modal-body{animation:party-card-challenge .72s cubic-bezier(.18,.82,.22,1) both}
 @keyframes party-card-flip{0%{opacity:.2;transform:perspective(1000px) rotateY(-88deg) scale(.84)}65%{opacity:1;transform:perspective(1000px) rotateY(8deg) scale(1.025)}100%{transform:perspective(1000px) rotateY(0) scale(1)}}

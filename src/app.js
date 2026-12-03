@@ -546,6 +546,7 @@ function presentEvent(){
    else if(pBefore.starDomeBonusEarned>prevDome){notify('🔭 星光觀測儀閃耀！額外獲得 ＋10 探索金幣。');}
    lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');
   };
+  requestAnimationFrame(()=>modal.scrollTo({top:modal.scrollHeight,behavior:settings.reduced?'auto':'smooth'}));
  };
  if(event.id==='admin-door'){
   $('interaction').innerHTML='<div class="story"><label for="door-force">幫自己調整關門力道</label><div class="settings-row"><span>輕柔</span><input id="door-force" type="range" min="0" max="100" value="70" aria-label="關門力道，向左調整更輕柔"><span>用力</span></div><button id="close-door" class="secondary" style="width:100%">試著關門</button></div>';

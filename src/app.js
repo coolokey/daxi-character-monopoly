@@ -325,7 +325,7 @@ function setup(){
  let count=2;
  const profile=getProfile(),doneToday=profile&&profile.lastBlitzDate===getTaipeiDateKey();
  const authCardHtml=profile
-  ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
+  ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><button type="button" id="welcome-switch-account" class="welcome-switch-account" aria-label="登出目前帳號並切換帳號">⇄ 登出／切換帳號</button><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
   :`<div class="welcome-auth-card"><div class="welcome-auth-head"><span class="welcome-status-pill">訪客模式・尚未登入</span><span class="welcome-time-pill">⏱️ 只需 3 秒</span></div><b>🏫 學生雲端通行證（週榜＋多人對戰入場券）</b><p>免填信箱！輸入「班級＋座號＋自訂 4 碼 PIN」就能加入週榜、開多人對戰與雲端接續。</p><button type="button" id="welcome-login-btn" class="welcome-login-cta">🎓 立即登入／建檔（班級＋座號＋PIN）</button><div class="welcome-quick-row"><button type="button" id="welcome-blitz-btn" class="secondary">⚡ 每日快閃 <em class="pill-badge">0/3</em></button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button></div></div>`;
  const modeCardsHtml=`<div class="welcome-mode-cards"><article class="mode-card is-practice"><b>🎓 單機單人練習版</b><small>預設從校門口出發，練習全校 238 題與路線（不計入週榜）。</small><button type="button" id="start-practice-btn" class="secondary">校門口出發練習</button></article><article class="mode-card is-battle"><b>🌐 網路多人對戰版</b><small>全班同步限時搶地，2～30 人、3～60 分鐘，分散 6 大起點！</small><div class="mode-card-actions"><button type="button" id="open-create-room-btn" class="primary">🏟️ 建立對戰房</button><button type="button" id="open-join-room-btn" class="secondary">🔑 輸入房號</button></div></article></div>`;
  const cloudBtn=cloudSaveInfo?.game?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
@@ -360,6 +360,7 @@ function setup(){
  document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
  if($('welcome-login-btn'))$('welcome-login-btn').onclick=()=>showAccountModal('pin');
  if($('welcome-account-btn'))$('welcome-account-btn').onclick=()=>showAccountModal('pin');
+ if($('welcome-switch-account'))$('welcome-switch-account').onclick=e=>switchAccount(e.currentTarget);
  if($('welcome-blitz-btn'))$('welcome-blitz-btn').onclick=()=>showDailyBlitzModal();
  if($('welcome-rank-btn'))$('welcome-rank-btn').onclick=()=>showLeaderboardModal('class');
  $('start-practice-btn').onclick=()=>selectPracticeHero();
@@ -907,6 +908,19 @@ function modeBannerHtml(){
   ?'<div class="mode-banner supabase"><span>🟢 Supabase 雲端連線模式</span><small>跨裝置雲端備份 · 班級週榜即時更新</small></div>'
   :'<div class="mode-banner local"><span>🟡 本機預覽模式（免設定立即試玩）</span><small>含 12 位模擬同校同學 · 填 .env.local 即切雲端</small></div>';
 }
+async function switchAccount(button){
+ if(button)button.disabled=true;
+ try{
+  await signOut();
+  cloudSaveInfo=null;
+  renderOnlineHeader();
+  notify('已登出目前帳號，請登入其他帳號。');
+  showAccountModal('pin');
+ }catch(err){
+  if(button)button.disabled=false;
+  notify(err?.message||'登出未完成，請稍後再試。');
+ }
+}
 function showAccountModal(tab='pin'){
  if(animating)return;
  const profile=getProfile();
@@ -914,12 +928,12 @@ function showAccountModal(tab='pin'){
   const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0],doneToday=profile.lastBlitzDate===getTaipeiDateKey();
   const cloudBtn=cloudSaveInfo?.game?`<button id="acct-load-cloud" class="secondary">☁️ 載入雲端棋盤進度（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
   const backHomeBtn=!game?'<button id="acct-back-home" class="secondary">🎲 回到首頁開局</button>':'';
-  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-card"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}<button id="acct-logout" class="secondary">登出切換帳號</button></div>`,{eyebrow:'STUDENT HONOR CARD'});
+  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-switch-top"><button type="button" id="acct-logout" class="secondary">⇄ 登出／切換帳號</button></div><div class="profile-card"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}</div>`,{eyebrow:'STUDENT HONOR CARD'});
   $('acct-go-blitz').onclick=()=>showDailyBlitzModal();
   if($('acct-load-cloud'))$('acct-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
   $('acct-go-rank').onclick=()=>showLeaderboardModal('class');
   if($('acct-back-home'))$('acct-back-home').onclick=setup;
-  $('acct-logout').onclick=async()=>{await signOut();cloudSaveInfo=null;renderOnlineHeader();notify('已登出帳號，回到訪客模式。');showAccountModal('pin');};
+  $('acct-logout').onclick=e=>switchAccount(e.currentTarget);
   return;
  }
  let selectedHero=HEROES[0].id;

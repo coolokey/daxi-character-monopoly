@@ -239,6 +239,29 @@ dialog.home-dialog::backdrop {
   border-color: #a8d8b5;
 }
 
+.home-dialog .welcome-switch-account {
+  justify-self: end;
+  min-height: 40px;
+  margin: 1px 0 3px;
+  padding: 7px 14px;
+  border: 1px solid #d1905b;
+  border-radius: 10px;
+  background: #fff0dd;
+  box-shadow: 0 3px 0 #b9773c;
+  color: #78411a;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.home-dialog .welcome-switch-account:hover:not(:disabled) {
+  background: #ffe3bd;
+}
+
+.home-dialog .welcome-switch-account:focus-visible {
+  outline: 3px solid #2455c5;
+  outline-offset: 3px;
+}
+
 .home-dialog .welcome-auth-head {
   display: flex;
   justify-content: flex-start;

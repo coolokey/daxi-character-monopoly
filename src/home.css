@@ -658,3 +658,72 @@ dialog.home-dialog::backdrop {
     min-height: 126px;
   }
 }
+
+.home-practice-arcade {
+  margin: 15px 0 13px;
+  padding: 15px;
+  border: 2px solid #f3d28e;
+  border-radius: 18px;
+  background: radial-gradient(circle at 100% 0, #fff1bb, transparent 38%), #fff8e9;
+  box-shadow: 0 4px 0 #d7b97766;
+}
+
+.home-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.home-menu-heading > div { display: grid; gap: 2px; }
+.home-menu-heading button { flex: none; padding: 7px 11px; border: 1px solid #edb55e; border-radius: 999px; background: #fff0bf; color: #7c4d19; font-size: 11px; font-weight: 900; box-shadow: 0 3px 0 #d8a55377; cursor: pointer; }
+.home-menu-heading button:hover { background: #ffdf83; }
+.home-menu-heading button:focus-visible { outline: 3px solid #174772; outline-offset: 2px; }
+
+.home-practice-heading { display: flex; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.home-practice-heading div { display: grid; gap: 2px; }
+.home-practice-heading span { color: #a46d2d; font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+.home-practice-heading strong { color: #173e72; font-size: 18px; font-weight: 900; }
+.home-practice-heading > small { color: #835e35; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.home-practice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.home-practice-grid button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 7px;
+  min-height: 64px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--practice-color) 58%, white);
+  border-radius: 12px;
+  background: #fffefa;
+  color: #244a72;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--practice-color) 28%, #e6d7ba);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.home-practice-grid button:hover { transform: translateY(-2px); box-shadow: 0 5px 0 color-mix(in srgb, var(--practice-color) 32%, #e6d7ba); }
+.home-practice-grid button:focus-visible { outline: 3px solid #174772; outline-offset: 2px; }
+.home-practice-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--practice-color); color: white; font-size: 22px; font-weight: 900; }
+.home-practice-copy { display: grid; gap: 2px; min-width: 0; }
+.home-practice-copy b { font-size: 11px; line-height: 1.25; }
+.home-practice-copy small { color: #688092; font-size: 9px; line-height: 1.25; }
+.home-practice-arrow { color: var(--practice-color); font-size: 17px; font-weight: 900; }
+.home-practice-arcade > p { margin: 10px 2px 0 !important; color: #746a55 !important; font-size: 10px !important; line-height: 1.5 !important; }
+
+#practice-exit { position: absolute; top: 10px; right: 12px; z-index: 5; padding: 9px 13px; border: 2px solid #fff6bc; border-radius: 999px; background: #fffaf0; color: #173e72; font-size: 12px; font-weight: 900; box-shadow: 0 3px 0 #0b2b4b66; cursor: pointer; }
+#practice-exit:hover { background: #ffdf83; }
+#practice-exit:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#race-overlay:has(#practice-exit) .race-head,
+#marble-overlay:has(#practice-exit) .marble-head,
+#minigame-host:has(#practice-exit) .mg-head { padding-right: 155px; }
+
+@media (max-width: 600px) {
+  .home-menu-heading button { padding: 6px 7px; font-size: 9px; }
+  .home-practice-arcade { padding: 11px; }
+  .home-practice-heading strong { font-size: 16px; }
+  .home-practice-heading > small { font-size: 9px; }
+  .home-practice-grid { gap: 6px; }
+  .home-practice-grid button { grid-template-columns: 27px minmax(0, 1fr); min-height: 58px; gap: 5px; padding: 6px; }
+  .home-practice-icon { width: 27px; height: 27px; font-size: 17px; border-radius: 8px; }
+  .home-practice-copy b { font-size: 10px; }
+  .home-practice-copy small, .home-practice-arrow { display: none; }
+  #practice-exit { top: 7px; right: 8px; padding: 7px 9px; font-size: 10px; }
+  #race-overlay:has(#practice-exit) .race-head,
+  #marble-overlay:has(#practice-exit) .marble-head,
+  #minigame-host:has(#practice-exit) .mg-head { padding-right: 110px; }
+}

@@ -25,6 +25,7 @@ import {raceTileCandidates} from './race-rules.js';
 import {createMarbleView} from './marble-ui.js';
 import {MARBLE_BOOTH_TILES} from './marble-physics.js';
 import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
+import {PRACTICE_GAMES} from './minigames/practice-catalog.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -45,6 +46,7 @@ try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.
 let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
 let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceRewardSynced=false,marbleView=null,minigameHost=null,minigameLoading=false;
+let practiceView=null,practiceLoading=false,practiceRaceTimer=null;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -353,13 +355,19 @@ function setup(){
  homeMenu.className='home-menu';
  const menuHeading=document.createElement('div');
  menuHeading.className='home-menu-heading';
- menuHeading.innerHTML='<span>選擇玩法・CHOOSE YOUR JOURNEY</span><strong>今天，從哪一格出發？</strong>';
+ menuHeading.innerHTML='<div><span>選擇玩法・CHOOSE YOUR JOURNEY</span><strong>今天，從哪一格出發？</strong></div><button type="button" id="jump-practice-arcade">🎮 8 款小遊戲</button>';
  homeMenu.append(menuHeading);
  for(const selector of ['.welcome-auth-card','.welcome-board-section','.welcome-mode-cards','.fineprint']){
   const section=document.querySelector('#modal-content '+selector);
   if(section)homeMenu.append(section);
  }
+ const practiceArcade=document.createElement('section');
+ practiceArcade.className='home-practice-arcade';
+ practiceArcade.setAttribute('aria-label','小遊戲練習場');
+ practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>MINIGAME PRACTICE · 8 GAMES</span><strong>小遊戲練習場</strong></div><small>免登入・自由練習</small></div><div class="home-practice-grid">${PRACTICE_GAMES.map(item=>`<button type="button" data-practice-game="${item.id}" style="--practice-color:${item.color}"><span class="home-practice-icon" aria-hidden="true">${item.icon}</span><span class="home-practice-copy"><b>${item.id.toUpperCase()} ${item.title}</b><small>${item.note}</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button>`).join('')}</div><p>練習成績只在當次顯示，不會影響金幣、道具、對戰或排行榜。</p>`;
+ homeMenu.insertBefore(practiceArcade,homeMenu.querySelector('.fineprint'));
  homeBanner.after(homeMenu);
+ $('jump-practice-arcade').onclick=()=>practiceArcade.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'start'});
  $('start-game').textContent='擲骰出發！';
  document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
  if($('welcome-login-btn'))$('welcome-login-btn').onclick=()=>showAccountModal('pin');
@@ -368,11 +376,66 @@ function setup(){
  if($('welcome-blitz-btn'))$('welcome-blitz-btn').onclick=()=>showDailyBlitzModal();
  if($('welcome-rank-btn'))$('welcome-rank-btn').onclick=()=>showLeaderboardModal('class');
  $('start-practice-btn').onclick=()=>selectPracticeHero();
+ document.querySelectorAll('[data-practice-game]').forEach(button=>button.onclick=()=>{void launchPracticeMinigame(button.dataset.practiceGame);});
  $('open-create-room-btn').onclick=()=>requireBattleAuth(()=>showCreateBattleModal());
  $('open-join-room-btn').onclick=()=>requireBattleAuth(()=>showJoinBattleModal());
  $('start-game').onclick=()=>selectHeroes(count);
  if($('resume-game'))$('resume-game').onclick=()=>startResumedGame(saved);
  if($('resume-cloud-game'))$('resume-cloud-game').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
+}
+function leavePracticeMinigame(){
+ clearTimeout(practiceRaceTimer);practiceRaceTimer=null;
+ practiceView?.dispose?.();practiceView=null;
+ settings.presentationActive=false;
+ setup();
+}
+function startPracticeRace(hero){
+ const playerId='practice-player',rivalId='practice-rival';
+ const players=[{userId:playerId,nickname:'練習玩家',heroId:hero.id},{userId:rivalId,nickname:'練習對手',heroId:'track-sprinter'}];
+ const progress={[playerId]:{step:0},[rivalId]:{step:0}};
+ const questions=Object.values(EVENTS).flat().filter(item=>Array.isArray(item.options)&&item.options.some(option=>option.good));
+ let cursor=randomInt(questions.length),activeQuestion=null;
+ const showQuestion=()=>{
+  if(!practiceView)return;
+  activeQuestion=questions[cursor++%questions.length];
+  practiceView.showQuestion({id:activeQuestion.id,prompt:activeQuestion.action,choices:activeQuestion.options.map(option=>option.text)});
+ };
+ practiceView=createRaceView(players,playerId,(questionId,choice)=>{
+  if(!activeQuestion||questionId!==activeQuestion.id)return;
+  const correct=Boolean(activeQuestion.options[choice]?.good);
+  activeQuestion=null;
+  progress[playerId].step=Math.min(10,progress[playerId].step+(correct?2:0));
+  progress[rivalId].step=Math.min(10,progress[rivalId].step+(correct?1:2));
+  if(!correct)practiceView.stumble();
+  const winner=progress[playerId].step>=10?playerId:progress[rivalId].step>=10?rivalId:null;
+  practiceView.update({status:winner?'finished':'running',progress,winner,runnerUp:winner===playerId?rivalId:playerId,roster:[playerId,rivalId]});
+  if(winner)return;
+  practiceView.feedback(correct?'答對！向前衝 2 格！':'再想想，接著挑戰下一題！',correct?'good':'oops');
+  practiceRaceTimer=setTimeout(showQuestion,settings.reduced?250:900);
+ },leavePracticeMinigame,settings.reduced,true,leavePracticeMinigame);
+ practiceView.update({status:'running',progress});
+ showQuestion();
+}
+async function launchPracticeMinigame(id){
+ if(practiceLoading||practiceView||!PRACTICE_GAMES.some(item=>item.id===id))return;
+ practiceLoading=true;
+ const hero=HEROES.find(item=>item.id===getProfile()?.heroId)||HEROES[0];
+ try{
+  let booth=null;
+  if(id!=='b02'&&id!=='k13'){
+   const [{mountBoothMinigame},{getMinigameAdapter}]=await Promise.all([import('./minigames/host.js'),import('./minigames/registry.js')]);
+   booth={mountBoothMinigame,adapter:getMinigameAdapter(id)};
+   if(!booth.adapter)throw Error('找不到這款小遊戲。');
+  }
+  modal.close();settings.presentationActive=true;play('click',settings);
+  if(id==='b02')startPracticeRace(hero);
+  else if(id==='k13')practiceView=createMarbleView({playerName:'練習玩家',hero,question:null,reducedMotion:settings.reduced,practiceMode:true,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
+  else practiceView=booth.mountBoothMinigame({adapter:booth.adapter,playerName:'練習玩家',hero,question:null,practiceMode:true,seed:Date.now()>>>0,reducedMotion:settings.reduced,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
+ }catch(err){
+  clearTimeout(practiceRaceTimer);practiceRaceTimer=null;
+  practiceView?.dispose?.();practiceView=null;settings.presentationActive=false;
+  setup();notify(`練習場暫時無法開啟：${err?.message||'請稍後再試'}`);
+ }finally{practiceLoading=false;}
 }
 function selectHeroes(count){
  let current=0;const selected=AVATARS.slice(0,count).map(a=>a.heroId);

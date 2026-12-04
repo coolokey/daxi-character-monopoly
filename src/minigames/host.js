@@ -17,9 +17,11 @@ export function mountBoothMinigame({
   hasUmbrellaItem = false,
   seed = 1,
   reducedMotion = false,
+  practiceMode = false,
   onSound = null,
   onActivateUmbrella = null,
   onComplete = null,
+  onExit = null,
 } = {}) {
   if (!adapter || typeof adapter.mount !== 'function') {
     throw new Error('缺少有效的小遊戲轉接器');
@@ -57,9 +59,10 @@ export function mountBoothMinigame({
   root.innerHTML = `
     <header class="mg-head">
       <div>
-        <small class="mg-eyebrow">${esc(adapter.eyebrow || '✦ 大溪校慶嘉年華・探索攤位')}</small>
+        <small class="mg-eyebrow">${practiceMode ? '✦ 小遊戲練習場・成績不入帳' : esc(adapter.eyebrow || '✦ 大溪校慶嘉年華・探索攤位')}</small>
         <h2>${esc(adapter.title || '校園嘉年華小遊戲')}</h2>
       </div>
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
       <div class="mg-head-meta">
         <span id="mg-shield-pill" class="mg-shield-pill ${shielded ? 'is-active' : ''}">${shielded ? '🛡️ 金品護盾：已啟動（＋10 🪙）' : '🛡️ 金品護盾：未啟動'}</span>
         <strong class="mg-player-tag">${esc(playerName)}・${esc(hero.name)}</strong>
@@ -79,6 +82,7 @@ export function mountBoothMinigame({
     </div>
   `;
   document.body.append(root);
+  root.querySelector('#practice-exit')?.addEventListener('click', () => onExit?.());
 
   const stageEl = root.querySelector('#mg-stage-body');
   const infoEl = root.querySelector('#mg-info-col');
@@ -109,7 +113,7 @@ export function mountBoothMinigame({
     const coins = Math.max(0, Number(result.coins) || 15);
     const shieldBonus = Math.max(0, Number(result.shieldBonus) || 0);
     const headline = result.label || '攤位挑戰完成！';
-    const summary = result.summary || (
+    const summary = practiceMode ? `本次取得 ${coins} 練習分；不加入對戰金幣、道具或排行榜。` : result.summary || (
       result.grantItem
         ? `獲得 ＋${coins} 金幣${shieldBonus ? `（含 🛡️ ＋${shieldBonus}）` : ''} ＋ 🎁 隨機道具 ×1！`
         : `獲得 ＋${coins} 金幣${shieldBonus ? `（含 🛡️ ＋${shieldBonus}）` : ''}！`
@@ -122,7 +126,7 @@ export function mountBoothMinigame({
         <div class="mg-cap">頒獎結算</div>
         <h3>${esc(headline)}</h3>
         <p class="mg-prize-text">${esc(summary)}</p>
-        <button type="button" id="mg-collect-btn" class="mg-collect-btn">收下獎勵，繼續校園旅程！</button>
+        <button type="button" id="mg-collect-btn" class="mg-collect-btn">${practiceMode ? '完成練習，返回練習場' : '收下獎勵，繼續校園旅程！'}</button>
       </div>
     `;
     const collectBtn = actionEl.querySelector('#mg-collect-btn');

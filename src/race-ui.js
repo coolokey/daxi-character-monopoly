@@ -13,7 +13,7 @@ function heroPortraitUrl(heroId, index) {
   return `${assetBase()}${hero.portrait}`;
 }
 
-export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMotion = false) {
+export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMotion = false, practiceMode = false, onExit = null) {
   const base = assetBase();
   const root = document.createElement('section');
   root.id = 'race-overlay';
@@ -21,10 +21,11 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
   root.innerHTML = `
     <header class="race-head">
       <div class="race-title-wrap">
-        <small class="race-eyebrow">✦ 大溪校園嘉年華・全員搶答障礙賽</small>
+        <small class="race-eyebrow">${practiceMode ? '✦ 小遊戲練習場・成績不入帳' : '✦ 大溪校園嘉年華・全員搶答障礙賽'}</small>
         <h2>香蕉皮亂入！校慶搞笑障礙賽</h2>
       </div>
-      <strong id="race-state-label">答對前進 2 格・先衝線奪 60 金幣</strong>
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
+      <strong id="race-state-label">${practiceMode ? '答對前進 2 格・先衝線完成練習' : '答對前進 2 格・先衝線奪 60 金幣'}</strong>
     </header>
     <div class="race-stage">
       <img class="race-bg-art" src="${base}art/race-arena-bg.jpg" alt="" aria-hidden="true">
@@ -43,6 +44,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
     </div>
   `;
   document.body.append(root);
+  root.querySelector('#practice-exit')?.addEventListener('click', () => onExit?.());
 
   const scene = createRaceScene(root.querySelector('canvas'), players, reducedMotion, myUserId);
   let currentQuestion = null;
@@ -83,10 +85,12 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
         const award = myUserId === state.winner ? 60 : myUserId === state.runnerUp ? 30 : state.roster?.includes(myUserId) ? 20 : 0;
         root.querySelector('#race-state-label').textContent = `${winner?.nickname || '選手'} 率先衝線！`;
         root.querySelector('#race-prompt').textContent = '頒獎時間！香蕉皮與全校一起鼓掌！';
-        root.querySelector('#race-feedback').textContent = award
+        root.querySelector('#race-feedback').textContent = practiceMode
+          ? '本次障礙賽練習完成；成績不加入對戰金幣或排行榜。'
+          : award
           ? `你獲得 ${award} 金幣！冠軍 60、第二名 30、其他參賽者 20。`
           : '本場以觀眾身分替大家加油，等待下一場戰況！';
-        root.querySelector('#race-choices').innerHTML = '<button type="button" class="race-return">回到校園棋盤</button>';
+        root.querySelector('#race-choices').innerHTML = `<button type="button" class="race-return">${practiceMode ? '返回練習場' : '回到校園棋盤'}</button>`;
         root.querySelector('.race-return').onclick = onReturn;
       }
     },

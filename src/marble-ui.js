@@ -17,8 +17,10 @@ export function createMarbleView({
   hero = { color: '#f47935', accent: '#fff4df', name: '溪羽' },
   question = null,
   reducedMotion = false,
+  practiceMode = false,
   onSound = null,
   onComplete = null,
+  onExit = null,
 } = {}) {
   const root = document.createElement('section');
   root.id = 'marble-overlay';
@@ -49,6 +51,7 @@ export function createMarbleView({
         <small class="marble-eyebrow">✦ 大溪校慶夜市攤位・物理彈珠競速</small>
         <h2>K13｜校園彈珠競速台</h2>
       </div>
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
       <div class="marble-head-meta">
         <span id="marble-shield-badge" class="marble-shield-pill">🛡️ 金品護盾：未啟動</span>
         <strong class="marble-player-tag">${esc(playerName)}・${esc(hero.name)}</strong>
@@ -69,6 +72,7 @@ export function createMarbleView({
     </div>
   `;
   document.body.append(root);
+  root.querySelector('#practice-exit')?.addEventListener('click', () => onExit?.());
 
   let selectedGate = 2;
   let shielded = false;
@@ -251,7 +255,7 @@ export function createMarbleView({
     const col = root.querySelector('#marble-action-col');
     if (!col) return;
     const bonusLine = reward.shieldBonus ? `（含 🛡️ 金品護盾 ＋${reward.shieldBonus}）` : '';
-    const prizeText = reward.grantItem
+    const prizeText = practiceMode ? `本次取得 ${reward.coins} 練習分；不加入對戰金幣、道具或排行榜。` : reward.grantItem
       ? `獲得 ＋${reward.coins} 金幣${bonusLine} ＋ 🎁 隨機道具 ×1！`
       : `獲得 ＋${reward.coins} 金幣${bonusLine}！`;
     col.innerHTML = `
@@ -259,7 +263,7 @@ export function createMarbleView({
         <div class="marble-cap">頒獎結算</div>
         <h3>${reward.slot.icon} ${esc(reward.slot.label)}</h3>
         <p class="marble-prize-text">${prizeText}</p>
-        <button type="button" id="marble-collect-btn" class="marble-collect-btn">收下獎勵，繼續校園旅程！</button>
+        <button type="button" id="marble-collect-btn" class="marble-collect-btn">${practiceMode ? '完成練習，返回練習場' : '收下獎勵，繼續校園旅程！'}</button>
       </div>
     `;
     col.querySelector('#marble-collect-btn').onclick = () => {

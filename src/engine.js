@@ -1,5 +1,6 @@
 import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP,pickBattleSpawn} from './data.js';
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
+import {CHANCE,DESTINY} from './content.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
 import {isMarbleBoothTile,computeSlotReward} from './marble-physics.js';
@@ -397,6 +398,39 @@ export function endTurn(g){
  if(g.players.every(p=>p.position===ROUTE.length-1)){g.phase='finished';return;}
  do{g.current=(g.current+1)%g.players.length;}while(g.players[g.current].position===ROUTE.length-1);
  g.turn++;g.phase='roll';
+}
+/** Complete already rolled travel, forfeit unfinished interaction rewards, and reach the next legal roll. */
+export function recoverInterruptedTurn(g){
+ if(!g||!g.players?.[g.current])throw Error('目前沒有可救援的遊戲');
+ const fromPhase=g.phase;
+ if(fromPhase==='finished')return {fromPhase,movedSteps:0,skippedEvents:0,nextPhase:g.phase};
+ const remainingBefore=g.remaining;
+ let guard=0;
+ while(g.phase==='moving'||g.phase==='branch'){
+  if(++guard>g.dice+20)throw Error('路線狀態異常，請重新載入遊戲');
+  if(g.phase==='branch'){
+   const branch=getAvailableBranches(g)[0];
+   if(!branch)throw Error('目前沒有可選的校園路線');
+   chooseBranch(g,branch.id);
+  }else advance(g);
+ }
+ const movedSteps=remainingBefore-g.remaining;
+ const skippedEvents=g.phase==='event'?g.queue.length:0;
+ if(g.phase==='event'||g.phase==='room'){
+  for(const event of g.queue){
+   if(event.kind!=='chance'&&event.kind!=='destiny')continue;
+   const deck=event.kind==='chance'?CHANCE:DESTINY;
+   const card=deck.find(candidate=>candidate.id===event.cardId)||nextCard(g,event.kind,deck);
+   drawCard(g,card);
+  }
+  g.queue.length=0;
+  g.permit=null;
+  if(g.questionState)g.questionState.active=null;
+  g.phase='end';
+  log(g,'使用救援返回擲骰：卡牌照常結算；未完成的問答、小遊戲與購地資格不給獎勵。');
+ }
+ if(g.phase==='end')endTurn(g);
+ return {fromPhase,movedSteps,skippedEvents,nextPhase:g.phase};
 }
 export function restore(raw){
  try{

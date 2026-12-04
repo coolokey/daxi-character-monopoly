@@ -15,7 +15,7 @@ import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
 import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
@@ -44,9 +44,9 @@ function getStored(key){try{return localStorage.getItem(key);}catch{return null;
 function putStored(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.45,musicVolume:.4,current:0};
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
-let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
+let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,rescueBusy=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
-let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceBoardResumed=false,raceRewardSynced=false,marbleView=null,minigameHost=null,minigameLoading=false;
+let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceBoardResumed=false,raceRewardSynced=false,rescueAfterRace=false,marbleView=null,minigameHost=null,minigameLoading=false;
 let practiceView=null,practiceLoading=false,practiceRaceTimer=null;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
@@ -87,7 +87,8 @@ function isMyBattleTurn(){
  return uid?game.players[game.current]?.userId===uid:true;
 }
 function stopBattleSession(){
- raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceBoardResumed=false;raceRewardSynced=false;marbleView?.dispose();marbleView=null;minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
+ rescueBusy=false;
+ raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceBoardResumed=false;raceRewardSynced=false;rescueAfterRace=false;marbleView?.dispose();marbleView=null;minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
  activeBattleSub?.unsubscribe?.();
  activeBattleSub=null;
  clearInterval(battleTimerHandle);
@@ -162,7 +163,7 @@ function handleRaceState(room,remotePlayers=null){
  if(!game||game.mode!=='battle-realtime'||!state)return;
  if(room.endsAt)game.endsAt=room.endsAt;
  scene?.setRaceTile(state.status==='ready'?state.tile:null);
- if(state.status==='ready'){raceRewardSynced=false;raceBoardResumed=false;renderMinimap(game);return;}
+ if(state.status==='ready'){raceRewardSynced=false;raceBoardResumed=false;rescueAfterRace=false;renderMinimap(game);return;}
  if(state.status==='finished'){
   raceQuestionId=null;
   if(remotePlayers&&!raceRewardSynced){
@@ -177,6 +178,13 @@ function handleRaceState(room,remotePlayers=null){
   raceRewardSynced=false;
  }
  if(!['running','finished'].includes(state.status))return;
+ if(state.status==='finished'&&rescueAfterRace){
+  if(!raceRewardSynced)return;
+  rescueAfterRace=false;raceDismissed=true;
+  raceView?.dispose();raceView=null;
+  void rescueGame();
+  return;
+ }
  if(raceDismissed){if(state.status==='finished')resumeBoardAfterRace();return;}
  if(!raceView){
   if(minigameHost){minigameHost.dispose();minigameHost=null;settings.presentationActive=false;}
@@ -247,9 +255,10 @@ function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=
  modal.classList.remove('home-dialog');
  modal.classList.remove('event-reveal','event-lucky','event-challenge');
  if(variant){if(!settings.reduced){void modal.offsetWidth;modal.classList.add('event-reveal');}modal.classList.add(variant);}
- lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${boardPeek?'<button type="button" id="board-peek-btn" class="board-peek-btn">先看棋盤</button>':close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
+ lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span><div class="modal-top-actions">${boardPeek?'<button type="button" id="board-peek-btn" class="board-peek-btn">先看棋盤</button>':''}${game&&game.phase!=='finished'?'<button type="button" id="modal-rescue-btn">🛟 救援回擲骰</button>':''}${close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div></div><h2 id="modal-title">${title}</h2>${body}</div>`;
  if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=closeModalOrHome;
  if($('board-peek-btn'))$('board-peek-btn').onclick=()=>{lockedModal=false;modal.close();notify('已回棋盤；按右下角按鈕可接續這一格。');};
+ if($('modal-rescue-btn'))$('modal-rescue-btn').onclick=rescueGame;
 }
 function setJourneyOpen(open){$('journey-drawer').hidden=!open;$('journey-btn').setAttribute('aria-expanded',String(open));}
 function syncHudActions(){
@@ -291,7 +300,7 @@ function updateFallback(){
 }
 function render(){
  if(game)queueScene();
- const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);document.body.classList.toggle('local-turn',!!game&&!game.mode&&game.players.length>=2);syncHudActions();renderMinimap(view);
+ const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);document.body.classList.toggle('local-turn',!!game&&!game.mode&&game.players.length>=2);$('rescue-btn').hidden=!game||game.phase==='finished';$('rescue-btn').textContent=cachedBattleRoom?.raceState?.status==='running'?'🛟 救援回棋盤':'🛟 救援回擲骰';syncHudActions();renderMinimap(view);
  $('turn-number').textContent=!game?'邀請夥伴，一起出發':game.mode==='practice'?`🎓 單機練習 · 第 ${game.turn} 回合`:game.mode==='battle-realtime'?`⚡ 同步搶地・第 ${game.turn} 步`:game.mode==='battle-turn'?`🌐 輪流對戰・第 ${Math.ceil(game.turn/game.players.length)}/${game.maxTurns} 輪`:`第 ${game.turn} 回合`;
  $('phase-label').textContent=!game?'練習 / 對戰 / 共玩':game.ranked===false?'不計入排行榜':({roll:'準備擲骰',moving:'沿路線前進',branch:'選擇前進路線',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]);
  $('active-player').style.setProperty('--turn-color',heroFor(view.current).color);
@@ -516,6 +525,64 @@ async function takeTurn(){
  }
  if(game.phase!=='roll')return;
  const token=runId;roll(game);await presentRollAndMove(token);
+}
+async function rescueGame(){
+ if(!game||rescueBusy)return;
+ rescueBusy=true;
+ try{
+  lockedModal=false;if(modal.open)modal.close();setJourneyOpen(false);
+  if(game.mode==='battle-realtime'&&cachedBattleRoom?.raceState?.status==='running'){
+   rescueAfterRace=true;raceDismissed=true;
+   raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;
+   render();notify('已回棋盤；全員障礙賽結束後會自動救援到擲骰。可按右下角返回賽場。');
+   return;
+  }
+  if(game.mode==='battle-turn'&&!isMyBattleTurn()){
+   render();notify(`目前輪到 ${game.players[game.current].name}，請等待交棒。`);return;
+  }
+  if(game.mode==='battle-realtime'&&cachedBattleRoom?.raceState?.status==='finished'&&!raceRewardSynced){
+   const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
+   if(!latest){notify('賽事獎勵仍在同步，請稍後再按救援。');return;}
+   cachedBattleRoom=latest.room;
+   latest.players.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp)lp.coins=rp.coins;});
+   raceRewardSynced=true;
+  }
+  runId++;animating=false;diceStage.cancel();settings.presentationActive=false;
+  marbleView?.dispose();marbleView=null;
+  minigameHost?.dispose();minigameHost=null;
+  raceView?.dispose();raceView=null;raceQuestionId=null;raceDismissed=true;
+  const oldTurn=game.turn,oldCurrent=game.current;
+  const result=recoverInterruptedTurn(game);
+  if(game.mode==='battle-turn'&&game.turn!==oldTurn&&game.phase==='roll'){
+   const next=await advanceBattleTurn(game.roomCode,cachedBattleRoom?.turnNumber||oldTurn,game.current,{text:'🛟 使用救援交棒'});
+   if(!next?.ok){
+    const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
+    if(latest){
+     cachedBattleRoom=latest.room;
+     game.turn=latest.room.turnNumber||oldTurn;
+     game.current=Math.max(0,Math.min(latest.room.currentTurnIndex||0,game.players.length-1));
+     game.phase='roll';
+    }else{
+     game.turn=oldTurn;game.current=oldCurrent;game.phase='end';
+     notify('棋盤已恢復，但網路交棒失敗；請稍後按「換下一位」重試。');
+    }
+   }
+  }
+  if(game.mode==='battle-realtime'&&cachedBattleRoom?.raceState?.status==='ready'&&game.players[game.current].position===cachedBattleRoom.raceState.tile){
+   await syncLocalBattlePlayer();
+   const started=await startBattleRace(game.roomCode).catch(()=>null);
+   if(started?.ok){
+    raceDismissed=false;
+    const fresh=await getBattleRoomState(game.roomCode).catch(()=>null);
+    if(fresh){cachedBattleRoom=fresh.room;handleRaceState(fresh.room,fresh.players);}
+   }
+  }
+  save();render();
+  if(game.phase==='finished')isBattleMode()?showBattleResultsModal():showConclusion();
+  else if(cachedBattleRoom?.raceState?.status==='running')notify('已回到全員障礙賽；賽事結束後即可擲骰。');
+  else if(game.phase==='roll')notify(result.fromPhase==='roll'?'已回到棋盤，可以擲骰。':'救援完成：這格未完成的獎勵已放棄，現在可以擲骰。');
+ }catch(error){notify(`救援未完成：${error?.message||'請重新載入遊戲'}`);}
+ finally{rescueBusy=false;}
 }
 async function continueMove(token){
  animating=true;render();
@@ -1384,6 +1451,7 @@ function showBattleResultsModal(){
 }
 
 $('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(game&&!animating)showLand(ROUTE[game.players[game.current].position].roomId);};
+$('rescue-btn').onclick=rescueGame;
 $('account-btn').onclick=()=>showAccountModal('pin');
 $('blitz-btn').onclick=()=>showDailyBlitzModal();
 $('rank-btn').onclick=()=>showLeaderboardModal('class');

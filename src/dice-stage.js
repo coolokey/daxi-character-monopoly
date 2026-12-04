@@ -73,6 +73,7 @@ export function createDiceStage(){
     const tick=now=>{if(current!==session)return;start??=now;const elapsed=now-start,progress=duration===0?1:Math.min(1,elapsed/duration);try{if(!reduced&&landedAt===null)paint(values,progress);}catch{renderer?.dispose();renderer=null;failedWebgl=true;canvas.hidden=true;root.classList.add('dice-stage-no-webgl');}if(progress===1&&landedAt===null){reveal(values,onLand);landedAt=performance.now();}if(landedAt!==null&&performance.now()-landedAt>=hold){finish();return;}session.frame=requestAnimationFrame(tick);};session.frame=requestAnimationFrame(tick);
    });
   },
+  cancel(){finish();},
   dispose(){if(disposed)return;disposed=true;finish();resizeObserver?.disconnect();root.removeEventListener('wheel',intercept);root.removeEventListener('contextmenu',intercept);for(const resource of resources)resource.dispose();resources.clear();renderer?.dispose();root.remove();models=[];shadows=[];}
  };
 }

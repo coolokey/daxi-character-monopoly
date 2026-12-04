@@ -1,10 +1,24 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { EVENTS } from '../src/content.js';
 
 const url = process.env.QA_URL || 'http://127.0.0.1:5183/';
 const ids = ['k13', 'b05', 'k08', 'b23', 'b08', 'b20', 'b21', 'b02'];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
+
+function solveMathPrompt(prompt) {
+  const match = prompt.match(/(\d+)\s*([×＋－])\s*(\d+)/);
+  if (!match) throw new Error(`練習障礙賽未顯示數學題：${prompt}`);
+  const left = Number(match[1]), right = Number(match[3]);
+  return match[2] === '×' ? left * right : match[2] === '＋' ? left + right : left - right;
+}
+
+async function answerMath(page, promptSelector, choiceSelector) {
+  const answer = solveMathPrompt(await page.locator(promptSelector).innerText());
+  const choices = await page.locator(choiceSelector).allInnerTexts();
+  const index = choices.findIndex(text => Number(text.replace(/^\d+\s*/, '')) === answer);
+  if (index < 0) throw new Error(`數學題缺少正確答案：${answer}`);
+  await page.locator(choiceSelector).nth(index).click();
+}
 
 try {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
@@ -29,6 +43,10 @@ try {
       await page.locator(`[data-practice-game="${id}"]`).click();
       const overlay = id === 'b02' ? '#race-overlay' : id === 'k13' ? '#marble-overlay' : '#minigame-host';
       await page.locator(overlay).waitFor();
+      if (id !== 'b02') {
+        const prompt = id === 'k13' ? '.marble-card h3' : '.mg-card h3';
+        solveMathPrompt(await page.locator(prompt).innerText());
+      }
       if (process.env.QA_CAPTURE && id === 'b02') await page.screenshot({ path: `${process.env.QA_CAPTURE}/race-${viewport.width}.png` });
       await page.locator('#practice-exit').click();
       await page.locator('#start-practice-btn').waitFor();
@@ -42,6 +60,7 @@ try {
     await page.locator('#practice-exit').click();
 
     await page.locator('[data-practice-game="b08"]').click();
+    await answerMath(page, '.mg-card h3', '[data-mg-q]');
     await page.locator('#mg-quick-btn').click();
     await page.locator('#mg-collect-btn').waitFor();
     if (!/練習分；不加入對戰/.test(await page.locator('.mg-prize-text').innerText())) throw new Error('攤位練習結算誤顯示正式獎勵');
@@ -49,6 +68,7 @@ try {
     await page.locator('#start-practice-btn').waitFor();
 
     await page.locator('[data-practice-game="k13"]').click();
+    await answerMath(page, '.marble-card h3', '[data-marble-q]');
     await page.locator('#marble-launch-btn').click();
     await page.locator('#marble-collect-btn').waitFor();
     if (!/練習分；不加入對戰/.test(await page.locator('.marble-prize-text').innerText())) throw new Error('彈珠練習結算誤顯示正式獎勵');
@@ -57,12 +77,12 @@ try {
 
     await page.locator('[data-practice-game="b02"]').click();
     for (let i = 0; i < 5; i++) {
-      const prompt = await page.locator('#race-prompt').innerText();
-      const question = Object.values(EVENTS).flat().find(item => item.action === prompt);
-      if (!question) throw new Error(`練習障礙賽題目不在現有校園題目：${prompt}`);
-      const answer = question.options.findIndex(option => option.good);
-      await page.locator(`[data-race-choice="${answer}"]`).click();
-      await page.waitForFunction(previous => document.querySelector('#race-prompt')?.textContent !== previous, prompt);
+      const questionId = await page.locator('#race-prompt').getAttribute('data-question-id');
+      await answerMath(page, '#race-prompt', '[data-race-choice]');
+      await page.waitForFunction(previous => {
+        const prompt = document.querySelector('#race-prompt');
+        return prompt?.textContent?.includes('頒獎時間') || prompt?.dataset.questionId !== previous;
+      }, questionId);
     }
     await page.locator('.race-return').waitFor();
     if (!/不加入對戰金幣或排行榜/.test(await page.locator('#race-feedback').innerText())) throw new Error('障礙賽練習結算誤顯示正式獎勵');

@@ -17,7 +17,7 @@ import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.j
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
 import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,endTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
-import {EVENTS,CHANCE,DESTINY,REFLECTIONS} from './content.js';
+import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {speakHero,stopHeroVoice,syncHeroVoiceVolume} from './voices.js';
 import {createRaceView} from './race-ui.js';
@@ -26,6 +26,7 @@ import {createMarbleView} from './marble-ui.js';
 import {MARBLE_BOOTH_TILES} from './marble-physics.js';
 import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
 import {PRACTICE_GAMES} from './minigames/practice-catalog.js';
+import {createMathQuestion} from './minigames/math-question.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -45,7 +46,7 @@ let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)')
 try{const old=JSON.parse(getStored('daxi-settings')||'null');if(old&&typeof old.muted==='boolean'&&typeof old.reduced==='boolean')settings={...settings,muted:old.muted,reduced:old.reduced,volume:Math.max(0,Math.min(1,Number.isFinite(Number(old.volume))?Number(old.volume):.45)),musicVolume:Math.max(0,Math.min(1,Number.isFinite(Number(old.musicVolume))?Number(old.musicVolume):.4)),current:0};}catch{}
 let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=false,loadingModal=false,runId=0,lockedModal=false,toastTimer,speechTimer,speechHideTimer,cloudSaveInfo=null;
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
-let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceRewardSynced=false,marbleView=null,minigameHost=null,minigameLoading=false;
+let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceBoardResumed=false,raceRewardSynced=false,marbleView=null,minigameHost=null,minigameLoading=false;
 let practiceView=null,practiceLoading=false,practiceRaceTimer=null;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
@@ -86,7 +87,7 @@ function isMyBattleTurn(){
  return uid?game.players[game.current]?.userId===uid:true;
 }
 function stopBattleSession(){
- raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceRewardSynced=false;marbleView?.dispose();marbleView=null;minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
+ raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceBoardResumed=false;raceRewardSynced=false;marbleView?.dispose();marbleView=null;minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
  activeBattleSub?.unsubscribe?.();
  activeBattleSub=null;
  clearInterval(battleTimerHandle);
@@ -148,12 +149,20 @@ async function submitRaceAnswer(questionId,choice){
   if(!result.finished){raceQuestionLoading=true;await new Promise(resolve=>setTimeout(resolve,2100));raceQuestionLoading=false;await loadRaceQuestion();}
  }catch(error){raceQuestionId=null;raceView?.feedback(error.message);await loadRaceQuestion();}
 }
+function resumeBoardAfterRace(){
+ if(!game||raceBoardResumed)return;
+ raceBoardResumed=true;
+ if(game.phase==='moving')void continueMove(runId);
+ else if(game.phase==='branch')presentBranchChoice();
+ else if(game.phase==='event'||game.phase==='room')presentEvent();
+ else render();
+}
 function handleRaceState(room,remotePlayers=null){
  const state=room?.raceState;
  if(!game||game.mode!=='battle-realtime'||!state)return;
  if(room.endsAt)game.endsAt=room.endsAt;
  scene?.setRaceTile(state.status==='ready'?state.tile:null);
- if(state.status==='ready'){raceRewardSynced=false;renderMinimap(game);return;}
+ if(state.status==='ready'){raceRewardSynced=false;raceBoardResumed=false;renderMinimap(game);return;}
  if(state.status==='finished'){
   raceQuestionId=null;
   if(remotePlayers&&!raceRewardSynced){
@@ -167,7 +176,8 @@ function handleRaceState(room,remotePlayers=null){
  }else{
   raceRewardSynced=false;
  }
- if(!['running','finished'].includes(state.status)||raceDismissed)return;
+ if(!['running','finished'].includes(state.status))return;
+ if(raceDismissed){if(state.status==='finished')resumeBoardAfterRace();return;}
  if(!raceView){
   if(minigameHost){minigameHost.dispose();minigameHost=null;settings.presentationActive=false;}
   if(marbleView){marbleView.dispose();marbleView=null;settings.presentationActive=false;}
@@ -178,11 +188,11 @@ function handleRaceState(room,remotePlayers=null){
   });
   raceView=createRaceView(roster,getProfile()?.userId,submitRaceAnswer,()=>{
    raceDismissed=true;raceView?.dispose();raceView=null;
-   if(game?.phase==='moving')void continueMove(runId);
-   else if(game?.phase==='branch')presentBranchChoice();
-   else if(game?.phase==='event'||game?.phase==='room')presentEvent();
-   else render();
-  },settings.reduced);
+   resumeBoardAfterRace();
+  },settings.reduced,false,()=>{
+   raceDismissed=true;raceQuestionId=null;raceView?.dispose();raceView=null;
+   render();notify('全員障礙賽仍在進行；按右下角「返回障礙賽」可繼續答題。');
+  });
  }
  raceView.update(state);
  if(state.status==='running'){
@@ -232,13 +242,14 @@ function closeModalOrHome(){
  if(!game)setup();
  else modal.close();
 }
-function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true,variant=null}={}){
+function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true,variant=null,boardPeek=false}={}){
  setJourneyOpen(false);
  modal.classList.remove('home-dialog');
  modal.classList.remove('event-reveal','event-lucky','event-challenge');
  if(variant){if(!settings.reduced){void modal.offsetWidth;modal.classList.add('event-reveal');}modal.classList.add(variant);}
- lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
+ lockedModal=locked;$('modal-content').innerHTML=`<div class="modal-body"><div class="modal-top"><span class="eyebrow">${eyebrow}</span>${boardPeek?'<button type="button" id="board-peek-btn" class="board-peek-btn">先看棋盤</button>':close?'<button class="close-btn" id="close-modal" aria-label="關閉視窗">×</button>':''}</div><h2 id="modal-title">${title}</h2>${body}</div>`;
  if(!modal.open)modal.showModal();if($('close-modal'))$('close-modal').onclick=closeModalOrHome;
+ if($('board-peek-btn'))$('board-peek-btn').onclick=()=>{lockedModal=false;modal.close();notify('已回棋盤；按右下角按鈕可接續這一格。');};
 }
 function setJourneyOpen(open){$('journey-drawer').hidden=!open;$('journey-btn').setAttribute('aria-expanded',String(open));}
 function syncHudActions(){
@@ -288,6 +299,7 @@ function render(){
  $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:tile.junction?JUNCTION_MAP[tile.junction].name:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  const canAct=!game||(game.mode!=='battle-turn'||isMyBattleTurn());
+ const raceAway=Boolean(game?.mode==='battle-realtime'&&raceDismissed&&cachedBattleRoom?.raceState?.status==='running');
  document.querySelectorAll('[data-dice-count]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.diceCount)===view.diceCount);b.setAttribute('aria-pressed',String(Number(b.dataset.diceCount)===view.diceCount));b.disabled=animating||!canAct||!!game&&game.phase!=='roll';});
  $('bag-count').textContent=`${p.items?.length||0}／${MAX_BAG_SIZE}`;
  const lmCount=p.landmarkCards?.length||0;
@@ -295,9 +307,9 @@ function render(){
  $('lm-badge').textContent=`🏛️ ${lmCount}`;
  $('bag-btn').disabled=!game||!canAct||animating||game.phase==='moving'||game.phase==='branch'||game.phase==='finished';
  $('bag-btn').classList.toggle('has-buff',Boolean(game&&(p.effects?.shield||p.effects?.doubleReward)));
- $('roll-label').textContent=!game?'開始冒險':!canAct?'等待對手':game.phase==='end'&&game.mode==='battle-realtime'?'再擲一輪':({roll:'擲骰出發',moving:'正在走格',branch:'選擇分岔路線',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
- $('roll-hint').textContent=!game?'練習 / 多人對戰 / 同機共玩':!canAct?`輪到 ${p.name}（${heroFor(view.current).name}）`:({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,branch:`剩餘 ${game.remaining} 格・請選方向`,event:'完成互動，再交棒給夥伴',room:'答對後，可以購買這一格',end:game.mode==='battle-realtime'?'可先購地或直接繼續擲骰':'可先購地或布置，再換人',finished:'對戰已結算'}[game.phase]);
- $('roll-btn').disabled=animating||game?.phase==='moving'||!canAct;$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
+ $('roll-label').textContent=raceAway?'返回障礙賽':!game?'開始冒險':!canAct?'等待對手':game.phase==='end'&&game.mode==='battle-realtime'?'再擲一輪':({roll:'擲骰出發',moving:'正在走格',branch:'選擇分岔路線',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
+ $('roll-hint').textContent=raceAway?'全員競速中・先完成跑道再擲骰':!game?'練習 / 多人對戰 / 同機共玩':!canAct?`輪到 ${p.name}（${heroFor(view.current).name}）`:({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,branch:`剩餘 ${game.remaining} 格・請選方向`,event:game.mode==='battle-realtime'?'先完成這格互動，再繼續擲骰':'完成互動，再交棒給夥伴',room:game.mode==='battle-realtime'?'答題後可購地，再繼續擲骰':'答對後，可以購買這一格',end:game.mode==='battle-realtime'?'可先購地或直接繼續擲骰':'可先購地或布置，再換人',finished:'對戰已結算'}[game.phase]);
+ $('roll-btn').disabled=animating||game?.phase==='moving'&&!raceAway||!canAct;$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
  const canBuild=canAct&&game?.phase==='end'&&room&&(canBuy(game,room.id)||game.properties[room.id]?.owner===game.current);$('build-btn').hidden=!canBuild;$('build-btn').disabled=false;$('build-btn').textContent=canBuild?(game.properties[room.id]?'布置我的教室土地':`${room.price} 金幣 · 購買這格土地`):'';
  const built=Object.keys(view.properties).length;$('shared-count').textContent=`${built}／95`;$('shared-meter').style.width=`${built/95*100}%`;
  $('recent-log').innerHTML=game?.history.length?game.history.slice(-3).reverse().map(h=>`<p>${esc(h.text)}</p>`).join(''):'<p>選一顆或兩顆骰子，開始一場有笑有暖的校園旅程。</p><p>經過每棟校舍，最後完整繞行操場。</p>';
@@ -393,11 +405,16 @@ function startPracticeRace(hero){
  const playerId='practice-player',rivalId='practice-rival';
  const players=[{userId:playerId,nickname:'練習玩家',heroId:hero.id},{userId:rivalId,nickname:'練習對手',heroId:'track-sprinter'}];
  const progress={[playerId]:{step:0},[rivalId]:{step:0}};
- const questions=Object.values(EVENTS).flat().filter(item=>Array.isArray(item.options)&&item.options.some(option=>option.good));
- let cursor=randomInt(questions.length),activeQuestion=null;
+ let cursor=0,activeQuestion=null;
+ const recentPrompts=[];
  const showQuestion=()=>{
   if(!practiceView)return;
-  activeQuestion=questions[cursor++%questions.length];
+  for(let attempt=0;attempt<12;attempt++){
+   activeQuestion=createMathQuestion();
+   if(!recentPrompts.includes(activeQuestion.action))break;
+  }
+  recentPrompts.push(activeQuestion.action);if(recentPrompts.length>20)recentPrompts.shift();
+  activeQuestion.id=`practice-math-${++cursor}`;
   practiceView.showQuestion({id:activeQuestion.id,prompt:activeQuestion.action,choices:activeQuestion.options.map(option=>option.text)});
  };
  practiceView=createRaceView(players,playerId,(questionId,choice)=>{
@@ -429,8 +446,8 @@ async function launchPracticeMinigame(id){
   }
   modal.close();settings.presentationActive=true;play('click',settings);
   if(id==='b02')startPracticeRace(hero);
-  else if(id==='k13')practiceView=createMarbleView({playerName:'練習玩家',hero,question:null,reducedMotion:settings.reduced,practiceMode:true,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
-  else practiceView=booth.mountBoothMinigame({adapter:booth.adapter,playerName:'練習玩家',hero,question:null,practiceMode:true,seed:Date.now()>>>0,reducedMotion:settings.reduced,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
+  else if(id==='k13')practiceView=createMarbleView({playerName:'練習玩家',hero,question:createMathQuestion(),reducedMotion:settings.reduced,practiceMode:true,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
+  else practiceView=booth.mountBoothMinigame({adapter:booth.adapter,playerName:'練習玩家',hero,question:createMathQuestion(),practiceMode:true,seed:Date.now()>>>0,reducedMotion:settings.reduced,onSound:cue=>play(resolveSfxCue(cue),settings),onComplete:leavePracticeMinigame,onExit:leavePracticeMinigame});
  }catch(err){
   clearTimeout(practiceRaceTimer);practiceRaceTimer=null;
   practiceView?.dispose?.();practiceView=null;settings.presentationActive=false;
@@ -454,7 +471,10 @@ async function presentRollAndMove(token,labelPrefix='',cue='roll'){
 }
 async function takeTurn(){
  if(!game){setup();return;}if(animating)return;
- if(cachedBattleRoom?.raceState?.status==='running')return;
+ if(cachedBattleRoom?.raceState?.status==='running'){
+  if(raceDismissed){raceDismissed=false;handleRaceState(cachedBattleRoom);}
+  return;
+ }
  if(game.mode==='battle-turn'&&!isMyBattleTurn()){notify(`目前輪到 ${game.players[game.current].name} 操作，請稍候！`);return;}
  if(game.phase==='finished'){if(isBattleMode())showBattleResultsModal();else showConclusion();return;}
  if(game.phase==='branch'){presentBranchChoice();return;}
@@ -549,7 +569,7 @@ function presentBranchChoice(){
  const j=JUNCTION_MAP[game.pendingJunction],avail=getAvailableBranches(game);
  if(!j||!avail.length)return;
  play('card',settings);
- panel(`🔀 ${j.name}`,`<span class="intro-badge">剩餘 ${game.remaining} 步・先選擇想走的路線</span><p class="story">這是你第一次來到<b>${esc(j.name)}</b>！先選擇想前往探索的支線；等繞完一圈回到這裡時，系統會自動帶你走另一條沒走過的路，這樣每棟建築跟設施都能完整走透透！</p><div class="branch-choices">${avail.map(b=>`<button type="button" class="branch-card" data-branch="${esc(b.id)}"><b>${esc(b.label)}</b><small>${esc(b.subtitle)}</small><span class="branch-cta">選這條先出發 →</span></button>`).join('')}</div>`,{eyebrow:`${game.players[game.current].name} 來到校園分岔口`,locked:true,close:false});
+ panel(`🔀 ${j.name}`,`<span class="intro-badge">剩餘 ${game.remaining} 步・先選擇想走的路線</span><p class="story">這是你第一次來到<b>${esc(j.name)}</b>！先選擇想前往探索的支線；等繞完一圈回到這裡時，系統會自動帶你走另一條沒走過的路，這樣每棟建築跟設施都能完整走透透！</p><div class="branch-choices">${avail.map(b=>`<button type="button" class="branch-card" data-branch="${esc(b.id)}"><b>${esc(b.label)}</b><small>${esc(b.subtitle)}</small><span class="branch-cta">選這條先出發 →</span></button>`).join('')}</div>`,{eyebrow:`${game.players[game.current].name} 來到校園分岔口`,locked:true,close:false,boardPeek:true});
  document.querySelectorAll('[data-branch]').forEach(btn=>btn.onclick=()=>{
   try{
    const branch=chooseBranch(game,btn.dataset.branch);
@@ -567,7 +587,7 @@ function presentEvent(){
  if(e.kind==='minigame'){presentMinigameEvent(e);return;}
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
- panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge'});
+ panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
  let solved=false,hadWrong=false,choicesList=[];
  const renderAssist=()=>{
   const p=game.players[game.current],box=$('item-assist');if(!box)return;
@@ -628,7 +648,7 @@ function presentEvent(){
 function presentMarbleEvent(e){
  if(!game||marbleView||minigameHost)return;
  const p=game.players[game.current],hero=HEROES.find(h=>h.id===p.heroId)||HEROES[0];
- const question=drawZoneQuestion(game,{...e,kind:'quest',eventIndex:(gTurnOrZero()+p.id)%2});
+ const question=createMathQuestion();
  settings.presentationActive=true;
  save();
  marbleView=createMarbleView({
@@ -651,9 +671,13 @@ function presentMarbleEvent(e){
    }else{
     notify(`🎉 彈珠競速獲得 ＋${res.coins} 金幣！`);
    }
-   if(result.shielded)void recordBoardActivityRanked({pointsDelta:10,solvedQuestionId:question?.id,firstTryCorrect:true,unlockedLandmarks:p.unlockedLandmarks});
+   if(result.shielded)void recordBoardActivityRanked({pointsDelta:10,firstTryCorrect:true,unlockedLandmarks:p.unlockedLandmarks});
    lockedModal=false;if(modal.open)modal.close();
    if(game.phase==='event')presentEvent();
+  },
+  onExit:()=>{
+   marbleView?.dispose();marbleView=null;settings.presentationActive=false;
+   render();notify('已回棋盤；按右下角「繼續事件」可重新挑戰彈珠。');
   },
  });
 }
@@ -676,7 +700,7 @@ async function presentMinigameEvent(e){
   return;
  }
  const p=game.players[game.current],hero=HEROES.find(h=>h.id===p.heroId)||HEROES[0];
- const question=drawZoneQuestion(game,{...e,kind:'quest',eventIndex:(gTurnOrZero()+p.id)%2});
+ const question=createMathQuestion();
  settings.presentationActive=true;
  save();
  minigameHost=mountBoothMinigame({
@@ -715,9 +739,13 @@ async function presentMinigameEvent(e){
    }else{
     notify(`🎉 ${adapter.title} 獲得 ＋${res.coins} 金幣！`);
    }
-   if(result.solvedQuestionId)void recordBoardActivityRanked({pointsDelta:10,solvedQuestionId:result.solvedQuestionId,firstTryCorrect:Boolean(result.firstTryCorrect),unlockedLandmarks:p.unlockedLandmarks});
+   if(result.firstTryCorrect)void recordBoardActivityRanked({pointsDelta:10,firstTryCorrect:true,unlockedLandmarks:p.unlockedLandmarks});
    lockedModal=false;if(modal.open)modal.close();
    if(game.phase==='event')presentEvent();
+  },
+  onExit:()=>{
+   minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
+   render();notify('已回棋盤；按右下角「繼續事件」可重新挑戰攤位。');
   },
  });
  }catch(err){
@@ -732,7 +760,7 @@ function presentCard(e){
  const cards=e.kind==='chance'?CHANCE:DESTINY;let card=cards.find(c=>c.id===e.cardId);if(!card){card=nextCard(game,e.kind,cards);e.cardId=card.id;save();}
  const p=game.players[game.current],isChance=e.kind==='chance',hasShield=Boolean(p.effects?.shield),umbrellaIdx=p.items?.indexOf('umbrella')??-1;
  const shieldHtml=card.coins<0?(hasShield?'<p class="shield-note">☂️ 泡泡晴天傘生效中，將自動擋下這次扣幣！</p>':umbrellaIdx>=0?'<button id="card-use-umbrella" class="secondary" style="width:100%;margin-bottom:10px" type="button">☂️ 使用泡泡晴天傘擋下這次扣幣</button>':''):'';
- panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${card.bonusLandmark?'<p class="bonus-item-note">🏆 加碼贈送大溪金品獎地形卡 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false,variant:card.coins>=0?'event-lucky':'event-challenge'});
+ panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${card.bonusLandmark?'<p class="bonus-item-note">🏆 加碼贈送大溪金品獎地形卡 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false,variant:card.coins>=0?'event-lucky':'event-challenge',boardPeek:true});
  if($('card-use-umbrella'))$('card-use-umbrella').onclick=()=>{try{useItem(game,game.players[game.current].items.indexOf('umbrella'));save();render();play('upgrade',settings);say('special');presentCard(e);}catch(err){notify(err.message);}};
  $('accept-card').onclick=()=>{const res=drawCard(game,card);resolveEvent(game);play('click',settings);save();render();say(card.coins<0&&!res.shielded?'oops':(res.grantedLandmark||res.grantedItem||card.coins>=40?'special':'good'));if(res.grantedLandmark){const lm=LANDMARK_MAP[res.grantedLandmark];notify(`🏆 獲贈大溪金品獎地形卡 ${lm.icon} ${lm.cardName}！`);spawnFloatText(`🏆 ${lm.icon} ${lm.cardName}`,{tone:'landmark',reduced:settings.reduced});spawnParticles(16,{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});}else if(res.shielded){notify('☂️ 泡泡晴天傘擋下扣幣並獲 ＋15 禮貌紅利！');spawnFloatText('☂️ 護盾 ＋15 🪙',{tone:'shield',reduced:settings.reduced});pulseScreen('shield',{reduced:settings.reduced});}else if(res.grantedItem){const item=ITEM_MAP[res.grantedItem];notify(`🎁 驚喜寶箱送你 ${item.icon} ${item.name}！`);spawnFloatText(`🎁 ${item.icon} ${item.name}`,{tone:'gold',reduced:settings.reduced});}else if(res.overflowCoins>0)notify(`🎒 道具袋已滿，驚喜寶箱改贈 ${res.overflowCoins} 枚金幣！`);else if(res.coinsDelta>0)spawnFloatText(`＋${res.coinsDelta} 🪙`,{tone:'gold',reduced:settings.reduced});if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
 }

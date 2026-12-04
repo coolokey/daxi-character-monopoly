@@ -62,7 +62,7 @@ export function mountBoothMinigame({
         <small class="mg-eyebrow">${practiceMode ? '✦ 小遊戲練習場・成績不入帳' : esc(adapter.eyebrow || '✦ 大溪校慶嘉年華・探索攤位')}</small>
         <h2>${esc(adapter.title || '校園嘉年華小遊戲')}</h2>
       </div>
-      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : onExit ? '<button type="button" id="battle-return-board">先看棋盤</button>' : ''}
       <div class="mg-head-meta">
         <span id="mg-shield-pill" class="mg-shield-pill ${shielded ? 'is-active' : ''}">${shielded ? '🛡️ 金品護盾：已啟動（＋10 🪙）' : '🛡️ 金品護盾：未啟動'}</span>
         <strong class="mg-player-tag">${esc(playerName)}・${esc(hero.name)}</strong>
@@ -83,6 +83,7 @@ export function mountBoothMinigame({
   `;
   document.body.append(root);
   root.querySelector('#practice-exit')?.addEventListener('click', () => onExit?.());
+  root.querySelector('#battle-return-board')?.addEventListener('click', () => onExit?.());
 
   const stageEl = root.querySelector('#mg-stage-body');
   const infoEl = root.querySelector('#mg-info-col');
@@ -250,7 +251,7 @@ export function mountBoothMinigame({
       `).join('');
       actionEl.innerHTML = `
         <div class="mg-card">
-          <div class="mg-cap">1. 加碼校園情境題（答對開啟 🛡️ ${esc(adapter.shieldHint || '專屬物理護盾＋結算 ＋10 金幣')}）</div>
+          <div class="mg-cap">1. 數學快問快答（答對開啟 🛡️ ${esc(adapter.shieldHint || '專屬物理護盾＋結算 ＋10 金幣')}）</div>
           ${umbrellaBtnHtml}
           <h3>${esc(question.action || question.title)}</h3>
           <div class="mg-choices">${choices}</div>

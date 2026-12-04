@@ -24,7 +24,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
         <small class="race-eyebrow">${practiceMode ? '✦ 小遊戲練習場・成績不入帳' : '✦ 大溪校園嘉年華・全員搶答障礙賽'}</small>
         <h2>香蕉皮亂入！校慶搞笑障礙賽</h2>
       </div>
-      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : onExit ? '<button type="button" id="battle-return-board">先看棋盤</button>' : ''}
       <strong id="race-state-label">${practiceMode ? '答對前進 2 格・先衝線完成練習' : '答對前進 2 格・先衝線奪 60 金幣'}</strong>
     </header>
     <div class="race-stage">
@@ -37,7 +37,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
         <div id="race-standings" class="race-standings"></div>
       </div>
       <div class="race-question">
-        <h3 id="race-prompt">準備好回答品德情境題！</h3>
+        <h3 id="race-prompt">準備好挑戰數學快問快答！</h3>
         <div id="race-choices" class="race-choices"></div>
         <div id="race-feedback" class="race-feedback" role="status" aria-live="polite"></div>
       </div>
@@ -50,6 +50,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
   let currentQuestion = null;
   let finished = false;
   let feedbackTimer = null;
+  root.querySelector('#battle-return-board')?.addEventListener('click', () => finished ? onReturn?.() : onExit?.());
 
   root.querySelector('#race-choices').addEventListener('click', event => {
     const button = event.target.closest('[data-race-choice]');
@@ -80,6 +81,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
 
       if (state.status === 'finished' && !finished) {
         finished = true;
+        if (root.querySelector('#battle-return-board')) root.querySelector('#battle-return-board').textContent = '返回棋盤';
         currentQuestion = null;
         const winner = players.find(p => p.userId === state.winner);
         const award = myUserId === state.winner ? 60 : myUserId === state.runnerUp ? 30 : state.roster?.includes(myUserId) ? 20 : 0;
@@ -98,6 +100,7 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
       if (finished) return;
       currentQuestion = question;
       root.querySelector('#race-prompt').textContent = question.prompt;
+      root.querySelector('#race-prompt').dataset.questionId = String(question.id);
       root.querySelector('#race-choices').innerHTML = question.choices
         .map((choice, i) => `<button type="button" data-race-choice="${i}"><i>${i + 1}</i><span>${escapeHtml(choice)}</span></button>`)
         .join('');

@@ -51,7 +51,7 @@ export function createMarbleView({
         <small class="marble-eyebrow">✦ 大溪校慶夜市攤位・物理彈珠競速</small>
         <h2>K13｜校園彈珠競速台</h2>
       </div>
-      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : ''}
+      ${practiceMode ? '<button type="button" id="practice-exit">返回練習場</button>' : onExit ? '<button type="button" id="battle-return-board">先看棋盤</button>' : ''}
       <div class="marble-head-meta">
         <span id="marble-shield-badge" class="marble-shield-pill">🛡️ 金品護盾：未啟動</span>
         <strong class="marble-player-tag">${esc(playerName)}・${esc(hero.name)}</strong>
@@ -73,6 +73,7 @@ export function createMarbleView({
   `;
   document.body.append(root);
   root.querySelector('#practice-exit')?.addEventListener('click', () => onExit?.());
+  root.querySelector('#battle-return-board')?.addEventListener('click', () => onExit?.());
 
   let selectedGate = 2;
   let shielded = false;
@@ -151,7 +152,7 @@ export function createMarbleView({
       `).join('');
       col.innerHTML = `
         <div class="marble-card">
-          <div class="marble-cap">2. 加碼校園情境題（答對開啟 🛡️ 金品護盾：免疫膠水＋落洞 ＋10 金幣）</div>
+          <div class="marble-cap">2. 數學快問快答（答對開啟 🛡️ 金品護盾：免疫膠水＋落洞 ＋10 金幣）</div>
           <h3>${esc(question.action || question.title)}</h3>
           <div class="marble-choices">${choices}</div>
         </div>

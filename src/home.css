@@ -706,11 +706,20 @@ dialog.home-dialog::backdrop {
 .home-practice-arcade > p { margin: 10px 2px 0 !important; color: #746a55 !important; font-size: 10px !important; line-height: 1.5 !important; }
 
 #practice-exit { position: absolute; top: 10px; right: 12px; z-index: 5; padding: 9px 13px; border: 2px solid #fff6bc; border-radius: 999px; background: #fffaf0; color: #173e72; font-size: 12px; font-weight: 900; box-shadow: 0 3px 0 #0b2b4b66; cursor: pointer; }
+#battle-return-board { position: absolute; top: 10px; right: 12px; z-index: 5; padding: 9px 13px; border: 2px solid #fff6bc; border-radius: 999px; background: #fffaf0; color: #173e72; font-size: 12px; font-weight: 900; box-shadow: 0 3px 0 #0b2b4b66; cursor: pointer; }
 #practice-exit:hover { background: #ffdf83; }
 #practice-exit:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#battle-return-board:hover { background: #ffdf83; }
+#battle-return-board:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.board-peek-btn { margin-left: auto; padding: 8px 12px; border: 2px solid #b8ddec; border-radius: 999px; background: #e7f8fb; color: #194d75; font-size: 12px; font-weight: 900; white-space: nowrap; cursor: pointer; }
+.board-peek-btn:hover { background: #d2f1f7; }
+.board-peek-btn:focus-visible { outline: 3px solid #194d75; outline-offset: 2px; }
 #race-overlay:has(#practice-exit) .race-head,
+#race-overlay:has(#battle-return-board) .race-head,
 #marble-overlay:has(#practice-exit) .marble-head,
-#minigame-host:has(#practice-exit) .mg-head { padding-right: 155px; }
+#minigame-host:has(#practice-exit) .mg-head,
+#marble-overlay:has(#battle-return-board) .marble-head,
+#minigame-host:has(#battle-return-board) .mg-head { padding-right: 155px; }
 
 @media (max-width: 600px) {
   .home-menu-heading button { padding: 6px 7px; font-size: 9px; }
@@ -723,7 +732,12 @@ dialog.home-dialog::backdrop {
   .home-practice-copy b { font-size: 10px; }
   .home-practice-copy small, .home-practice-arrow { display: none; }
   #practice-exit { top: 7px; right: 8px; padding: 7px 9px; font-size: 10px; }
+  #battle-return-board { top: 7px; right: 8px; padding: 7px 9px; font-size: 10px; }
+  .board-peek-btn { padding: 6px 8px; font-size: 10px; }
   #race-overlay:has(#practice-exit) .race-head,
+  #race-overlay:has(#battle-return-board) .race-head,
   #marble-overlay:has(#practice-exit) .marble-head,
-  #minigame-host:has(#practice-exit) .mg-head { padding-right: 110px; }
+  #minigame-host:has(#practice-exit) .mg-head,
+  #marble-overlay:has(#battle-return-board) .marble-head,
+  #minigame-host:has(#battle-return-board) .mg-head { padding-right: 110px; }
 }

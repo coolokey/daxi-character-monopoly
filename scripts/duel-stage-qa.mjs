@@ -26,6 +26,9 @@ try {
     await expect.poll(() => page.locator('.duel-fighter img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true);
     const scene = await page.locator('.duel-arena').evaluate(element => getComputedStyle(element).backgroundImage);
     if (!scene.includes('daxi-gate')) throw new Error('對決舞台並非校門口');
+    const sceneUrl = scene.match(/url\("?([^"\)]+)/)?.[1];
+    const sceneStatus = await page.evaluate(url => fetch(url).then(response => response.status), sceneUrl);
+    if (sceneStatus !== 200) throw new Error(`校門口背景圖片載入失敗：${sceneStatus}`);
     await page.evaluate(() => {
       const { state, view } = window.__duelQa;
       state.eventSeq = 1;

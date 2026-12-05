@@ -5,3 +5,51 @@
 .duel-choices-group>b{display:block;margin:0 0 8px;color:#315f91}.duel-local-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.duel-local-choices .duel-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.duel-local-choices .duel-choices-group{border:1px solid #d0e3f2;border-radius:14px;padding:10px}@media(max-width:560px){.duel-local-choices{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.duel-overlay *, .duel-overlay *:before, .duel-overlay *:after{animation:none!important;transition:none!important}}
 .duel-targets{display:grid;gap:10px;margin:16px 0}.duel-targets button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:2px solid #b2d0e2;background:#f1f9ff;border-radius:16px;padding:9px 13px;color:#18496c}.duel-targets button:hover:not(:disabled){border-color:#f1b54b;background:#fff8df}.duel-targets .hero-portrait{width:52px;height:54px;flex:none}.duel-targets .hero-portrait img{max-width:100%;max-height:100%;object-fit:contain}.duel-targets span:not(.hero-portrait){flex:1;min-width:0}.duel-targets b,.duel-targets small{display:block}.duel-targets small{color:#5e7a91}.duel-targets strong{color:#c06b26;white-space:nowrap}
+
+/* DD2P 校門口戰鬥舞台：原角色待機／攻擊姿勢與三種招式。 */
+.duel-overlay{background:#071528e8;padding:10px}
+.duel-stage{width:min(1160px,100%);max-height:calc(100dvh - 20px);padding:14px clamp(12px,2vw,24px) 20px;background:linear-gradient(160deg,#173b62,#0a2347);border-color:#ffe2a4}
+.duel-stage header{align-items:center}
+.duel-stage header h1{font-size:clamp(24px,3vw,36px)}
+.duel-arena{position:relative;display:grid;grid-template-columns:1fr 70px 1fr;align-items:stretch;gap:0;height:clamp(240px,43vh,440px);margin:12px 0 16px;overflow:hidden;border:3px solid #f6d995;border-radius:22px;background:#85cfff url('../../public/duel/dd2p/scenes/daxi-gate.webp') center 53%/cover no-repeat;box-shadow:inset 0 -55px 55px #17244866,0 12px 28px #06152c88}
+.duel-arena:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0e274540 0%,transparent 29%,transparent 68%,#061d4070 100%)}
+.duel-fighter{z-index:1;position:relative;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.duel-fighter-hud{position:relative;z-index:3;margin:9px 9px 0;padding:8px 11px;border:2px solid #e3f6ff;border-radius:13px;background:#0a2449df;box-shadow:0 4px 0 #071d36a8;max-width:320px}
+.duel-fighter-right .duel-fighter-hud{align-self:flex-end;text-align:right}
+.duel-fighter-hud>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.duel-fighter-hud strong{font-size:clamp(14px,1.6vw,19px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-fighter-hud small{font-size:11px;color:#d4edff;white-space:nowrap}
+.duel-fighter-hud b{display:block;text-align:right;font-size:11px;color:#fff2ad}
+.duel-fighter-right .duel-fighter-hud b{text-align:left}
+.duel-health{margin:5px 0 2px;height:12px;background:#092040}
+.duel-fighter-floor{position:relative;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center}
+.duel-fighter-floor:after{content:'';position:absolute;bottom:2%;width:43%;height:8%;background:#16203a80;border-radius:50%;filter:blur(10px)}
+.duel-fighter-floor img{position:absolute;z-index:2;bottom:0;width:auto;height:94%;max-width:95%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 9px 5px #10243a99);transform-origin:center bottom}
+.duel-fighter-right img{transform:scaleX(-1)}
+.duel-versus{z-index:2;align-self:start;margin-top:clamp(60px,11vh,105px);padding:7px 0;border-radius:50%;background:#102b54c9;box-shadow:0 0 24px #fff6}
+.duel-fighter-left.is-attacking img{animation:duel-fighter-attack-left .75s ease-in-out both}
+.duel-fighter-right.is-attacking img{animation:duel-fighter-attack-right .75s ease-in-out both}
+.duel-fighter.is-hit img{animation:duel-fighter-hit .7s ease-out}
+.duel-fighter.is-missing img{filter:grayscale(.35) drop-shadow(0 9px 5px #10243a99)}
+.duel-effect{z-index:4;position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
+.duel-effect .duel-projectile{position:absolute;top:48%;width:72px;height:72px;display:grid;place-items:center;border:4px solid #fff;border-radius:50%;background:radial-gradient(circle,#fff 5%,var(--attack-accent) 43%,#3376d5 75%);box-shadow:0 0 20px #fff,0 0 44px var(--attack-accent);font-size:34px;font-weight:1000;color:#10244d}
+.duel-effect-hit.from-left .duel-projectile{animation:duel-shot-left .72s ease-in forwards}
+.duel-effect-hit.from-right .duel-projectile{animation:duel-shot-right .72s ease-in forwards}
+.duel-effect.attack-punch .duel-projectile{border-radius:35%;background:radial-gradient(circle,#fff 4%,var(--attack-accent) 48%,#ad392c 80%);transform:rotate(-20deg)}
+.duel-effect.attack-kick .duel-projectile{width:90px;height:52px;border-radius:48% 24% 52% 30%;background:linear-gradient(135deg,#fff,var(--attack-accent) 45%,#3975ce)}
+.duel-fighter-left.attack-kick img{animation-name:duel-fighter-kick-left}
+.duel-fighter-right.attack-kick img{animation-name:duel-fighter-kick-right}
+.duel-effect-miss .duel-projectile{display:none}
+.duel-effect b,.duel-effect em{position:absolute;top:24%;font-size:clamp(19px,3vw,31px);font-weight:1000;font-style:normal;color:#fff;text-shadow:0 4px #1b2b5f,0 0 18px var(--attack-accent);animation:duel-callout .75s ease-out both}
+.duel-effect em{top:40%;font-size:clamp(16px,2.5vw,24px);color:#ffdf6a}
+.duel-question{padding:15px 20px}.duel-question h2{margin:6px 0 12px;font-size:clamp(25px,4vw,40px)}
+@keyframes duel-fighter-attack-left{38%{transform:translate(35%,-8%) scale(1.15)}65%{transform:translate(42%,-2%) scale(1.2)}100%{transform:none}}
+@keyframes duel-fighter-attack-right{38%{transform:scaleX(-1) translate(35%,-8%) scale(1.15)}65%{transform:scaleX(-1) translate(42%,-2%) scale(1.2)}100%{transform:scaleX(-1)}}
+@keyframes duel-fighter-kick-left{38%{transform:translate(32%,-12%) rotate(-7deg) scale(1.14)}65%{transform:translate(45%,-5%) rotate(6deg) scale(1.19)}100%{transform:none}}
+@keyframes duel-fighter-kick-right{38%{transform:scaleX(-1) translate(32%,-12%) rotate(-7deg) scale(1.14)}65%{transform:scaleX(-1) translate(45%,-5%) rotate(6deg) scale(1.19)}100%{transform:scaleX(-1)}}
+@keyframes duel-fighter-hit{35%{filter:brightness(2) sepia(1) drop-shadow(0 0 24px #ff521e);translate:0 -5%}65%{translate:5% 0}}
+@keyframes duel-shot-left{0%{left:29%;scale:.55;opacity:0}30%{opacity:1}68%{left:68%;scale:1.2;opacity:1}100%{left:72%;scale:1.6;opacity:0}}
+@keyframes duel-shot-right{0%{right:29%;scale:.55;opacity:0}30%{opacity:1}68%{right:68%;scale:1.2;opacity:1}100%{right:72%;scale:1.6;opacity:0}}
+@keyframes duel-callout{0%{opacity:0;transform:translateY(18px) scale(.7)}34%{opacity:1;transform:translateY(0) scale(1.2)}85%{opacity:1}100%{opacity:0}}
+@media(max-width:650px){.duel-arena{grid-template-columns:1fr 35px 1fr;height:clamp(210px,34vh,300px);background-position:center bottom}.duel-fighter-hud{margin:5px 3px 0;padding:4px 5px;border-width:1px}.duel-fighter-hud>div:first-child{display:block}.duel-fighter-hud strong{display:block;font-size:12px}.duel-fighter-hud small{display:block;font-size:9px;overflow:hidden;text-overflow:ellipsis}.duel-fighter-floor img{height:min(88%,220px)}.duel-versus{font-size:17px;margin-top:69px}.duel-effect .duel-projectile{width:45px;height:45px;font-size:23px}.duel-question{padding:10px}}
+@media(prefers-reduced-motion:reduce){.duel-fighter img,.duel-effect *{animation:none!important}}

@@ -1,19 +1,22 @@
 import { HEROES } from '../characters.js';
 import { DUEL_STARTING_HEALTH } from './state.js';
+import { DD2P_ATTACKS } from './dd2p-attacks.js';
 
 const base = import.meta.env?.BASE_URL ?? './';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
-function heroCard(player, health, score, active, side) {
+function heroCard(player, health, score, side, effect) {
   const hero = HEROES.find(item => item.id === player?.hero) || HEROES[0];
-  return `<div class="duel-hero duel-hero-${side}${active ? ' is-active' : ''}" style="--hero-color:${hero.color}">
-    <div class="duel-hero-art"><img src="${base}${hero.portrait}" alt="${escapeHtml(hero.name)}"></div>
-    <div class="duel-hero-info"><strong>${escapeHtml(player?.name || '等待玩家')}</strong><small>${escapeHtml(hero.name)}</small>
-      <div class="duel-health" aria-label="生命值 ${health}"><span style="width:${Math.max(0,Math.min(100,health/DUEL_STARTING_HEALTH*100))}%"></span></div>
-      <b>${health} HP　·　${score} 分</b></div>
-  </div>`;
+  const attacking = effect?.player === player?.id;
+  const hit = effect?.correct && effect?.player !== player?.id;
+  const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
+  return `<section class="duel-fighter duel-fighter-${side}${attacking ? ` is-attacking attack-${effect.type}` : ''}${hit ? ' is-hit' : ''}${attacking && !effect.correct ? ' is-missing' : ''}" style="--hero-color:${hero.color}">
+    <div class="duel-fighter-hud"><div><strong>${escapeHtml(player?.name || '等待玩家')}</strong><small>${escapeHtml(hero.name)} · ${score} 分</small></div>
+      <div class="duel-health" aria-label="生命值 ${health}"><span style="width:${Math.max(0,Math.min(100,health/DUEL_STARTING_HEALTH*100))}%"></span></div><b>${health} HP</b></div>
+    <div class="duel-fighter-floor"><img src="${sprite}" alt="${escapeHtml(hero.name)}角色"></div>
+  </section>`;
 }
 
 export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
@@ -24,10 +27,13 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
   root.setAttribute('aria-label', '不打不相識數學對決');
   document.body.append(root);
   let lastEventSeq = -1;
-  let lastQuestionIndex = -1;
+  let currentEffect = null;
+  let effectTimer = null;
+  let latest = null;
 
   function update(state, myUserId, { localMode = false } = {}) {
     if (!state) return;
+    latest = [state, myUserId, { localMode }];
     const challenger = state.challenger;
     const opponent = state.opponent;
     const mySeat = myUserId === challenger?.id ? 0 : myUserId === opponent?.id ? 1 : -1;
@@ -35,15 +41,16 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
     const eligible = Array.isArray(state.eligible) && state.eligible.includes(myUserId);
     const seq = Number(state.eventSeq) || 0;
     const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
+    if (currentEffect && seq === lastEventSeq && !newEvent) return;
     lastEventSeq = seq;
     if (newEvent && root.isConnected) {
-      root.classList.remove('duel-hit', 'duel-miss');
-      void root.offsetWidth;
-      root.classList.add(newEvent.correct ? 'duel-hit' : 'duel-miss');
+      const attacker = newEvent.player === challenger?.id ? challenger : opponent;
+      const type = ['energy', 'punch', 'kick'][(seq - 1) % 3];
+      currentEffect = { ...newEvent, type, profile: DD2P_ATTACKS[attacker?.hero]?.[type] };
+      clearTimeout(effectTimer);
+      effectTimer = setTimeout(() => { currentEffect = null; if (root.isConnected && latest) update(...latest); }, 780);
     }
-    const questionChanged = state.questionIndex !== lastQuestionIndex;
-    lastQuestionIndex = state.questionIndex;
-    if (questionChanged) root.classList.remove('duel-hit', 'duel-miss');
+    const effect = currentEffect;
     const result = state.status === 'ended'
       ? state.winner === myUserId ? '你贏了！' : state.winner ? '這場由對手勝出！' : '平手！再來一場吧！'
       : state.status === 'cancelled' ? '這場對決已結束。' : '';
@@ -57,11 +64,10 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
         ? `分享練習房號 <strong>${escapeHtml(state.code)}</strong> 給朋友。`
         : `${escapeHtml(opponent?.name)} 收到挑戰後即可開始。`}</p>${mySeat === 1
         ? '<button type="button" id="duel-accept" class="duel-primary">接受挑戰，開始 5 題快打</button>' : ''}</div>` : '';
-    root.innerHTML = `<div class="duel-stage"><header><div><small>DDP STYLE · MATH BATTLE</small><h1>不打不相識</h1><p>${state.kind === 'formal' ? '校園對決 · 勝者獲得 30 枚金幣' : '練習對決 · 不計入金幣與排行'}</p></div>
+    root.innerHTML = `<div class="duel-stage"><header><div><small>DD2P · 大溪校門對決</small><h1>不打不相識</h1><p>${state.kind === 'formal' ? '校園對決 · 勝者獲得 30 枚金幣' : '練習對決 · 不計入金幣與排行'}</p></div>
       <button type="button" id="duel-leave" aria-label="${active ? '認輸並返回' : '返回練習區或棋盤'}">${active ? '認輸返回' : '返回'}</button></header>
-      <div class="duel-arena">${heroCard(challenger,state.health?.[0] ?? DUEL_STARTING_HEALTH,state.scores?.[0] ?? 0,
-        newEvent?.player === challenger?.id,'left')}<span class="duel-versus">VS</span>${heroCard(opponent,state.health?.[1] ?? DUEL_STARTING_HEALTH,
-        state.scores?.[1] ?? 0,newEvent?.player === opponent?.id,'right')}</div>
+      <div class="duel-arena" aria-label="大溪校門口戰鬥舞台">${heroCard(challenger,state.health?.[0] ?? DUEL_STARTING_HEALTH,state.scores?.[0] ?? 0,'left',effect)}<span class="duel-versus">VS</span>${heroCard(opponent,state.health?.[1] ?? DUEL_STARTING_HEALTH,
+        state.scores?.[1] ?? 0,'right',effect)}${effect ? `<div class="duel-effect ${effect.correct ? 'duel-effect-hit' : 'duel-effect-miss'} attack-${effect.type} from-${effect.player === challenger?.id ? 'left' : 'right'}" style="--attack-accent:${escapeHtml(effect.profile?.color || '#ffe36b')}"><span class="duel-projectile">${escapeHtml(effect.profile?.glyph || '✦')}</span><b>${escapeHtml(effect.correct ? effect.profile?.callout || '答對攻擊！' : '再試一次！')}</b>${effect.correct ? '<em>−10 HP</em>' : ''}</div>` : ''}</div>
       ${waiting}${prompt}${result ? `<div class="duel-result"><h2>${escapeHtml(result)}</h2><p>${state.kind === 'formal' && state.winner ? '勝者取得 30 枚金幣，敗者不扣金幣。' : '謝謝一起練習！'}</p><button type="button" id="duel-done" class="duel-primary">返回${state.kind === 'formal' ? '棋盤' : '練習區'}</button></div>` : ''}
     </div>`;
     root.querySelectorAll('[data-duel-choice]').forEach(button => button.addEventListener('click', () => {
@@ -73,5 +79,5 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
     root.querySelector('#duel-done')?.addEventListener('click', () => onExit?.());
   }
 
-  return { root, update, dispose: () => root.remove() };
+  return { root, update, dispose: () => { clearTimeout(effectTimer); root.remove(); } };
 }

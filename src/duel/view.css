@@ -7,6 +7,7 @@
 .duel-targets{display:grid;gap:10px;margin:16px 0}.duel-targets button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:2px solid #b2d0e2;background:#f1f9ff;border-radius:16px;padding:9px 13px;color:#18496c}.duel-targets button:hover:not(:disabled){border-color:#f1b54b;background:#fff8df}.duel-targets .hero-portrait{width:52px;height:54px;flex:none}.duel-targets .hero-portrait img{max-width:100%;max-height:100%;object-fit:contain}.duel-targets span:not(.hero-portrait){flex:1;min-width:0}.duel-targets b,.duel-targets small{display:block}.duel-targets small{color:#5e7a91}.duel-targets strong{color:#c06b26;white-space:nowrap}
 
 /* DD2P 校門口戰鬥舞台：原角色待機／攻擊姿勢與三種招式。 */
+.duel-empty-label{margin:auto;text-align:center;font-size:64px;font-weight:900;color:#fff;line-height:1.2;text-shadow:0 3px 10px #092040}.duel-empty-label small{display:block;font-size:14px;line-height:1.6}
 .duel-overlay{background:#071528e8;padding:10px}
 .duel-stage{width:min(1160px,100%);max-height:calc(100dvh - 20px);padding:14px clamp(12px,2vw,24px) 20px;background:linear-gradient(160deg,#173b62,#0a2347);border-color:#ffe2a4}
 .duel-stage header{align-items:center}

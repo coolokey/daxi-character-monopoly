@@ -8,8 +8,9 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 
 function heroCard(player, health, score, side, effect) {
+  if (!player?.id) return `<section class="duel-fighter duel-fighter-${side} duel-empty-seat"><div class="duel-fighter-hud"><strong>等待夥伴加入</strong></div><div class="duel-empty-label">？<small>分享下方房號<br>邀請一位夥伴</small></div></section>`;
   const hero = HEROES.find(item => item.id === player?.hero) || HEROES[0];
-  const attacking = effect?.player === player?.id;
+  const attacking = Boolean(effect && effect.player === player.id);
   const hit = effect?.correct && effect?.player !== player?.id;
   const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
   return `<section class="duel-fighter duel-fighter-${side}${attacking ? ` is-attacking attack-${effect.type}` : ''}${hit ? ' is-hit' : ''}${attacking && !effect.correct ? ' is-missing' : ''}" style="--hero-color:${hero.color}">
@@ -41,7 +42,8 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit } = {}) {
     const eligible = Array.isArray(state.eligible) && state.eligible.includes(myUserId);
     const seq = Number(state.eventSeq) || 0;
     const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
-    if (currentEffect && seq === lastEventSeq && !newEvent) return;
+    if (currentEffect && seq === lastEventSeq && !newEvent && active) return;
+    if (!active) { currentEffect = null; clearTimeout(effectTimer); }
     lastEventSeq = seq;
     if (newEvent && root.isConnected) {
       const attacker = newEvent.player === challenger?.id ? challenger : opponent;

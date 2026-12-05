@@ -150,7 +150,7 @@ async function openOnlineDuel(id){
  if(duelMatchId)disposeDuel();
  duelMatchId=id;duelSeenSeq=0;
  try{const state=await duelClient.getState(id);if(duelMatchId!==id)return;renderDuelState(state);duelPollTimer=setTimeout(refreshDuelState,600);}
- catch{if(duelMatchId===id){duelDismissedIds.add(id);disposeDuel();}}
+ catch(err){if(duelMatchId===id){disposeDuel();if(!game)setup();notify(`無法開啟對決：${err.message}。請重新加入或建立練習房。`);}}
 }
 function checkRoomDuel(room){
  if(room?.duelId&&['waiting','playing'].includes(room.duelStatus)&&!duelView)void openOnlineDuel(room.duelId);
@@ -525,10 +525,11 @@ function leavePracticeMinigame(){
 }
 async function createPracticeDuel(){
  const profile=getProfile();if(!profile){requireBattleAuth(()=>{void createPracticeDuel();});return;}
+ const button=$('practice-duel-create');if(button?.disabled)return;if(button)button.disabled=true;
  try{
   const result=await duelClient.createPractice(profile.nickname||'練習玩家',profile.heroId||HEROES[0].id);
   await openOnlineDuel(result.id);
- }catch(error){notify(error.message);}
+ }catch(error){notify(error.message);}finally{if(button?.isConnected)button.disabled=false;}
 }
 function showJoinPracticeDuel(){
  panel('加入數學對決練習房','<p>向建立房間的夥伴取得 6 碼房號。練習賽不影響正式金幣與排行。</p><label>練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});

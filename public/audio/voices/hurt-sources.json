@@ -1,0 +1,79 @@
+{
+  "source": "https://ondoku3.com/zh-hant/advanced-tts-beta/",
+  "date": "2026-12-06",
+  "style": "短促驚呼、俏皮喊痛",
+  "characters": [
+    {
+      "hero": "basketball-ace",
+      "voiceName": "Ellis",
+      "text": "啊！好痛痛！等我站穩啦！",
+      "file": "basketball-ace/hurt.mp3"
+    },
+    {
+      "hero": "track-sprinter",
+      "voiceName": "Kai",
+      "text": "啊！痛痛痛！先讓我站穩！",
+      "file": "track-sprinter/hurt.mp3"
+    },
+    {
+      "hero": "street-dancer",
+      "voiceName": "Ruby",
+      "text": "唉唷！好痛痛！節奏亂啦！",
+      "file": "street-dancer/hurt.mp3"
+    },
+    {
+      "hero": "kendo-captain",
+      "voiceName": "Hugo",
+      "text": "嗚啊！好痛！在下還站得穩！",
+      "file": "kendo-captain/hurt.mp3"
+    },
+    {
+      "hero": "science-maker",
+      "voiceName": "Chloe",
+      "text": "啊！好痛痛！護目鏡歪啦！",
+      "file": "science-maker/hurt.mp3"
+    },
+    {
+      "hero": "code-maker",
+      "voiceName": "Leo",
+      "text": "啊！好痛！防護程式失效啦！",
+      "file": "code-maker/hurt.mp3"
+    },
+    {
+      "hero": "math-strategist",
+      "voiceName": "Noah",
+      "text": "唉唷！好痛痛！這招沒算到！",
+      "file": "math-strategist/hurt.mp3"
+    },
+    {
+      "hero": "chess-tactician",
+      "voiceName": "Reid",
+      "text": "唔啊！好痛！竟然被將軍了！",
+      "file": "chess-tactician/hurt.mp3"
+    },
+    {
+      "hero": "astronomy-observer",
+      "voiceName": "Luna",
+      "text": "啊！好痛痛！星星都冒出來啦！",
+      "file": "astronomy-observer/hurt.mp3"
+    },
+    {
+      "hero": "puzzle-detective",
+      "voiceName": "Sam",
+      "text": "唉唷！好痛！這拳有點突然！",
+      "file": "puzzle-detective/hurt.mp3"
+    },
+    {
+      "hero": "language-magician",
+      "voiceName": "Misa",
+      "text": "嗚啊！好痛痛！魔法護盾破啦！",
+      "file": "language-magician/hurt.mp3"
+    },
+    {
+      "hero": "nature-researcher",
+      "voiceName": "Flora",
+      "text": "啊！好痛！先讓我揉揉就好！",
+      "file": "nature-researcher/hurt.mp3"
+    }
+  ]
+}

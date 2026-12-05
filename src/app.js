@@ -30,6 +30,7 @@ import {createDuelQuestionSet} from './duel/math.js';
 import {createDuelState,submitDuelAnswer} from './duel/state.js';
 import {createDuelClient} from './duel/client.js';
 import {createDuelView} from './duel/view.js';
+import {createDuelVoice} from './duel/voice.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -89,7 +90,9 @@ function duelVoice(heroId,cue){
  const hero=HEROES.find(item=>item.id===heroId)||HEROES[0];
  speakHero(hero.id,cue,settings,({text})=>showSpeechBubble(hero,text));
 }
-function clearDuelTimers(){clearTimeout(duelPollTimer);duelPollTimer=null;clearTimeout(duelLocalTimer);duelLocalTimer=null;}
+const duelAudio=createDuelVoice({settings,onSpeak:({heroId,text})=>showSpeechBubble(HEROES.find(h=>h.id===heroId)||HEROES[0],text)});
+function duelAnswerVoice(actor,target,correct,winner=null){void duelAudio.play({actor,target,correct,winner});}
+function clearDuelTimers(){clearTimeout(duelPollTimer);duelPollTimer=null;clearTimeout(duelLocalTimer);duelLocalTimer=null;duelAudio.cancel();}
 function disposeDuel(){clearDuelTimers();duelView?.dispose();duelView=null;duelMatchId=null;duelLatest=null;duelBusy=false;settings.presentationActive=false;}
 async function finishDuel(){
  const snapshot=duelLatest;
@@ -132,9 +135,11 @@ function renderDuelState(state){
   duelSeenSeq=event.seq;
   const hero=event.player===state.challenger?.id?state.challenger?.hero:state.opponent?.hero;
   play(event.correct?'correct':'retry',settings);
-  duelVoice(hero,event.correct?'special':'oops');
+  const target=event.player===state.challenger?.id?state.opponent?.hero:state.challenger?.hero;
+  const winner=state.status==='ended'?(state.winner===state.challenger?.id?state.challenger?.hero:state.winner===state.opponent?.id?state.opponent?.hero:null):null;
+  duelAnswerVoice(hero,target,event.correct,winner);
  }
- if(state.status==='ended'&&previous?.status!=='ended'&&state.winner){
+ if(state.status==='ended'&&previous?.status!=='ended'&&state.winner&&!(event&&event.seq>0&&previous&&event.seq>Number(previous.eventSeq||0))){
   const winner=state.winner===state.challenger?.id?state.challenger:state.opponent;
   duelVoice(winner?.hero,'win');
  }
@@ -176,9 +181,9 @@ function launchLocalDuel({practice=false,targetIndex=1}={}){
   state=submitDuelAnswer(state,localMode?seat:0,choice);
   const answer=state.lastAnswer;
   if(answer)localEventSeq++;
-  if(answer){play(answer.correct?'correct':'retry',settings);duelVoice(answer.seat===0?challenger.hero:opponent.hero,answer.correct?'special':'oops');}
+  if(answer){play(answer.correct?'correct':'retry',settings);duelAnswerVoice(answer.seat===0?challenger.hero:opponent.hero,answer.seat===0?opponent.hero:challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);}
   duelView.update(viewState(),challenger.id,{localMode});
-  if(state.status==='ended'){if(state.winner!==null)duelVoice(state.winner===0?challenger.hero:opponent.hero,'win');return;}
+  if(state.status==='ended')return;
   scheduleCpu();
  },onCancel:finish,onExit:finish});
  const scheduleCpu=()=>{clearTimeout(duelLocalTimer);if(!practice||state.status!=='playing'||!state.eligible[1])return;
@@ -186,8 +191,8 @@ function launchLocalDuel({practice=false,targetIndex=1}={}){
    const index=Math.random()<.55?state.questions[state.questionIndex].answerIndex:(state.questions[state.questionIndex].answerIndex+1)%4;
    state=submitDuelAnswer(state,1,index);
    if(state.lastAnswer)localEventSeq++;
-   const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);duelVoice(opponent.hero,answer.correct?'special':'oops');
-   duelView.update(viewState(),challenger.id);if(state.status==='ended'&&state.winner!==null)duelVoice(state.winner===0?challenger.hero:opponent.hero,'win');else scheduleCpu();
+   const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);duelAnswerVoice(opponent.hero,challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
+   duelView.update(viewState(),challenger.id);if(state.status!=='ended')scheduleCpu();
   },state.eligible[0]?4500:900);};
  if(modal.open)modal.close();settings.presentationActive=true;duelView.update(viewState(),challenger.id,{localMode});scheduleCpu();
 }
@@ -1172,7 +1177,7 @@ function showSettings(){
  const restartLabel=activeBattle?'離開對戰畫面':'開始新旅程';
  const settingsNote=activeBattle?'離開畫面不會結束線上房間；房主可用「結束本場」讓所有玩家立即結算。':'匯入會取代目前這一局，檔案只在本機處理。開始新旅程前，可以先匯出備份。';
  panel('讓旅程適合你。',`<label class="settings-row">靜音<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="音效音量"></label><p class="fineprint">遊戲會自動存到此瀏覽器；若已於上方「👤 登入」連線 Supabase 雲端帳號，進度也會同步備份至雲端。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label>${cloudBtn}${hostEndBtn}<button id="restart-btn" class="secondary">${restartLabel}</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">${settingsNote}</p>`);
- $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();if(settings.muted)stopHeroVoice();else startMusic(settings);};$('music-volume-setting').oninput=e=>{settings.musicVolume=Number(e.target.value);saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();syncHeroVoiceVolume(settings);};
+ $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();if(settings.muted)duelAudio.cancel();else startMusic(settings);};$('music-volume-setting').oninput=e=>{settings.musicVolume=Number(e.target.value);saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();syncHeroVoiceVolume(settings);};
  if($('settings-load-cloud'))$('settings-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
  if($('settings-end-battle'))$('settings-end-battle').onclick=showEndBattleConfirm;
  $('export-save').onclick=()=>{if(!game){notify('開始遊戲後就能匯出備份。');return;}download('大溪品德奇旅_遊戲備份.json',JSON.stringify(game,null,2),'application/json');};
@@ -1610,7 +1615,7 @@ $('guide-btn').onclick=showGuide;$('atlas-btn').onclick=showAtlas;$('settings-bt
 $('end-battle-btn').onclick=showEndBattleConfirm;
 $('journey-btn').onclick=()=>setJourneyOpen($('journey-drawer').hidden);$('journey-close').onclick=()=>{setJourneyOpen(false);$('journey-btn').focus();};
 $('board').addEventListener('pointerdown',()=>setJourneyOpen(false));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)setJourneyOpen(false);});
-$('sound-btn').onclick=()=>{settings.muted=!settings.muted;saveSettings();if(settings.muted)stopHeroVoice();else{startMusic(settings);play('click',settings);}};
+$('sound-btn').onclick=()=>{settings.muted=!settings.muted;saveSettings();if(settings.muted)duelAudio.cancel();else{startMusic(settings);play('click',settings);}};
 $('zoom-in').onclick=()=>scene?.zoom(.2);$('zoom-out').onclick=()=>scene?.zoom(-.2);$('home-view').onclick=()=>game?scene?.neighborhood():scene?.home();$('focus-btn').onclick=()=>{if(game)scene?.setMode('follow',true);else notify('開始旅程後，就能跟上本回合角色。');};
 $('properties-btn').onclick=showProperties;$('minimap').onclick=()=>scene?.home();$('fullscreen-btn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else fullscreen();};
 $('board').addEventListener('viewchange',e=>{$('view-label').textContent=e.detail==='follow'?'第三人稱・跟隨本回合角色':'街區鳥瞰・小地圖查看全校';$('focus-btn').classList.toggle('selected',e.detail==='follow');$('home-view').classList.toggle('selected',e.detail==='bird');});

@@ -7,9 +7,9 @@ import {HERO_VOICES, VOICE_CUES, getVoiceLine, getVoiceUrl, speakHero, stopHeroV
 
 const VOICES_DIR = path.resolve(process.cwd(), 'public/audio/voices');
 
-test('every hero has all 6 voice cues and matching Ondoku MP3 clips', () => {
+test('every hero has all 7 voice cues and matching Ondoku MP3 clips', () => {
   assert.equal(HEROES.length, 12);
-  assert.equal(VOICE_CUES.length, 6);
+  assert.equal(VOICE_CUES.length, 7);
   for (const hero of HEROES) {
     assert.ok(HERO_VOICES[hero.id], `missing voice entry for ${hero.id}`);
     assert.ok(HERO_VOICES[hero.id].voiceName, `missing Ondoku voiceName for ${hero.id}`);

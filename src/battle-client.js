@@ -150,6 +150,8 @@ export function normalizeBattleRoomRow(row) {
     properties: row.properties && typeof row.properties === 'object' ? row.properties : {},
     battleLog: Array.isArray(row.battle_log) ? row.battle_log : [],
     raceState: row.race_state && typeof row.race_state === 'object' ? row.race_state : null,
+    duelId: row.duel_id || null,
+    duelStatus: row.duel_status || null,
     minigameIds: normalizeBattleMinigameIds(row.minigame_ids),
     updatedAt: row.updated_at || null,
   };

@@ -1,4 +1,4 @@
-export const DUEL_STARTING_HEALTH = 30;
+export const DUEL_STARTING_HEALTH = 50;
 
 export function createDuelState(questions) {
   if (!Array.isArray(questions) || questions.length !== 5) throw new Error('對決需要 5 題');

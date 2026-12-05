@@ -9,7 +9,7 @@ test('答對取得一分並扣對手 10 HP，再進入下一題', () => {
   const after = submitDuelAnswer(before, 0, 0);
   assert.equal(after.questionIndex, 1);
   assert.deepEqual(after.scores, [1, 0]);
-  assert.deepEqual(after.health, [30, 20]);
+  assert.deepEqual(after.health, [50, 40]);
   assert.deepEqual(after.eligible, [true, true]);
   assert.deepEqual(before.scores, [0, 0]);
 });
@@ -26,10 +26,13 @@ test('答錯交給對手；同一人不能重答，雙方答錯才換題', () =>
 
 test('五題後依答對數決勝；平手不發勝者獎勵', () => {
   let state = createDuelState(questions);
-  for (let i = 0; i < 5; i++) state = submitDuelAnswer(state, 0, i % 4);
+  for (let i = 0; i < 5; i++) {
+    state = submitDuelAnswer(state, 0, i % 4);
+    if (i < 4) assert.equal(state.status, 'playing');
+  }
   assert.equal(state.status, 'ended');
   assert.equal(state.winner, 0);
-  assert.deepEqual(state.health, [30, 0]);
+  assert.deepEqual(state.health, [50, 0]);
   assert.equal(submitDuelAnswer(state, 1, 0), state);
 
   state = createDuelState(questions);

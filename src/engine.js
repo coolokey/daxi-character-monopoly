@@ -3,8 +3,8 @@ import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {CHANCE,DESTINY} from './content.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARK_MAP,LANDMARK_IDS,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS,STAR_DOME_CAP} from './landmarks.js';
-import {isMarbleBoothTile,computeSlotReward} from './marble-physics.js';
-import {ALL_MINIGAME_IDS,ENABLED_CARNIVAL_GAMES,MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,isCarnivalBoothTile,pickNextCarnivalGameId,nextPlayedBag,normalizeBattleMinigameIds} from './minigames/booth-tiles.js';
+import {computeSlotReward} from './marble-physics.js';
+import {ALL_MINIGAME_IDS,ALL_BOOTH_TILES,MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,isAnyBoothTile,normalizeBattleMinigameIds} from './minigames/booth-tiles.js';
 export {MINIGAME_TIERS,MINIGAME_COIN_CAP,MINIGAME_SHIELD_BONUS,ALL_MINIGAME_IDS};
 export const SAVE_KEY='daxi-kindness-v4';
 export const HERO_IDS=['basketball-ace','track-sprinter','street-dancer','kendo-captain','science-maker','code-maker','math-strategist','chess-tactician','astronomy-observer','puzzle-detective','language-magician','nature-researcher'];
@@ -317,19 +317,9 @@ export function advance(g){
   else if(tile.type==='junction'){p.coins+=15;log(g,`停在${JUNCTION_MAP[tile.junction].name}，獲得 ＋15 校園探索補給！`);g.phase='end';}
   else if(tile.type==='chance'||tile.type==='destiny'){g.queue.push({kind:tile.type,zone:tile.zone,id:`card-${g.turn}-${g.current}`});g.phase='event';}
   else if(tile.type==='quest'||tile.type==='coin'){
-   const battleMinigames=g.mode==='battle-realtime'?normalizeBattleMinigameIds(g.minigameIds):null;
-   if(tile.type==='coin'&&isMarbleBoothTile(tile.index)&&g.mode!=='battle-turn'&&(battleMinigames===null||battleMinigames.includes('k13'))){
-    p.coins+=25;
-    log(g,'發現校慶彈珠競速攤位！先享 25 枚補給，準備挑戰彈珠台！');
-    g.queue.push({kind:'marble',zone:tile.zone,id:`marble-${tile.index}`,tileIndex:tile.index});
-    g.phase='event';
-   }else if(tile.type==='coin'&&ENABLED_CARNIVAL_GAMES.length>0&&isCarnivalBoothTile(tile.index)&&g.mode!=='battle-turn'&&(battleMinigames===null||battleMinigames.some(id=>id!=='k13'))){
-    p.coins+=25;
-    const pool=battleMinigames===null?ENABLED_CARNIVAL_GAMES:battleMinigames.filter(id=>id!=='k13');
-    const gameId=pickNextCarnivalGameId(p,pool,g.turn+tile.index);
-    p.playedMinigames=nextPlayedBag(p.playedMinigames,gameId,pool);
-    log(g,'發現校慶嘉年華挑戰攤位！先享 25 枚補給，準備上場闖關！');
-    g.queue.push({kind:'minigame',gameId,zone:tile.zone,id:`minigame-${gameId}-${tile.index}`,tileIndex:tile.index});
+   if(tile.type==='coin'&&isAnyBoothTile(tile.index)){
+    log(g,'抵達「不打不相識」數學對決攤位，選一位夥伴進行 5 題快打！');
+    g.queue.push({kind:'duel',zone:tile.zone,id:`duel-${g.turn}-${tile.index}`,tileIndex:tile.index});
     g.phase='event';
    }else{
     if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}
@@ -377,6 +367,19 @@ export function resolveMinigame(g,{tier='bronze',shielded=false,grantItem=false,
  log(g,`校慶攤位「${label}」結算${shieldBonus?`（🛡️ 護盾 ＋${shieldBonus}）`:''}，獲得 ＋${coins} 金幣！`);
  g.phase=g.queue.length?'event':'end';
  return {gameId:e.gameId,tier:grantItem?'gift':tier,baseCoins:rawBase,shieldBonus,coins,consumedShield:Boolean(consumedShield),grantItem:Boolean(grantItem),itemResult,event:e};
+}
+export function resolveDuel(g,{winnerPlayerIndex=null,serverAwarded=false}={}){
+ requirePhase(g,'event');
+ const e=g.queue[0];
+ if(!e||e.kind!=='duel')throw Error('目前不是數學對決事件');
+ if(winnerPlayerIndex!==null&&(!Number.isInteger(winnerPlayerIndex)||winnerPlayerIndex<0||winnerPlayerIndex>=g.players.length))throw Error('無效的勝利玩家');
+ g.queue.shift();
+ if(winnerPlayerIndex!==null&&!serverAwarded&&g.mode!=='practice'){
+  g.players[winnerPlayerIndex].coins+=30;
+  log(g,`${g.players[winnerPlayerIndex].name}贏得數學對決，獲得 30 枚金幣！`);
+ }else log(g,'數學對決結束，回到校園棋盤。');
+ g.phase=g.queue.length?'event':'end';
+ return {event:e,winnerPlayerIndex,coins:serverAwarded||g.mode==='practice'||winnerPlayerIndex===null?0:30};
 }
 export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
@@ -461,7 +464,7 @@ export function restore(raw){
    else if(!Array.isArray(p.playedMinigames)||p.playedMinigames.length>ALL_MINIGAME_IDS.length||new Set(p.playedMinigames).size!==p.playedMinigames.length||p.playedMinigames.some(id=>!ALL_MINIGAME_IDS.includes(id)))return null;
   }
   if(new Set(g.players.map(p=>p.heroId)).size!==g.players.length)return null;
-  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny','marble','minigame'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))||(e.kind==='minigame'&&(!ALL_MINIGAME_IDS.includes(e.gameId)||!Number.isInteger(e.tileIndex)||e.tileIndex<0||e.tileIndex>=ROUTE.length))))return null;
+  if(!Array.isArray(g.queue)||g.queue.length>20||g.queue.some(e=>!e||!['quest','chance','destiny','marble','minigame','duel'].includes(e.kind)||!Object.hasOwn(ZONE_MAP,e.zone)||typeof e.id!=='string'||(e.kind==='quest'&&![0,1].includes(e.eventIndex))||(e.kind==='minigame'&&(!ALL_MINIGAME_IDS.includes(e.gameId)||!Number.isInteger(e.tileIndex)||e.tileIndex<0||e.tileIndex>=ROUTE.length))||(e.kind==='duel'&&(!Number.isInteger(e.tileIndex)||!ALL_BOOTH_TILES.includes(e.tileIndex)))))return null;
   if(g.phase==='branch'&&(!g.pendingJunction||ROUTE[g.players[g.current].position].junction!==g.pendingJunction||g.remaining<1))return null;
   if(g.phase!=='branch'&&g.pendingJunction!==null)return null;
   if((g.phase==='moving'||g.phase==='branch')&&g.remaining<1||!['moving','branch'].includes(g.phase)&&g.remaining!==0||g.phase!=='event'&&g.queue.length||g.phase==='event'&&!g.queue.length)return null;

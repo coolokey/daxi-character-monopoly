@@ -98,7 +98,7 @@ test('resolveSfxCue maps legacy minigame cues cleanly to existing audio assets',
   assert.equal(resolveSfxCue('unknown-cue'), 'click');
 });
 
-test('landing on CARNIVAL_BOOTH_TILES queues minigame event across all 6 enabled adapters cleanly', () => {
+test('former carnival booths now queue math duel while old adapters remain loadable for saved events', () => {
   assert.equal(ENABLED_CARNIVAL_GAMES.length, 6);
   for (const id of ALL_MINIGAME_IDS) {
     const adapter = getMinigameAdapter(id);
@@ -112,16 +112,16 @@ test('landing on CARNIVAL_BOOTH_TILES queues minigame event across all 6 enabled
   roll(g, 1);
   advance(g);
   assert.equal(g.phase, 'event');
-  assert.equal(g.queue[0]?.kind, 'minigame');
-  assert.ok(ENABLED_CARNIVAL_GAMES.includes(g.queue[0]?.gameId));
-  assert.equal(g.players[0].coins, before + 45); // 20 roll + 25 coin tile
+  assert.equal(g.queue[0]?.kind, 'duel');
+  assert.equal(g.players[0].coins, before + 20); // 擲骰補給；對決金幣只給勝者
 
   const restored = restore(JSON.stringify(g));
   assert.ok(restored);
-  assert.equal(restored.queue[0]?.kind, 'minigame');
+  assert.equal(restored.queue[0]?.kind, 'duel');
+  restored.queue[0] = { kind: 'minigame', gameId: 'b05', zone: g.queue[0].zone, id: 'legacy-minigame', tileIndex: boothIdx };
   const settled = resolveMinigame(restored, { tier: 'gold', shielded: true, label: '測試結算' });
   assert.equal(settled.coins, 45); // 35 gold + 10 shield
-  assert.equal(restored.players[0].coins, before + 45 + 45);
+  assert.equal(restored.players[0].coins, before + 20 + 45);
   assert.equal(restored.phase, 'end');
 });
 

@@ -60,7 +60,7 @@ test('nudgeMarble respects 2-nudge cap and cooldown, and glue pool respects shie
   assert.equal(rShield.coins, 60);
 });
 
-test('landing on a marble booth tile queues marble event, survives save/restore, and settles coins or item', () => {
+test('former marble booth now queues math duel and legacy marble resolution remains compatible', () => {
   const g = createGame(2);
   const boothIdx = MARBLE_BOOTH_TILES[0];
   g.players[0].position = boothIdx - 1;
@@ -68,16 +68,18 @@ test('landing on a marble booth tile queues marble event, survives save/restore,
   roll(g, 1);
   advance(g);
   assert.equal(g.phase, 'event');
-  assert.equal(g.queue[0]?.kind, 'marble');
-  assert.equal(g.players[0].coins, before + 45); // 20 roll + 25 coin tile
+  assert.equal(g.queue[0]?.kind, 'duel');
+  assert.equal(g.players[0].coins, before + 20); // 擲骰補給；對決金幣只給勝者
 
   const restored = restore(JSON.stringify(g));
   assert.ok(restored);
-  assert.equal(restored.queue[0]?.kind, 'marble');
+  assert.equal(restored.queue[0]?.kind, 'duel');
+
+  restored.queue[0] = { kind: 'marble', zone: g.queue[0].zone, id: 'legacy-marble', tileIndex: boothIdx };
 
   const settled = resolveMarble(restored, { slotIndex: 4, shielded: true });
   assert.equal(settled.coins, 30); // gift slot 20 + shield 10
   assert.ok(settled.itemResult.granted);
-  assert.equal(restored.players[0].coins, before + 45 + 30);
+  assert.equal(restored.players[0].coins, before + 20 + 30);
   assert.equal(restored.phase, 'end');
 });

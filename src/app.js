@@ -11,22 +11,25 @@ import './hud-glass.css';
 import './race.css';
 import './marble.css';
 import './minigames/host.css';
+import './duel/view.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
 import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
 import {speakHero,stopHeroVoice,syncHeroVoiceVolume} from './voices.js';
 import {createRaceView} from './race-ui.js';
-import {raceTileCandidates} from './race-rules.js';
 import {createMarbleView} from './marble-ui.js';
-import {MARBLE_BOOTH_TILES} from './marble-physics.js';
-import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
+import {ALL_BOOTH_TILES} from './minigames/booth-tiles.js';
 import {PRACTICE_GAMES} from './minigames/practice-catalog.js';
 import {createMathQuestion} from './minigames/math-question.js';
+import {createDuelQuestionSet} from './duel/math.js';
+import {createDuelState,submitDuelAnswer} from './duel/state.js';
+import {createDuelClient} from './duel/client.js';
+import {createDuelView} from './duel/view.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -35,7 +38,7 @@ import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,configureBattleRace,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -48,6 +51,8 @@ let game=null,scene=null,sceneLoading=false,sceneUnavailable=false,animating=fal
 let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthAction=null,cachedBattleRoom=null;
 let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceBoardResumed=false,raceRewardSynced=false,rescueAfterRace=false,marbleView=null,minigameHost=null,minigameLoading=false;
 let practiceView=null,practiceLoading=false,practiceRaceTimer=null;
+const duelClient=createDuelClient();
+let duelView=null,duelPollTimer=null,duelMatchId=null,duelLatest=null,duelBusy=false,duelLocalTimer=null,duelSeenSeq=0;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -80,6 +85,112 @@ function say(cue,playerIndex=game?.current){
  const h=heroFor(playerIndex);
  speakHero(h.id,cue,settings,({text})=>showSpeechBubble(h,text));
 }
+function duelVoice(heroId,cue){
+ const hero=HEROES.find(item=>item.id===heroId)||HEROES[0];
+ speakHero(hero.id,cue,settings,({text})=>showSpeechBubble(hero,text));
+}
+function clearDuelTimers(){clearTimeout(duelPollTimer);duelPollTimer=null;clearTimeout(duelLocalTimer);duelLocalTimer=null;}
+function disposeDuel(){clearDuelTimers();duelView?.dispose();duelView=null;duelMatchId=null;duelLatest=null;duelBusy=false;settings.presentationActive=false;}
+async function finishDuel(){
+ const snapshot=duelLatest;
+ if(duelMatchId)duelDismissedIds.add(duelMatchId);
+ disposeDuel();
+ if(snapshot?.kind==='formal'&&game?.roomCode){
+  const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
+  if(latest){cachedBattleRoom=latest.room;game.endsAt=latest.room.endsAt;latest.players.forEach(remote=>{const local=game.players.find(p=>p.userId===remote.userId);if(local)local.coins=remote.coins;});}
+ }
+ if(game?.phase==='event'&&game.queue?.[0]?.kind==='duel'&&
+    (!snapshot?.kind||snapshot.kind!=='formal'||snapshot.challenger?.id===getProfile()?.userId)){
+  resolveDuel(game,{serverAwarded:game.mode==='battle-realtime'});save();render();
+  if(game.phase==='event')presentEvent();
+ }else if(!game)setup();
+}
+const duelDismissedIds=new Set();
+function renderDuelState(state){
+ const previous=duelLatest;
+ duelLatest=state;
+ const me=getProfile()?.userId;
+ if(!duelView){
+  if(modal.open)modal.close();
+  settings.presentationActive=true;
+  duelView=createDuelView({
+   onAnswer:async(index,choice)=>{
+    if(duelBusy||!duelMatchId)return;
+    duelBusy=true;
+    try{renderDuelState(await duelClient.answer(duelMatchId,index,choice));}
+    catch(err){notify(err.message);clearTimeout(duelPollTimer);duelPollTimer=null;await refreshDuelState();}
+    finally{duelBusy=false;}
+   },
+   onAccept:async()=>{if(duelBusy)return;duelBusy=true;try{renderDuelState(await duelClient.acceptFormal(duelMatchId));}catch(err){notify(err.message);}finally{duelBusy=false;}},
+   onCancel:async()=>{if(duelBusy)return;duelBusy=true;try{await duelClient.cancel(duelMatchId);}catch(err){notify(err.message);}finally{duelBusy=false;await finishDuel();}},
+   onExit:async()=>{if(duelBusy)return;if(duelLatest?.status==='waiting'&&duelMatchId){try{await duelClient.cancel(duelMatchId);}catch{}}await finishDuel();},
+  });
+ }
+ duelView.update(state,me);
+ const event=state.lastEvent;
+ if(event&&event.seq>duelSeenSeq&&previous){
+  duelSeenSeq=event.seq;
+  const hero=event.player===state.challenger?.id?state.challenger?.hero:state.opponent?.hero;
+  play(event.correct?'correct':'retry',settings);
+  duelVoice(hero,event.correct?'special':'oops');
+ }
+ if(state.status==='ended'&&previous?.status!=='ended'&&state.winner){
+  const winner=state.winner===state.challenger?.id?state.challenger:state.opponent;
+  duelVoice(winner?.hero,'win');
+ }
+}
+async function refreshDuelState(){
+ const id=duelMatchId;if(!id)return;
+ try{const state=await duelClient.getState(id);if(duelMatchId===id)renderDuelState(state);}
+ catch(err){if(duelMatchId===id)notify(`對決同步中：${err.message}`);}
+ if(duelMatchId===id)duelPollTimer=setTimeout(refreshDuelState,600);
+}
+async function openOnlineDuel(id){
+ if(!id||duelDismissedIds.has(id)||duelMatchId===id)return;
+ if(duelMatchId)disposeDuel();
+ duelMatchId=id;duelSeenSeq=0;
+ try{const state=await duelClient.getState(id);if(duelMatchId!==id)return;renderDuelState(state);duelPollTimer=setTimeout(refreshDuelState,600);}
+ catch{if(duelMatchId===id){duelDismissedIds.add(id);disposeDuel();}}
+}
+function checkRoomDuel(room){
+ if(room?.duelId&&['waiting','playing'].includes(room.duelStatus)&&!duelView)void openOnlineDuel(room.duelId);
+}
+function launchLocalDuel({practice=false,targetIndex=1}={}){
+ const challenger=practice?{id:'local-player',name:'練習玩家',hero:getProfile()?.heroId||HEROES[0].id}:{id:'local-player',name:game.players[game.current].name,hero:heroFor(game.current).id};
+ const opponent=practice?{id:'cpu',name:'練習電腦',hero:HEROES.find(h=>h.id!==challenger.hero)?.id||HEROES[1].id}:{id:'local-opponent',name:game.players[targetIndex].name,hero:heroFor(targetIndex).id};
+ let state=createDuelState(createDuelQuestionSet(Date.now()));
+ let localEventSeq=0;
+ const localMode=!practice;
+ const viewState=()=>({kind:practice?'practice':'formal',status:state.status,
+  challenger,opponent,questionIndex:state.questionIndex,question:state.questions[state.questionIndex]||null,
+  eligible:state.eligible.flatMap((flag,index)=>flag?[index===0?challenger.id:opponent.id]:[]),
+  scores:state.scores,health:state.health,winner:state.winner===null?null:state.winner===0?challenger.id:opponent.id,
+  lastEvent:state.lastAnswer?{...state.lastAnswer,player:state.lastAnswer.seat===0?challenger.id:opponent.id,seq:localEventSeq}:null,
+  eventSeq:localEventSeq});
+ const finish=()=>{clearDuelTimers();duelView?.dispose();duelView=null;settings.presentationActive=false;
+  if(!practice&&game?.phase==='event'&&game.queue[0]?.kind==='duel'){
+   resolveDuel(game,{winnerPlayerIndex:state.status==='ended'&&state.winner!==null?(state.winner===0?game.current:targetIndex):null});
+   save();render();if(game.phase==='event')presentEvent();
+  }else if(practice)setup();};
+ duelView=createDuelView({onAnswer:(_,choice,seat)=>{
+  state=submitDuelAnswer(state,localMode?seat:0,choice);
+  const answer=state.lastAnswer;
+  if(answer)localEventSeq++;
+  if(answer){play(answer.correct?'correct':'retry',settings);duelVoice(answer.seat===0?challenger.hero:opponent.hero,answer.correct?'special':'oops');}
+  duelView.update(viewState(),challenger.id,{localMode});
+  if(state.status==='ended'){if(state.winner!==null)duelVoice(state.winner===0?challenger.hero:opponent.hero,'win');return;}
+  scheduleCpu();
+ },onCancel:finish,onExit:finish});
+ const scheduleCpu=()=>{clearTimeout(duelLocalTimer);if(!practice||state.status!=='playing'||!state.eligible[1])return;
+  duelLocalTimer=setTimeout(()=>{if(!duelView||state.status!=='playing'||!state.eligible[1])return;
+   const index=Math.random()<.55?state.questions[state.questionIndex].answerIndex:(state.questions[state.questionIndex].answerIndex+1)%4;
+   state=submitDuelAnswer(state,1,index);
+   if(state.lastAnswer)localEventSeq++;
+   const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);duelVoice(opponent.hero,answer.correct?'special':'oops');
+   duelView.update(viewState(),challenger.id);if(state.status==='ended'&&state.winner!==null)duelVoice(state.winner===0?challenger.hero:opponent.hero,'win');else scheduleCpu();
+  },state.eligible[0]?4500:900);};
+ if(modal.open)modal.close();settings.presentationActive=true;duelView.update(viewState(),challenger.id,{localMode});scheduleCpu();
+}
 function isBattleMode(){return Boolean(game&&(game.mode==='battle-realtime'||game.mode==='battle-turn'));}
 function isMyBattleTurn(){
  if(!game||game.mode!=='battle-turn')return true;
@@ -88,6 +199,7 @@ function isMyBattleTurn(){
 }
 function stopBattleSession(){
  rescueBusy=false;
+ disposeDuel();
  raceView?.dispose();raceView=null;raceQuestionId=null;raceQuestionLoading=false;raceDismissed=false;raceBoardResumed=false;raceRewardSynced=false;rescueAfterRace=false;marbleView?.dispose();marbleView=null;minigameHost?.dispose();minigameHost=null;settings.presentationActive=false;
  activeBattleSub?.unsubscribe?.();
  activeBattleSub=null;
@@ -224,14 +336,13 @@ function updateBattleHud(){
  let timerBadge='';
  if(game.mode==='battle-realtime'){
   const rem=game.endsAt?Math.max(0,new Date(game.endsAt).getTime()-Date.now()):game.durationMinutes*60000;
-  timerBadge=cachedBattleRoom?.raceState?.status==='running'?'🏁 障礙賽中・主賽倒數暫停':`⏱️ ${formatCountdownMs(rem)}`;
+  timerBadge=cachedBattleRoom?.duelStatus==='playing'?'⚔️ 雙人對決中・主賽倒數暫停':cachedBattleRoom?.raceState?.status==='running'?'🏁 障礙賽中・主賽倒數暫停':`⏱️ ${formatCountdownMs(rem)}`;
  }else{
   const dl=cachedBattleRoom?.turnDeadline?Math.max(0,Math.ceil((new Date(cachedBattleRoom.turnDeadline).getTime()-Date.now())/1000)):30;
   const roundNo=Math.ceil(game.turn/Math.max(1,game.players.length));
   timerBadge=`輪次 ${roundNo}/${game.maxTurns} · ⏳ ${dl}s`;
  }
- const minigames=game.mode==='battle-realtime'&&game.minigameIds?.length?`<span>本場攤位：${game.minigameIds.map(id=>esc(id.toUpperCase())).join('、')}</span>`:'';
- hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span>${minigames}<span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
+ hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span><span>⚔️ 指定對手・5 題快打</span><span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
  if($('battle-standings-btn'))$('battle-standings-btn').onclick=()=>showBattleStandingsModal();
 }
 function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4200);}
@@ -376,7 +487,7 @@ function setup(){
  homeMenu.className='home-menu';
  const menuHeading=document.createElement('div');
  menuHeading.className='home-menu-heading';
- menuHeading.innerHTML='<div><span>選擇玩法・CHOOSE YOUR JOURNEY</span><strong>今天，從哪一格出發？</strong></div><button type="button" id="jump-practice-arcade">🎮 8 款小遊戲</button>';
+ menuHeading.innerHTML='<div><span>選擇玩法・CHOOSE YOUR JOURNEY</span><strong>今天，從哪一格出發？</strong></div><button type="button" id="jump-practice-arcade">🎮 數學對決練習</button>';
  homeMenu.append(menuHeading);
  for(const selector of ['.welcome-auth-card','.welcome-board-section','.welcome-mode-cards','.fineprint']){
   const section=document.querySelector('#modal-content '+selector);
@@ -385,7 +496,7 @@ function setup(){
  const practiceArcade=document.createElement('section');
  practiceArcade.className='home-practice-arcade';
  practiceArcade.setAttribute('aria-label','小遊戲練習場');
- practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>MINIGAME PRACTICE · 8 GAMES</span><strong>小遊戲練習場</strong></div><small>免登入・自由練習</small></div><div class="home-practice-grid">${PRACTICE_GAMES.map(item=>`<button type="button" data-practice-game="${item.id}" style="--practice-color:${item.color}"><span class="home-practice-icon" aria-hidden="true">${item.icon}</span><span class="home-practice-copy"><b>${item.id.toUpperCase()} ${item.title}</b><small>${item.note}</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button>`).join('')}</div><p>練習成績只在當次顯示，不會影響金幣、道具、對戰或排行榜。</p>`;
+ practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>MATH DUEL PRACTICE</span><strong>不打不相識・練習場</strong></div><small>5 題快打</small></div><div class="home-practice-grid"><button type="button" id="practice-duel-solo" style="--practice-color:#ed8161"><span class="home-practice-icon" aria-hidden="true">⚔</span><span class="home-practice-copy"><b>單人練習</b><small>免登入，與電腦練習搶答攻擊</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button><button type="button" id="practice-duel-create" style="--practice-color:#51b3da"><span class="home-practice-icon" aria-hidden="true">＋</span><span class="home-practice-copy"><b>建立網路練習房</b><small>分享房號，邀請一位夥伴對決</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button><button type="button" id="practice-duel-join" style="--practice-color:#a979d5"><span class="home-practice-icon" aria-hidden="true">⌁</span><span class="home-practice-copy"><b>加入網路練習房</b><small>輸入 6 碼房號，跨裝置練習</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button></div><p>題目隨機使用九九乘法、二位數加法與 1～9 加法。練習成績不影響正式棋盤金幣或排行榜；網路練習需先登入。</p>`;
  homeMenu.insertBefore(practiceArcade,homeMenu.querySelector('.fineprint'));
  homeBanner.after(homeMenu);
  $('jump-practice-arcade').onclick=()=>practiceArcade.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'start'});
@@ -397,7 +508,9 @@ function setup(){
  if($('welcome-blitz-btn'))$('welcome-blitz-btn').onclick=()=>showDailyBlitzModal();
  if($('welcome-rank-btn'))$('welcome-rank-btn').onclick=()=>showLeaderboardModal('class');
  $('start-practice-btn').onclick=()=>selectPracticeHero();
- document.querySelectorAll('[data-practice-game]').forEach(button=>button.onclick=()=>{void launchPracticeMinigame(button.dataset.practiceGame);});
+ $('practice-duel-solo').onclick=()=>launchLocalDuel({practice:true});
+ $('practice-duel-create').onclick=()=>requireBattleAuth(()=>{void createPracticeDuel();});
+ $('practice-duel-join').onclick=()=>requireBattleAuth(()=>showJoinPracticeDuel());
  $('open-create-room-btn').onclick=()=>requireBattleAuth(()=>showCreateBattleModal());
  $('open-join-room-btn').onclick=()=>requireBattleAuth(()=>showJoinBattleModal());
  $('start-game').onclick=()=>selectHeroes(count);
@@ -409,6 +522,24 @@ function leavePracticeMinigame(){
  practiceView?.dispose?.();practiceView=null;
  settings.presentationActive=false;
  setup();
+}
+async function createPracticeDuel(){
+ const profile=getProfile();if(!profile){requireBattleAuth(()=>{void createPracticeDuel();});return;}
+ try{
+  const result=await duelClient.createPractice(profile.nickname||'練習玩家',profile.heroId||HEROES[0].id);
+  await openOnlineDuel(result.id);
+ }catch(error){notify(error.message);}
+}
+function showJoinPracticeDuel(){
+ panel('加入數學對決練習房','<p>向建立房間的夥伴取得 6 碼房號。練習賽不影響正式金幣與排行。</p><label>練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});
+ $('duel-practice-back').onclick=setup;
+ $('duel-practice-join').onclick=async()=>{
+  const code=String($('duel-practice-code').value||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code)){notify('請輸入 6 碼練習房號。');return;}
+  const button=$('duel-practice-join');button.disabled=true;
+  try{const profile=getProfile();const result=await duelClient.joinPractice(code,profile?.nickname||'練習玩家',profile?.heroId||HEROES[0].id);await openOnlineDuel(result.id);}
+  catch(error){button.disabled=false;notify(error.message);}
+ };
 }
 function startPracticeRace(hero){
  const playerId='practice-player',rivalId='practice-rival';
@@ -648,10 +779,31 @@ function presentBranchChoice(){
  });
 }
 function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
+function presentDuelEvent(event){
+ if(!game||game.phase!=='event'||game.queue[0]!==event)return;
+ if(game.mode==='practice'){launchLocalDuel({practice:true});return;}
+ const others=game.players.map((player,index)=>({player,index})).filter(({player,index})=>index!==game.current&&
+  (game.mode!=='battle-realtime'||Boolean(player.userId)));
+ const skip=()=>{resolveDuel(game);modal.close();save();render();if(game.phase==='event')presentEvent();};
+ if(!others.length){panel('目前沒有可挑戰的夥伴','<p>等其他玩家加入後再來挑戰；這次可直接繼續擲骰。</p><button id="duel-skip" class="primary">返回棋盤</button>',{locked:true,close:false});$('duel-skip').onclick=skip;return;}
+ panel('不打不相識・指定對手',`<p>5 題數學快打：九九乘法、二位數加法與 1～9 加法。答對攻擊，勝者獲得 30 金幣，敗者不扣。</p><div class="duel-targets">${others.map(({player,index})=>`<button type="button" data-duel-target="${index}">${portrait(index)}<span><b>${esc(player.name)}</b><small>${esc(heroFor(index).name)}</small></span><strong>發出挑戰 →</strong></button>`).join('')}</div><button type="button" id="duel-skip" class="secondary">這次先不挑戰</button>`,{eyebrow:'MATH DUEL · CHOOSE AN OPPONENT',locked:true,close:false,boardPeek:true});
+ $('duel-skip').onclick=skip;
+ document.querySelectorAll('[data-duel-target]').forEach(button=>button.onclick=async()=>{
+  const index=Number(button.dataset.duelTarget);
+  if(game.mode!=='battle-realtime'||getOnlineMode()!=='supabase'){launchLocalDuel({targetIndex:index});return;}
+  button.disabled=true;
+  try{
+   await syncLocalBattlePlayer();
+   const result=await duelClient.createFormal(game.roomCode,game.players[index].userId,event.tileIndex);
+   await openOnlineDuel(result.id);
+  }catch(error){button.disabled=false;notify(error.message);}
+ });
+}
 function presentEvent(){
  if(!game||!['event','room'].includes(game.phase))return;play('card',settings);const tile=ROUTE[game.players[game.current].position],room=game.phase==='room'?ROOM_MAP[tile.roomId]:null;const e=room?{kind:'quest',zone:room.zone,eventIndex:(game.players[game.current].position+game.current+game.turn)%2,id:`room-${room.id}`}:game.queue[0];
  if(e.kind==='marble'){presentMarbleEvent(e);return;}
  if(e.kind==='minigame'){presentMinigameEvent(e);return;}
+ if(e.kind==='duel'){presentDuelEvent(e);return;}
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
  panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
@@ -851,19 +1003,12 @@ function renderMinimap(g){
   const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
   marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','10');marker.setAttribute('fill','#ffca42');marker.setAttribute('stroke','#a43753');marker.setAttribute('stroke-width','4');svg.append(marker);
  }
- if(g.mode!=='battle-turn'){
+ {
   const svg=$('minimap').querySelector('svg');
-  for(const idx of (g.mode==='battle-realtime'&&!g.minigameIds?.includes('k13')?[]:MARBLE_BOOTH_TILES)){
+  for(const idx of ALL_BOOTH_TILES){
    const tile=ROUTE[idx];if(!tile||!svg)continue;
    const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','7');marker.setAttribute('fill','#38c4d9');marker.setAttribute('stroke','#fff7c0');marker.setAttribute('stroke-width','2.5');svg.append(marker);
-  }
-  if(ENABLED_CARNIVAL_GAMES.length>0&&(g.mode!=='battle-realtime'||g.minigameIds?.some(id=>id!=='k13'))){
-   for(const idx of CARNIVAL_BOOTH_TILES){
-    const tile=ROUTE[idx];if(!tile||!svg)continue;
-    const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
-    marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','7');marker.setAttribute('fill','#ff7d6b');marker.setAttribute('stroke','#fff7c0');marker.setAttribute('stroke-width','2.5');svg.append(marker);
-   }
+   marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','7');marker.setAttribute('fill','#b378e8');marker.setAttribute('stroke','#fff7c0');marker.setAttribute('stroke-width','2.5');svg.append(marker);
   }
  }
 }
@@ -1289,7 +1434,7 @@ function showBattleLobbyModal(initialState){
    const h=HEROES.find(x=>x.id===pl.heroId)||HEROES[0],isMe=pl.userId===me?.userId;
    return `<div class="lobby-member ${isMe?'is-me':''}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"><div class="lobby-member-info"><b>${esc(pl.classCode)}・${esc(pl.nickname)}${pl.userId===room.hostUserId?' 👑 房主':''}${isMe?'（你）':''}</b><small>${esc(h.name)} · 起點：${esc(pl.spawnBadge)} ${esc(pl.spawnName)}</small></div></div>`;
   }).join('');
-  const minigameNotice=room.mode==='realtime'&&room.minigameIds?.length?`<div class="mode-banner local"><span>本場隨機攤位：${room.minigameIds.map(id=>esc(id.toUpperCase())).join('、')}</span><small>踩到攤位的玩家參加；B02 競速全員參加</small></div>`:'';
+  const minigameNotice=room.mode==='realtime'?'<div class="mode-banner local"><span>⚔️ 不打不相識・數學對決</span><small>踩到對決攤位，可指定一位玩家進行 5 題快打；勝者 ＋30 金幣</small></div>':'';
   panel(`對戰等候室 · ${players.length}／${room.maxPlayers} 人`, `${modeBannerHtml()}<div class="room-code-banner"><div><small style="display:block;font-weight:800;color:#47688a">分享 5 碼房號給同學</small><div id="lobby-room-code" class="room-code-big">${code}</div></div><button type="button" id="lobby-copy-link" class="secondary">📋 複製邀請連結</button></div><div class="mode-banner local"><span>${modeDesc}</span><small>開局分散 6 校區</small></div>${minigameNotice}<div id="lobby-players-list" class="lobby-roster">${rosterHtml}</div><div class="online-field">快速切換代表英雄<div class="hero-mini-picker">${heroBadgeOption(players.find(p=>p.userId===me?.userId)?.heroId||HEROES[0].id)}</div></div><div class="button-row" style="margin-top:12px">${isHost?'<button type="button" id="lobby-start-btn" class="primary">🚀 全員出發，開始對戰！</button>':'<button type="button" class="secondary" disabled>⏳ 等待房主按下開始對戰…</button>'}<button type="button" id="lobby-leave-btn" class="secondary">← 離開房間</button></div>`,{eyebrow:'BATTLE ROOM LOBBY',locked:true,close:false});
   $('lobby-copy-link').onclick=()=>{navigator.clipboard?.writeText(inviteUrl).then(()=>notify(`已複製房號 ${code} 邀請連結！`),()=>notify(`房號：${code}`));};
   document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=async()=>{
@@ -1297,7 +1442,7 @@ function showBattleLobbyModal(initialState){
   });
   if($('lobby-start-btn'))$('lobby-start-btn').onclick=async()=>{
    $('lobby-start-btn').disabled=true;
-   try{if(getOnlineMode()==='supabase')await configureBattleRace(code,raceTileCandidates()).catch(()=>{});const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
+   try{const next=await startBattleRoom(code);enterActiveBattle(next);}catch(err){if($('lobby-start-btn'))$('lobby-start-btn').disabled=false;notify(err.message);}
   };
   $('lobby-leave-btn').onclick=async()=>{stopBattleSession();await leaveBattleRoom(code);setup();};
  };
@@ -1335,6 +1480,7 @@ function enterActiveBattle(state){
  applyRemoteBattleProperties(room.properties);
  fullscreen();startMusic(settings);runId++;modal.close();render();scene?.setMode('follow',true);say('turn');
  handleRaceState(room,players);
+ checkRoomDuel(room);
  const mySpawn=BATTLE_SPAWNS.find(s=>s.id===game.players[myIdx]?.spawnId);
  notify(`🚀 對戰開始！你的起點在「${mySpawn?.name||'校園大門'}」！`);
 
@@ -1342,8 +1488,10 @@ function enterActiveBattle(state){
   onRoomUpdate:nextRoom=>{
    if(!game||game.roomCode!==nextRoom.roomCode)return;
    cachedBattleRoom=nextRoom;
+   if(game.mode==='battle-realtime')game.endsAt=nextRoom.endsAt;
    applyRemoteBattleProperties(nextRoom.properties);
    handleRaceState(nextRoom);
+   checkRoomDuel(nextRoom);
    if(nextRoom.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
    if(engineMode==='battle-turn'&&nextRoom.turnNumber>game.turn&&!animating){
     game.turn=nextRoom.turnNumber;
@@ -1355,8 +1503,10 @@ function enterActiveBattle(state){
   onStateRefresh:st=>{
    if(!game||game.roomCode!==st.room.roomCode)return;
    cachedBattleRoom=st.room;
+   if(game.mode==='battle-realtime')game.endsAt=st.room.endsAt;
    applyRemoteBattleProperties(st.room.properties);
    handleRaceState(st.room,st.players);
+   checkRoomDuel(st.room);
    if(st.room.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
    if(st.players.length>game.players.length){
     for(let k=game.players.length;k<st.players.length;k++){
@@ -1384,7 +1534,7 @@ function enterActiveBattle(state){
  battleTimerHandle=setInterval(()=>{
   if(!isBattleMode()||!game){clearInterval(battleTimerHandle);return;}
   updateBattleHud();
-  if(cachedBattleRoom?.raceState?.status==='running')return;
+  if(cachedBattleRoom?.raceState?.status==='running'||cachedBattleRoom?.duelStatus==='playing')return;
   if(game.mode==='battle-realtime'&&game.endsAt&&Date.now()>=new Date(game.endsAt).getTime()&&!battleFinishing){
    battleFinishing=true;
    void finishBattleRoom(game.roomCode).then(()=>{if(game){game.phase='finished';render();showBattleResultsModal();}}).catch(()=>{battleFinishing=false;});

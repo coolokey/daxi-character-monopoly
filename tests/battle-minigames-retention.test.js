@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createBattleGame, roll, advance, resolveMinigame } from '../src/engine.js';
+import { createBattleGame, roll, advance, resolveDuel } from '../src/engine.js';
 import { CARNIVAL_BOOTH_TILES, MARBLE_BOOTH_TILES, ALL_MINIGAME_IDS, normalizeBattleMinigameIds, pickBattleMinigameIds } from '../src/minigames/booth-tiles.js';
 import { normalizeBattleRoomRow, configureBattleClientDeps, createBattleRoom, getBattleRoomState } from '../src/battle-client.js';
 
@@ -20,28 +20,27 @@ test('room draw always chooses three distinct games and rejects invalid server s
   assert.deepEqual(normalizeBattleRoomRow({ room_code: 'ABCDE', mode: 'realtime', minigame_ids: ['k13', 'b05', 'b23'] }).minigameIds, ['k13', 'b05', 'b23']);
 });
 
-test('realtime booth events use only the three room games; unselected marble booth keeps quest', () => {
+test('new realtime rooms route all former booth types into the math duel', () => {
   const chosen = ['b05', 'b23', 'b21'];
   const game = createBattleGame({ players: [player], minigameIds: chosen });
   game.players[0].position = CARNIVAL_BOOTH_TILES[0] - 1;
   roll(game, 1);
   advance(game);
-  assert.equal(game.queue[0]?.kind, 'minigame');
-  assert.ok(chosen.includes(game.queue[0].gameId));
-  resolveMinigame(game, { tier: 'gold' });
+  assert.equal(game.queue[0]?.kind, 'duel');
+  resolveDuel(game, { serverAwarded: true });
   assert.equal(game.phase, 'end');
 
   const marble = createBattleGame({ players: [player], minigameIds: chosen });
   marble.players[0].position = MARBLE_BOOTH_TILES[0] - 1;
   roll(marble, 1);
   advance(marble);
-  assert.equal(marble.queue[0]?.kind, 'quest');
+  assert.equal(marble.queue[0]?.kind, 'duel');
 
   const withMarble = createBattleGame({ players: [player], minigameIds: ['k13', 'b08', 'b20'] });
   withMarble.players[0].position = MARBLE_BOOTH_TILES[0] - 1;
   roll(withMarble, 1);
   advance(withMarble);
-  assert.equal(withMarble.queue[0]?.kind, 'marble');
+  assert.equal(withMarble.queue[0]?.kind, 'duel');
 });
 
 test('local room keeps its draw and removes an expired room after seven days', async () => {

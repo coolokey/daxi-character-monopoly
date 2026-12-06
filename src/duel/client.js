@@ -1,6 +1,10 @@
 import { getSupabaseClient } from '../online-client.js';
 
 const REASONS = Object.freeze({
+  invalid_game_mode: '請選擇有效的小遊戲。',
+  mode_mismatch: '房號屬於另一款遊戲，請到對應遊戲的網路練習加入。',
+  shot_unavailable: '目前沒有你的發射機會，請同步後再試。',
+  invalid_aim: '請將角度設在 15～75 度、火力設在 30～75。',
   login_required: '請先登入學生通行證，再開始網路對決。',
   room_unavailable: '房間已結束或過期，請重新建立。',
   duel_unavailable: '這場對決已結束或無法加入。',
@@ -23,16 +27,17 @@ export function createDuelClient({ getSupabase = getSupabaseClient } = {}) {
     return data;
   }
   return {
-    createFormal: (roomCode, targetUserId, tileIndex) => call('duel_create_formal', {
-      p_room_code: roomCode, p_target_user_id: targetUserId, p_tile_index: tileIndex,
+    createFormal: (roomCode, targetUserId, tileIndex, gameMode='duel') => call('duel_create_formal_mode', {
+      p_room_code: roomCode, p_target_user_id: targetUserId, p_tile_index: tileIndex, p_game_mode:gameMode,
     }),
-    createPractice: (name, hero) => call('duel_create_practice', { p_name: name, p_hero: hero }),
-    joinPractice: (code, name, hero) => call('duel_join_practice', { p_code: code, p_name: name, p_hero: hero }),
+    createPractice: (name, hero, gameMode='duel') => call('duel_create_practice_mode', { p_name: name, p_hero: hero, p_game_mode:gameMode }),
+    joinPractice: (code, name, hero, gameMode='duel') => call('duel_join_practice_mode', { p_code: code, p_name: name, p_hero: hero, p_game_mode:gameMode }),
     acceptFormal: id => call('duel_accept_formal', { p_id: id }),
     getState: id => call('duel_get_state', { p_id: id }),
     answer: (id, questionIndex, choice) => call('duel_answer', {
       p_id: id, p_question_index: questionIndex, p_choice: choice,
     }),
+    fire: (id,angle,power) => call('duel_tank_fire',{p_id:id,p_angle:angle,p_power:power}),
     cancel: id => call('duel_cancel', { p_id: id }),
   };
 }

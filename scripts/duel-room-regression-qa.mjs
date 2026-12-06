@@ -1,6 +1,8 @@
 // 隔離的模擬 Supabase：走真正首頁按鈕，不讀寫正式資料庫或帳號。
 import { chromium, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import {calculateTankShot} from '../src/duel/tank.js';
+const selectedMode=process.env.QA_MODE||'duel';
 const base = process.env.QA_URL || 'http://127.0.0.1:5173/';
 const env = readFileSync('.env.local', 'utf8');
 const service = new URL(env.match(/^VITE_SUPABASE_URL=["']?([^\s"']+)/m)[1]);
@@ -29,12 +31,21 @@ async function player(person, viewport) {
     else if (url.pathname.includes('/rest/v1/public_profiles')) body = { user_id: person.id, class_code: '999', nickname: person.name, hero_id: person.hero };
     else if (url.pathname.includes('/rest/v1/rpc/')) {
       const rpc = url.pathname.split('/').pop();
-      if (rpc === 'duel_create_practice') { creates++; match = fresh(); body = { ok: true, id: match.id }; }
+      if (rpc === 'duel_create_practice_mode') { creates++; match = {...fresh(),gameMode:route.request().postDataJSON().p_game_mode}; body = { ok: true, id: match.id }; }
       else if (rpc === 'duel_get_state') {
         if (failNext) { failNext = false; return route.fulfill({ status: 500, json: { message: '模擬暫時無法連線' } }); }
         body = match;
       }
-      else if (rpc === 'duel_join_practice') { match = { ...match, opponent: guest, status: 'playing', question, eligible: [host.id, guest.id] }; body = { ok: true, id: match.id }; }
+      else if (rpc === 'duel_join_practice_mode') { match = { ...match, opponent: guest, status: 'playing', question, eligible: [host.id, guest.id] }; body = { ok: true, id: match.id }; }
+      else if (rpc === 'duel_tank_fire') {
+        const args=route.request().postDataJSON();const shot=calculateTankShot(args.p_angle,args.p_power,match.questionIndex);
+        const q=match.questionIndex+1;
+        match={...match,pendingShot:null,eligible:[host.id,guest.id],questionIndex:q,eventSeq:match.eventSeq+1,scores:[q,0],health:[50,50-q*10],status:q===5?'ended':'playing',winner:q===5?host.id:null,lastEvent:{...shot,kind:'shot',correct:shot.hit,player:host.id,seq:match.eventSeq+1}};
+        body=match;
+      }
+      else if (rpc === 'duel_answer' && match.gameMode==='tank') {
+        match={...match,pendingShot:{player:host.id},eligible:[],eventSeq:match.eventSeq+1,lastEvent:{kind:'aim',correct:true,player:host.id,seq:match.eventSeq+1}};body=match;
+      }
       else if (rpc === 'duel_answer') {
         const seq = match.eventSeq + 1;
         match = { ...match, eventSeq: seq, questionIndex: seq, scores: [seq, 0], health: [50, 50-seq*10],
@@ -55,34 +66,42 @@ async function player(person, viewport) {
 try {
   const a = await player(host, { width: 390, height: 844 });
   const b = await player(guest, { width: 1280, height: 800 });
-  await a.locator('#practice-duel-create').click();
+  await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toContainText('ABC123');
   await expect(a.locator('.duel-empty-seat, .mini-empty')).toBeVisible();
   await expect(a.locator('#modal')).not.toBeVisible();
-  await b.locator('#practice-duel-join').click();
+  await b.locator(`#practice-${selectedMode}-join`).click();
   await b.locator('#duel-practice-code').fill('ABC123');
   await b.locator('#duel-practice-join').click();
   await expect(a.locator('.duel-question')).toBeVisible();
   await expect(b.locator('.duel-question')).toBeVisible();
+  await expect(a.locator('.duel-overlay')).toHaveAttribute('data-game-mode',selectedMode);
   const sharedMode = await a.locator('.duel-overlay').getAttribute('data-game-mode');
   await expect(b.locator('.duel-overlay')).toHaveAttribute('data-game-mode', sharedMode);
   for (let i=1; i<=5; i++) {
     await a.locator('.duel-choices button').filter({ hasText: /^56$/ }).click();
+    if(selectedMode==='tank'){
+      await expect(a.locator('#tank-fire')).toBeVisible();
+      await expect(b.locator('#tank-fire')).toHaveCount(0);
+      await a.locator('#tank-power').fill(String(Math.round(Math.sqrt((240+((i-1)%3)*30)*9.8))));
+      if(i===1){await a.waitForTimeout(850);await expect(a.locator('#tank-power')).toHaveValue(String(Math.round(Math.sqrt(240*9.8))));}
+      await a.locator('#tank-fire').click();
+    }
     if (i<5) await expect(a.locator('.duel-question>span')).toHaveText(`第 ${i+1}／5 題`);
   }
   await expect(a.locator('.duel-result h2')).toHaveText('你贏了！');
   await expect(b.locator('.duel-result h2')).toContainText('對手勝出');
   await a.locator('#duel-done').click();
   await b.locator('#duel-done').click();
-  await a.locator('#practice-duel-create').click();
+  await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toBeVisible();
   await a.locator('#duel-leave').click();
-  await expect(a.locator('#practice-duel-create')).toBeVisible();
+  await expect(a.locator(`#practice-${selectedMode}-create`)).toBeVisible();
   failNext = true;
-  await a.locator('#practice-duel-create').click();
-  await expect(a.locator('#practice-duel-create')).toBeVisible();
+  await a.locator(`#practice-${selectedMode}-create`).click();
+  await expect(a.locator(`#practice-${selectedMode}-create`)).toBeVisible();
   await expect(a.locator('.duel-overlay')).toHaveCount(0);
-  await a.locator('#practice-duel-create').click();
+  await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toContainText('ABC123');
   await a.locator('#duel-leave').click();
   expect(creates).toBe(initialCreates+4);

@@ -1,6 +1,7 @@
 export const DUEL_STARTING_HEALTH = 50;
 
-export function createDuelState(questions) {
+import { tankWinner } from './tank.js';
+export function createDuelState(questions, {gameMode='duel'} = {}) {
   if (!Array.isArray(questions) || questions.length !== 5) throw new Error('對決需要 5 題');
   return {
     questions,
@@ -11,6 +12,7 @@ export function createDuelState(questions) {
     status: 'playing',
     winner: null,
     lastAnswer: null,
+    gameMode, pendingShot:null,
   };
 }
 
@@ -18,6 +20,8 @@ export function submitDuelAnswer(state, seat, answerIndex) {
   if (state?.status !== 'playing' || ![0, 1].includes(seat) || !state.eligible[seat]
       || !Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return state;
   const correct = answerIndex === state.questions[state.questionIndex].answerIndex;
+  if (correct && state.gameMode === 'tank') return {...state,eligible:[false,false],pendingShot:{seat},
+    lastAnswer:{seat,answerIndex,correct:true,kind:'aim',questionIndex:state.questionIndex}};
   const scores = [...state.scores];
   const health = [...state.health];
   const eligible = [...state.eligible];
@@ -31,7 +35,7 @@ export function submitDuelAnswer(state, seat, answerIndex) {
     if (!eligible[0] && !eligible[1]) questionIndex += 1;
   }
   const ended = health.includes(0) || questionIndex >= 5;
-  const winner = !ended ? null
+  const winner = !ended ? null : state.gameMode==='tank' ? tankWinner(health,scores)
     : health[0] === 0 ? 1
     : health[1] === 0 ? 0
     : scores[0] === scores[1] ? null

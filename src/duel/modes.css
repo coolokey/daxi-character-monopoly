@@ -177,7 +177,7 @@
 }
 .mini-empty small { display: block; font-size: 13px; }
 
-/* 拔河：原畫 Q 版角色＋麻繩＋紅旗 */
+/* 拔河：專屬拉繩動作圖／雙手握繩＋麻繩＋紅旗 */
 .mini-puller {
   position: absolute;
   left: 0;
@@ -188,8 +188,13 @@
   align-items: flex-end;
   justify-content: center;
   transform-origin: 50% 88%;
-  transform: rotate(-10deg);
+  transform: rotate(-14deg);
   transition: transform .25s ease-out;
+  animation: puller-strain-left 1.6s ease-in-out infinite alternate;
+}
+.mini-puller.has-tug-pose {
+  transform: rotate(-4deg);
+  animation: puller-strain-tug-left 1.6s ease-in-out infinite alternate;
 }
 .mini-puller:before {
   content: '';
@@ -211,7 +216,24 @@
   object-position: center bottom;
   filter: drop-shadow(0 8px 6px rgba(14, 32, 52, .52));
 }
-.mini-team-right .mini-puller { transform: scaleX(-1) rotate(-10deg); }
+.tug-grip-hands {
+  position: absolute;
+  z-index: 4;
+  left: 48%;
+  top: 48%;
+  width: 34%;
+  max-width: 96px;
+  height: auto;
+  filter: drop-shadow(0 3px 3px rgba(20, 26, 36, .45));
+}
+.mini-team-right .mini-puller {
+  transform: scaleX(-1) rotate(-14deg);
+  animation-name: puller-strain-right;
+}
+.mini-team-right .mini-puller.has-tug-pose {
+  transform: scaleX(-1) rotate(-4deg);
+  animation-name: puller-strain-tug-right;
+}
 .mini-team.is-performing .mini-puller { animation: puller-heave-left .72s cubic-bezier(.22, .9, .3, 1); }
 .mini-team-right.is-performing .mini-puller { animation-name: puller-heave-right; }
 .mini-team.is-struck .mini-puller { animation: puller-slip-left .65s ease-out; }
@@ -238,9 +260,9 @@
 
 .tug-rope {
   position: absolute;
-  z-index: 2;
-  top: 67%;
-  left: calc(16% + var(--pull, 0%));
+  z-index: 3;
+  top: 66%;
+  left: calc(16% + var(--pull, 0%) * 0.85);
   width: 68%;
   height: 22px;
   transform: translateY(-50%);
@@ -260,8 +282,8 @@
 }
 .tug-rope.is-pulling { animation: rope-shift .62s cubic-bezier(.18, .9, .3, 1.15); }
 @keyframes rope-shift {
-  from { left: calc(16% + var(--pull-from, 0%)); }
-  to { left: calc(16% + var(--pull, 0%)); }
+  from { left: calc(16% + var(--pull-from, 0%) * 0.85); }
+  to { left: calc(16% + var(--pull, 0%) * 0.85); }
 }
 
 /* 坦克大戰：Q 版原畫駕駛＋轉動砲管＋卡通坦克車體 */
@@ -333,6 +355,28 @@
   transform: rotate(-24deg);
 }
 
+.tank-cockpit-controls {
+  position: absolute;
+  z-index: 3;
+  left: 52%;
+  bottom: 83%;
+  width: 34%;
+  height: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(15, 24, 36, .45));
+}
+.mini-tank-blue .tank-cockpit-controls {
+  left: 49%;
+  bottom: 87%;
+}
+.tank-lever-left { transform-origin: 36px 44px; transition: transform .15s ease-out; }
+.tank-lever-right { transform-origin: 78px 44px; transition: transform .15s ease-out; }
+.mini-team.is-aiming .mini-tank-pilot { animation: pilot-aim-bob .9s ease-in-out infinite alternate; }
+.mini-team.is-aiming .tank-lever-left { transform: rotate(calc((var(--aim-angle, 45deg) - 45deg) * 0.45)); }
+.mini-team.is-aiming .tank-lever-right { animation: lever-operate .7s ease-in-out infinite alternate; }
+.mini-team.is-performing .mini-tank-pilot { animation: pilot-fire-kick .52s ease-out; }
+
 .mini-team.is-performing .mini-tank { animation: tank-recoil-left .55s ease-out; }
 .mini-team-right.is-performing .mini-tank { animation-name: tank-recoil-right; }
 .mini-team.is-struck .mini-tank { animation: tank-hit .62s .28s ease-out; }
@@ -373,16 +417,44 @@
 #tank-fire:disabled { opacity: .5; }
 
 /* 動畫 */
+@keyframes puller-strain-left {
+  0% { transform: rotate(-12deg) translateX(0); }
+  100% { transform: rotate(-16deg) translateX(-3%); }
+}
+@keyframes puller-strain-right {
+  0% { transform: scaleX(-1) rotate(-12deg) translateX(0); }
+  100% { transform: scaleX(-1) rotate(-16deg) translateX(-3%); }
+}
+@keyframes puller-strain-tug-left {
+  0% { transform: rotate(-2deg) translateX(0); }
+  100% { transform: rotate(-6deg) translateX(-2%); }
+}
+@keyframes puller-strain-tug-right {
+  0% { transform: scaleX(-1) rotate(-2deg) translateX(0); }
+  100% { transform: scaleX(-1) rotate(-6deg) translateX(-2%); }
+}
 @keyframes puller-heave-left {
-  35% { transform: translateX(-12%) rotate(-20deg) scale(1.06); }
-  75% { transform: translateX(-5%) rotate(-14deg); }
+  35% { transform: translateX(-11%) rotate(-10deg) scale(1.05); }
+  75% { transform: translateX(-5%) rotate(-6deg); }
 }
 @keyframes puller-heave-right {
-  35% { transform: scaleX(-1) translateX(-12%) rotate(-20deg) scale(1.06); }
-  75% { transform: scaleX(-1) translateX(-5%) rotate(-14deg); }
+  35% { transform: scaleX(-1) translateX(-11%) rotate(-10deg) scale(1.05); }
+  75% { transform: scaleX(-1) translateX(-5%) rotate(-6deg); }
 }
-@keyframes puller-slip-left { 45% { transform: translateX(8%) rotate(-3deg); } }
-@keyframes puller-slip-right { 45% { transform: scaleX(-1) translateX(8%) rotate(-3deg); } }
+@keyframes puller-slip-left { 45% { transform: translateX(8%) rotate(5deg); } }
+@keyframes puller-slip-right { 45% { transform: scaleX(-1) translateX(8%) rotate(5deg); } }
+@keyframes pilot-aim-bob {
+  0% { transform: translateX(-50%) rotate(2deg); }
+  100% { transform: translateX(-48%) rotate(6deg) translateY(2px); }
+}
+@keyframes lever-operate {
+  0% { transform: rotate(-10deg); }
+  100% { transform: rotate(12deg); }
+}
+@keyframes pilot-fire-kick {
+  35% { transform: translateX(-56%) rotate(-8deg); }
+  75% { transform: translateX(-49%) rotate(2deg); }
+}
 @keyframes badge-pop {
   0% { opacity: 0; translate: 0 10px; scale: .75; }
   30% { opacity: 1; translate: 0 -4px; scale: 1.08; }
@@ -423,7 +495,8 @@
 
   .mini-team { width: 45%; }
   .mini-puller { height: 59%; bottom: 4%; }
-  .tug-rope { top: 69%; height: 18px; }
+  .tug-grip-hands { top: 48%; width: 36%; left: 48%; }
+  .tug-rope { top: 68%; height: 18px; }
   .tug-flag { font-size: 32px; top: -14px; }
   .mini-tank { width: 84%; bottom: 5%; }
   .tank-lane { padding: 0 12% 4px; }

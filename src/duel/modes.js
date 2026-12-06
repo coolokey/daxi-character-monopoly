@@ -4,6 +4,7 @@ export const DUEL_MODES = Object.freeze({
   tank: { title: '校門坦克大戰', note: '答對取得砲彈，調角度與火力，親手瞄準發射', icon: '▰' },
 });
 const ids = Object.keys(DUEL_MODES);
+const TUG_POSE_HEROES = new Set(['track-sprinter', 'science-maker', 'street-dancer']);
 
 // 只依不可變的對決識別抽選。房主／房客／重連使用同一值，不送客戶端答案或改伺服器判題。
 export function modeForMatch(id) {
@@ -31,6 +32,53 @@ function braidedRopeSvg() {
     </defs>
     <rect x="2" y="7" width="596" height="14" rx="7" fill="url(#hemp-twist)" stroke="#4f2d14" stroke-width="3.5"/>
     <line x1="8" y1="10.5" x2="592" y2="10.5" stroke="#fff4c4" stroke-width="1.5" opacity=".65"/>
+  </svg>`;
+}
+
+function tugGripHandsSvg(hero) {
+  const cuff = escape(hero.color || '#f47935');
+  const trim = escape(hero.accent || '#fff4df');
+  return `<svg class="tug-grip-hands" viewBox="0 0 96 64" aria-hidden="true">
+    <path d="M4 34L26 30" stroke="${cuff}" stroke-width="11" stroke-linecap="round"/>
+    <path d="M12 45L39 42" stroke="#ffd8b4" stroke-width="12" stroke-linecap="round"/>
+    <rect x="18" y="21" width="12" height="16" rx="4" fill="${cuff}" stroke="#3b2014" stroke-width="3"/>
+    <rect x="21" y="23" width="4" height="12" rx="2" fill="${trim}"/>
+    <g transform="translate(28,15)">
+      <rect x="0" y="2" width="26" height="22" rx="9" fill="#ffd8b4" stroke="#3b2014" stroke-width="3.2"/>
+      <path d="M7 3V22M14 3V22M20 4V21" stroke="#c8825a" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(52,18)">
+      <rect x="0" y="2" width="26" height="22" rx="9" fill="#ffd8b4" stroke="#3b2014" stroke-width="3.2"/>
+      <path d="M7 3V22M14 3V22M20 4V21" stroke="#c8825a" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <path d="M82 10L92 4M84 22L94 22" stroke="#fff6b8" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function tankCockpitControlsSvg(variant) {
+  const panel = variant === 'orange' ? '#e87928' : '#2a8bd1';
+  const accent = variant === 'orange' ? '#ffd985' : '#bceeff';
+  return `<svg class="tank-cockpit-controls" viewBox="0 0 120 56" aria-hidden="true">
+    <g class="tank-lever-left">
+      <line x1="36" y1="44" x2="29" y2="17" stroke="#331d14" stroke-width="7.5" stroke-linecap="round"/>
+      <line x1="36" y1="44" x2="29" y2="17" stroke="#8999ab" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="28" cy="14" r="7.5" fill="#ff5238" stroke="#331d14" stroke-width="3"/>
+      <circle cx="26" cy="12" r="2.3" fill="#ffd9c9"/>
+      <rect x="19" y="13" width="17" height="14" rx="6" fill="#ffd8b4" stroke="#331d14" stroke-width="2.8"/>
+      <path d="M24 14V26M29 14V26" stroke="#c8825a" stroke-width="1.8"/>
+    </g>
+    <g class="tank-lever-right">
+      <line x1="78" y1="44" x2="86" y2="15" stroke="#331d14" stroke-width="7.5" stroke-linecap="round"/>
+      <line x1="78" y1="44" x2="86" y2="15" stroke="#8999ab" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="87" cy="12" r="7.5" fill="#ffca38" stroke="#331d14" stroke-width="3"/>
+      <circle cx="85" cy="10" r="2.3" fill="#fff7cc"/>
+      <rect x="78" y="11" width="17" height="14" rx="6" fill="#ffd8b4" stroke="#331d14" stroke-width="2.8"/>
+      <path d="M83 12V24M88 12V24" stroke="#c8825a" stroke-width="1.8"/>
+    </g>
+    <path d="M12 40Q60 32 108 40L102 53H18Z" fill="${panel}" stroke="#331d14" stroke-width="3.2"/>
+    <rect x="42" y="39" width="36" height="10" rx="4" fill="#173247" stroke="${accent}" stroke-width="2"/>
+    <circle cx="52" cy="44" r="2.2" fill="#70ff9c"/>
+    <rect x="58" y="42" width="15" height="4" rx="2" fill="#ffe175"/>
   </svg>`;
 }
 
@@ -76,8 +124,8 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl) {
     if (!player?.id) {
       return `<div class="mini-team mini-team-${side}" style="--team-color:${hero.color}"><div class="mini-empty">？<small>等待加入</small></div></div>`;
     }
-    const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
     if (mode === 'tank') {
+      const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
       const variant = index === 0 ? 'orange' : 'blue';
       const hullSrc = `${base}duel/dd2p/props/tank-${variant}.webp`;
       return `<div class="mini-team mini-team-${side}${aiming ? ' is-aiming' : ''}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}" style="--team-color:${hero.color}">
@@ -85,12 +133,18 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl) {
           <img class="mini-tank-pilot" src="${escape(sprite)}" alt="${escape(hero.name)}角色">
           ${tankBarrelSvg(variant)}
           <img class="mini-tank-hull" src="${escape(hullSrc)}" alt="${variant === 'orange' ? '橘色' : '藍色'}卡通坦克">
+          ${tankCockpitControlsSvg(variant)}
         </div>
       </div>`;
     }
+    const hasTugPose = TUG_POSE_HEROES.has(hero.id);
+    const sprite = hasTugPose
+      ? `${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`
+      : `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
     return `<div class="mini-team mini-team-${side}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}" style="--team-color:${hero.color}">
-      <div class="mini-puller" role="img" aria-label="${escape(hero.name)}奮力拔河">
+      <div class="mini-puller${hasTugPose ? ' has-tug-pose' : ''}" role="img" aria-label="${escape(hero.name)}雙手緊握麻繩奮力拔河">
         <img class="mini-hero-img" src="${escape(sprite)}" alt="${escape(hero.name)}角色">
+        ${!hasTugPose ? tugGripHandsSvg(hero) : ''}
         ${attacking ? '<em class="mini-badge mini-badge-pull">用力拉！</em>' : hit ? '<em class="mini-badge mini-badge-slip">💦 撐住！</em>' : ''}
       </div>
     </div>`;

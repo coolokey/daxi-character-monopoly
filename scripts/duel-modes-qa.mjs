@@ -20,7 +20,11 @@ try {
     await page.locator(`#practice-${mode}-solo`).click();
     await expect(page.locator(`.duel-overlay[data-game-mode="${mode}"]`)).toBeVisible();
     await expect(page.locator(mode==='duel'?'.duel-arena':`.mini-arena-${mode}`)).toBeVisible();
-    if(mode!=='duel') await expect(page.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
+    if(mode!=='duel') {
+      await expect(page.locator('.mini-fx-host')).toHaveAttribute('data-ready','true',{timeout:15000});
+      const imgsReady = await page.evaluate(() => Array.from(document.querySelectorAll('.mini-arena img')).every(img => img.complete && img.naturalWidth > 0));
+      expect(imgsReady).toBe(true);
+    }
     for(let n=0;n<5;n++){
       const prompt=await page.locator('.duel-question h2').innerText();
       const m=prompt.match(/(\d+)\s*([×＋])\s*(\d+)/);
@@ -30,13 +34,14 @@ try {
         await expect(page.locator('#tank-fire')).toBeVisible();
         const power=Math.round(Math.sqrt((240+(n%3)*30)*9.8));
         await page.locator('#tank-power').fill(String(power));
-        await expect(page.locator('.mini-3d-host canvas')).toBeVisible();
+        await expect(page.locator('.mini-fx-host canvas')).toBeVisible();
         if(n===0)await page.screenshot({path:`qa/dev058/tank-aim-${width}.png`});
         await page.locator('#tank-fire').click();
       }
       if(n===0&&mode!=='duel'){
         const cue=mode==='tug'?'tug-pull':'tank-hit';
         await expect.poll(()=>page.evaluate(cue=>window.playedEffects.some(url=>url.endsWith(`/duel/${cue}.wav`)),cue)).toBe(true);
+        await page.waitForTimeout(80);
         await page.screenshot({path:`qa/dev058/${mode}-${width}.png`});
       }
     }

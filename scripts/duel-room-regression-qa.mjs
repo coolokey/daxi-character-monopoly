@@ -79,9 +79,9 @@ try {
   await expect(a.locator('.duel-overlay')).toHaveAttribute('data-game-mode',selectedMode);
   const sharedMode = await a.locator('.duel-overlay').getAttribute('data-game-mode');
   if(selectedMode!=='duel'){
-    await expect(a.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
-    await expect(b.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
-    await a.evaluate(()=>window.qaCanvas=document.querySelector('.mini-3d-host canvas'));
+    await expect(a.locator('.mini-fx-host')).toHaveAttribute('data-ready','true',{timeout:15000});
+    await expect(b.locator('.mini-fx-host')).toHaveAttribute('data-ready','true',{timeout:15000});
+    await a.evaluate(()=>window.qaCanvas=document.querySelector('.mini-fx-host canvas'));
   }
   await expect(b.locator('.duel-overlay')).toHaveAttribute('data-game-mode', sharedMode);
   for (let i=1; i<=5; i++) {
@@ -98,11 +98,11 @@ try {
   await expect(a.locator('.duel-result h2')).toHaveText('你贏了！');
   await expect(b.locator('.duel-result h2')).toContainText('對手勝出');
   if(selectedMode!=='duel'){
-    expect(await a.evaluate(()=>window.qaCanvas===document.querySelector('.mini-3d-host canvas'))).toBe(true);
-    await expect(a.locator('.mini-3d-host canvas')).toHaveCount(1);
+    expect(await a.evaluate(()=>window.qaCanvas===document.querySelector('.mini-fx-host canvas'))).toBe(true);
+    await expect(a.locator('.mini-fx-host canvas')).toHaveCount(1);
   }
   await a.locator('#duel-done').click();
-  await expect(a.locator('.mini-3d-host canvas')).toHaveCount(0);
+  await expect(a.locator('.mini-fx-host canvas')).toHaveCount(0);
   await b.locator('#duel-done').click();
   await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toBeVisible();

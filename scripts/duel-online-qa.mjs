@@ -74,12 +74,12 @@ async function runModeMatch(host, guest, mode) {
   await expect(guest.page.locator(`.duel-overlay[data-game-mode="${mode}"]`)).toBeVisible();
 
   if (mode !== 'duel') {
-    await expect(host.page.locator('.mini-3d-host')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
-    await expect(guest.page.locator('.mini-3d-host')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
-    await expect(host.page.locator('.mini-3d-host canvas')).toBeVisible();
-    await expect(guest.page.locator('.mini-3d-host canvas')).toBeVisible();
+    await expect(host.page.locator('.mini-fx-host')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+    await expect(guest.page.locator('.mini-fx-host')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+    await expect(host.page.locator('.mini-fx-host canvas')).toBeVisible();
+    await expect(guest.page.locator('.mini-fx-host canvas')).toBeVisible();
     await host.page.evaluate(() => {
-      window.qaCanvas = document.querySelector('.mini-3d-host canvas');
+      window.qaCanvas = document.querySelector('.mini-fx-host canvas');
     });
   }
 
@@ -107,8 +107,8 @@ async function runModeMatch(host, guest, mode) {
   await expect(guest.page.locator('.duel-result h2')).toContainText('對手勝出', { timeout: 15000 });
 
   if (mode !== 'duel') {
-    expect(await host.page.evaluate(() => window.qaCanvas === document.querySelector('.mini-3d-host canvas'))).toBe(true);
-    await expect(host.page.locator('.mini-3d-host canvas')).toHaveCount(1);
+    expect(await host.page.evaluate(() => window.qaCanvas === document.querySelector('.mini-fx-host canvas'))).toBe(true);
+    await expect(host.page.locator('.mini-fx-host canvas')).toHaveCount(1);
   }
 
   await assertNoHorizontalOverflow(host.page, `host(${mode})`);
@@ -120,8 +120,8 @@ async function runModeMatch(host, guest, mode) {
   await expect(guest.page.locator(`#practice-${mode}-solo`)).toBeVisible();
 
   if (mode !== 'duel') {
-    await expect(host.page.locator('.mini-3d-host canvas')).toHaveCount(0);
-    await expect(guest.page.locator('.mini-3d-host canvas')).toHaveCount(0);
+    await expect(host.page.locator('.mini-fx-host canvas')).toHaveCount(0);
+    await expect(guest.page.locator('.mini-fx-host canvas')).toHaveCount(0);
   }
 }
 

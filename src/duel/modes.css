@@ -59,3 +59,8 @@
 .mini-team:not(.is-aiming) .tank-barrel{transform:none}
 
 .tank-shot:after{left:var(--shot-end,72%);right:auto}.tank-shot.from-right:after{left:auto;right:var(--shot-end,72%)}.tank-shot.is-miss:after{content:"·";color:#c7a169;text-shadow:0 0 12px #dac197;font-size:70px}
+.mini-3d-host{position:absolute;inset:0;z-index:1;pointer-events:none}
+.mini-3d-host canvas{display:block;width:100%;height:100%}
+.mini-3d-host[data-ready=error],.mini-3d-host[data-ready=loading]{visibility:hidden}
+.mini-arena.has-3d .mini-puller,.mini-arena.has-3d .mini-tank,.mini-arena.has-3d .tug-rope,.mini-arena.has-3d .tug-centerline,.mini-arena.has-3d .tank-center-mark,.mini-arena.has-3d .arena-decor,.mini-arena.has-3d .tank-shot i,.mini-arena.has-3d .tank-shot:after,.mini-arena.has-3d .tank-trajectory{display:none}
+.mini-arena.has-3d .mini-team{pointer-events:none}

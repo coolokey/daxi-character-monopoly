@@ -37,6 +37,23 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
   let lastStatus = null;
   let impactTimer = null;
   let aimAngle=45,aimPower=45;
+  let scene3d=null,sceneMode=null,sceneLoading=null,sceneState=null;
+  const sceneHost=document.createElement('div');sceneHost.className='mini-3d-host';
+  sceneHost.addEventListener('scene-ready',()=>{sceneHost.parentElement?.classList.add('has-3d');scene3d?.setAim(aimAngle,aimPower);});
+  sceneHost.addEventListener('scene-error',()=>sceneHost.parentElement?.classList.remove('has-3d'));
+  function syncScene(mode,state){
+    sceneState=state;
+    if(mode==='duel'){scene3d?.dispose();scene3d=null;sceneMode=null;return;}
+    const arena=root.querySelector('.mini-arena');if(!arena)return;
+    arena.append(sceneHost);if(sceneHost.dataset.ready==='true')arena.classList.add('has-3d');
+    if(scene3d && sceneMode!==mode){scene3d.dispose();scene3d=null;}
+    sceneMode=mode;
+    if(scene3d){scene3d.update(state);return;}
+    if(!sceneLoading){sceneLoading=import('./scene3d.js').then(({createDuelScene})=>{
+      if(!root.isConnected||sceneMode==='duel')return;
+      try{scene3d=createDuelScene(sceneHost,sceneMode,HEROES,{reduced:document.body.classList.contains('reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches});scene3d.update(sceneState);}catch(error){sceneHost.dataset.ready='error';sceneHost.dataset.error=error.message;}
+    }).catch(()=>{sceneHost.dataset.ready='error';sceneHost.parentElement?.classList.remove('has-3d');}).finally(()=>{sceneLoading=null;});}
+  }
 
   function update(state, myUserId, { localMode = false, gameMode = null } = {}) {
     if (!state) return;
@@ -97,13 +114,14 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
       ${arena}
       <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>${waiting}${aiming}${prompt}${result ? `<div class="duel-result"><h2>${escapeHtml(result)}</h2><p>${state.kind === 'formal' && state.winner ? '勝者取得 30 枚金幣，敗者不扣金幣。' : '謝謝一起練習！'}</p><button type="button" id="duel-done" class="duel-primary">返回${state.kind === 'formal' ? '棋盤' : '練習區'}</button></div>` : ''}
     </div>`;
+    syncScene(mode,state);
     root.querySelectorAll('[data-duel-choice]').forEach(button => button.addEventListener('click', () => {
       root.querySelectorAll('[data-duel-choice]').forEach(choice => { choice.disabled = true; });
       onAnswer?.(state.questionIndex, Number(button.dataset.duelChoice), Number(button.dataset.duelSeat));
     }));
     if(canFire && active){
       const preview=()=>{
-        const shot=calculateTankShot(aimAngle,aimPower,state.questionIndex);
+        const shot=calculateTankShot(aimAngle,aimPower,state.questionIndex);scene3d?.setAim(aimAngle,aimPower);
         root.querySelector('#aim-angle-value').textContent=aimAngle+'°';root.querySelector('#aim-power-value').textContent=aimPower;
         root.querySelector('#tank-aim-readout').textContent=`預估落點 ${Math.round(shot.landing)} 公尺 · ${shot.damage===10?'瞄準中心！':shot.damage===5?'可能擦邊，再調整一下！':'距離還不準，試試角度與火力。'}`;
         const arena=root.querySelector('.mini-arena-tank');let svg=arena?.querySelector('.tank-trajectory');
@@ -122,5 +140,5 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
     root.querySelector('#duel-done')?.addEventListener('click', () => onExit?.());
   }
 
-  return { root, update, dispose: () => { clearTimeout(effectTimer); clearTimeout(impactTimer); root.remove(); } };
+  return { root, update, dispose: () => { clearTimeout(effectTimer); clearTimeout(impactTimer); scene3d?.dispose();sceneMode='duel';root.remove(); } };
 }

@@ -36,7 +36,7 @@ async function player(person, viewport) {
         if (failNext) { failNext = false; return route.fulfill({ status: 500, json: { message: '模擬暫時無法連線' } }); }
         body = match;
       }
-      else if (rpc === 'duel_join_practice_mode') { match = { ...match, opponent: guest, status: 'playing', question, eligible: [host.id, guest.id] }; body = { ok: true, id: match.id }; }
+      else if (rpc === 'duel_join_practice') { match = { ...match, opponent: guest, status: 'playing', question, eligible: [host.id, guest.id] }; body = { ok: true, id: match.id }; }
       else if (rpc === 'duel_tank_fire') {
         const args=route.request().postDataJSON();const shot=calculateTankShot(args.p_angle,args.p_power,match.questionIndex);
         const q=match.questionIndex+1;
@@ -66,17 +66,23 @@ async function player(person, viewport) {
 try {
   const a = await player(host, { width: 390, height: 844 });
   const b = await player(guest, { width: 1280, height: 800 });
+  await expect(a.locator(`#practice-${selectedMode}-create`)).toHaveText('建立對戰房');
   await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toContainText('ABC123');
   await expect(a.locator('.duel-empty-seat, .mini-empty')).toBeVisible();
   await expect(a.locator('#modal')).not.toBeVisible();
-  await b.locator(`#practice-${selectedMode}-join`).click();
+  await b.locator(`#practice-${selectedMode==='duel'?'tank':'duel'}-join`).click();
   await b.locator('#duel-practice-code').fill('ABC123');
   await b.locator('#duel-practice-join').click();
   await expect(a.locator('.duel-question')).toBeVisible();
   await expect(b.locator('.duel-question')).toBeVisible();
   await expect(a.locator('.duel-overlay')).toHaveAttribute('data-game-mode',selectedMode);
   const sharedMode = await a.locator('.duel-overlay').getAttribute('data-game-mode');
+  if(selectedMode!=='duel'){
+    await expect(a.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
+    await expect(b.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
+    await a.evaluate(()=>window.qaCanvas=document.querySelector('.mini-3d-host canvas'));
+  }
   await expect(b.locator('.duel-overlay')).toHaveAttribute('data-game-mode', sharedMode);
   for (let i=1; i<=5; i++) {
     await a.locator('.duel-choices button').filter({ hasText: /^56$/ }).click();
@@ -91,7 +97,12 @@ try {
   }
   await expect(a.locator('.duel-result h2')).toHaveText('你贏了！');
   await expect(b.locator('.duel-result h2')).toContainText('對手勝出');
+  if(selectedMode!=='duel'){
+    expect(await a.evaluate(()=>window.qaCanvas===document.querySelector('.mini-3d-host canvas'))).toBe(true);
+    await expect(a.locator('.mini-3d-host canvas')).toHaveCount(1);
+  }
   await a.locator('#duel-done').click();
+  await expect(a.locator('.mini-3d-host canvas')).toHaveCount(0);
   await b.locator('#duel-done').click();
   await a.locator(`#practice-${selectedMode}-create`).click();
   await expect(a.locator('.duel-waiting')).toBeVisible();

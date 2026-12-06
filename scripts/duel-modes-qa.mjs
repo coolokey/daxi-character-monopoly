@@ -20,6 +20,7 @@ try {
     await page.locator(`#practice-${mode}-solo`).click();
     await expect(page.locator(`.duel-overlay[data-game-mode="${mode}"]`)).toBeVisible();
     await expect(page.locator(mode==='duel'?'.duel-arena':`.mini-arena-${mode}`)).toBeVisible();
+    if(mode!=='duel') await expect(page.locator('.mini-3d-host')).toHaveAttribute('data-ready','true',{timeout:30000});
     for(let n=0;n<5;n++){
       const prompt=await page.locator('.duel-question h2').innerText();
       const m=prompt.match(/(\d+)\s*([×＋])\s*(\d+)/);
@@ -29,7 +30,7 @@ try {
         await expect(page.locator('#tank-fire')).toBeVisible();
         const power=Math.round(Math.sqrt((240+(n%3)*30)*9.8));
         await page.locator('#tank-power').fill(String(power));
-        await expect(page.locator('.tank-trajectory')).toBeVisible();
+        await expect(page.locator('.mini-3d-host canvas')).toBeVisible();
         if(n===0)await page.screenshot({path:`qa/dev058/tank-aim-${width}.png`});
         await page.locator('#tank-fire').click();
       }

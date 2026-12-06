@@ -28,3 +28,17 @@ test('房間同步保留雙人對決識別與狀態', () => {
   assert.equal(row.duelId, 'match-id');
   assert.equal(row.duelStatus, 'playing');
 });
+
+test('有效房號依房主玩法加入，不因入口卡片不同被拒絕', async () => {
+  const calls=[];
+  const client=createDuelClient({getSupabase:()=>({rpc:async(name,args)=>{
+    calls.push({name,args});return {data:{ok:true,id:'tank-room'},error:null};
+  }})});
+  await client.joinPractice('ABC123','夥伴','track-sprinter','duel');
+  assert.deepEqual(calls,[{name:'duel_join_practice',args:{p_code:'ABC123',p_name:'夥伴',p_hero:'track-sprinter'}}]);
+});
+
+test('同帳號無法自我對戰時，明確提示改用另一位玩家帳號',async()=>{
+  const client=createDuelClient({getSupabase:()=>({rpc:async()=>({data:{ok:false,reason:'same_player'},error:null})})});
+  await assert.rejects(client.joinPractice('ABC123','夥伴','track-sprinter'),/相同帳號.*自己的班級與座號/);
+});

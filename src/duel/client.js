@@ -12,7 +12,7 @@ const REASONS = Object.freeze({
   tile_already_played: '你已在這個攤位挑戰過，繼續探索其他格子吧。',
   not_on_duel_tile: '請先抵達對決攤位再發起挑戰。',
   invalid_target: '請指定房內另一位玩家。',
-  same_player: '練習對決需要另一位玩家加入。',
+  same_player: '兩位玩家目前使用相同帳號。請另一位玩家以自己的班級與座號登入後，再輸入房號。',
   answer_unavailable: '這題已由其他玩家搶先作答，正在同步下一題。',
   code_unavailable: '暫時無法建立房號，請重試。',
 });
@@ -31,7 +31,7 @@ export function createDuelClient({ getSupabase = getSupabaseClient } = {}) {
       p_room_code: roomCode, p_target_user_id: targetUserId, p_tile_index: tileIndex, p_game_mode:gameMode,
     }),
     createPractice: (name, hero, gameMode='duel') => call('duel_create_practice_mode', { p_name: name, p_hero: hero, p_game_mode:gameMode }),
-    joinPractice: (code, name, hero, gameMode='duel') => call('duel_join_practice_mode', { p_code: code, p_name: name, p_hero: hero, p_game_mode:gameMode }),
+    joinPractice: (code, name, hero) => call('duel_join_practice', { p_code: code, p_name: name, p_hero: hero }),
     acceptFormal: id => call('duel_accept_formal', { p_id: id }),
     getState: id => call('duel_get_state', { p_id: id }),
     answer: (id, questionIndex, choice) => call('duel_answer', {

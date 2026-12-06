@@ -510,7 +510,7 @@ function setup(){
  const practiceArcade=document.createElement('section');
  practiceArcade.className='home-practice-arcade';
  practiceArcade.setAttribute('aria-label','小遊戲練習場');
- practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>CAMPUS GAME ARCADE</span><strong>選一款遊戲，開始練習</strong></div><small>三款各有單人・網路模式</small></div><div class="arcade-game-cards">${Object.entries(DUEL_MODES).map(([id,mode])=>`<article class="arcade-game-card arcade-${id}" data-game-card="${id}"><div class="arcade-card-art" aria-hidden="true"><span>${mode.icon}</span><b>${id==='tug'?'PULL TOGETHER':id==='tank'?'AIM & FIRE':'HERO BATTLE'}</b></div><h3>${mode.title}</h3><p>${mode.note}</p><div class="arcade-card-actions"><button type="button" id="practice-${id}-solo">單人練習</button><button type="button" id="practice-${id}-create">網路練習・開房</button><button type="button" id="practice-${id}-join">網路練習・加入</button></div></article>`).join('')}</div><p>每款均使用九九乘法、二位數加法與 1～9 加法。單人免登入；網路練習需登入，房主選哪款，雙方就玩哪款。練習不影響正式金幣與排行榜。</p>`;
+ practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>CAMPUS GAME ARCADE</span><strong>選一款遊戲，開始練習</strong></div><small>三款各有單人・網路模式</small></div><div class="arcade-game-cards">${Object.entries(DUEL_MODES).map(([id,mode])=>`<article class="arcade-game-card arcade-${id}" data-game-card="${id}"><div class="arcade-card-art" aria-hidden="true"><span>${mode.icon}</span><b>${id==='tug'?'PULL TOGETHER':id==='tank'?'AIM & FIRE':'HERO BATTLE'}</b></div><h3>${mode.title}</h3><p>${mode.note}</p><div class="arcade-card-actions"><button type="button" id="practice-${id}-solo">單人練習</button><button type="button" id="practice-${id}-create">建立對戰房</button><button type="button" id="practice-${id}-join">加入對戰房</button></div></article>`).join('')}</div><p>每款均使用九九乘法、二位數加法與 1～9 加法。單人免登入；網路練習需登入，房主選哪款，雙方就玩哪款。練習不影響正式金幣與排行榜。</p>`;
  homeMenu.insertBefore(practiceArcade,homeMenu.querySelector('.fineprint'));
  homeBanner.after(homeMenu);
  $('jump-practice-arcade').onclick=()=>practiceArcade.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'start'});
@@ -548,7 +548,7 @@ async function createPracticeDuel(gameMode='duel'){
  }catch(error){notify(error.message);}finally{if(button?.isConnected)button.disabled=false;}
 }
 function showJoinPracticeDuel(gameMode='duel'){
- panel(`加入${DUEL_MODES[gameMode].title}練習房`,'<p>向建立房間的夥伴取得 6 碼房號。練習賽不影響正式金幣與排行。</p><label>練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});
+ panel('加入小遊戲對戰房','<p>向夥伴取得 6 碼房號；加入後會進入房主選定的小遊戲。練習賽不影響正式金幣與排行。</p><label>練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});
  $('duel-practice-back').onclick=setup;
  $('duel-practice-join').onclick=async()=>{
   const code=String($('duel-practice-code').value||'').trim().toUpperCase();

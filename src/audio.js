@@ -1,4 +1,5 @@
 const audioNames = {
+  ...Object.fromEntries(['tug-start','tug-pull','tug-win','tank-start','tank-fire','tank-hit','tank-win'].map(name=>[name,`duel/${name}.wav`])),
   roll: 'dice-shake-1.ogg', click: 'card-place-1.ogg', step: 'chip-lay-1.ogg',
   ...Object.fromEntries(['purchase','correct','retry','build','upgrade','card','turn','victory','land'].map(name=>[name,`casper/${name}.mp3`])),
   success: 'casper/correct.mp3',

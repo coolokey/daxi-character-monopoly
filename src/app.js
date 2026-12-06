@@ -31,6 +31,7 @@ import {createDuelState,submitDuelAnswer} from './duel/state.js';
 import {createDuelClient} from './duel/client.js';
 import {createDuelView} from './duel/view.js';
 import {createDuelVoice} from './duel/voice.js';
+import {DUEL_MODES,modeForMatch} from './duel/modes.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
@@ -116,7 +117,7 @@ function renderDuelState(state){
  if(!duelView){
   if(modal.open)modal.close();
   settings.presentationActive=true;
-  duelView=createDuelView({
+  duelView=createDuelView({onSound:cue=>play(cue,settings),
    onAnswer:async(index,choice)=>{
     if(duelBusy||!duelMatchId)return;
     duelBusy=true;
@@ -160,7 +161,7 @@ async function openOnlineDuel(id){
 function checkRoomDuel(room){
  if(room?.duelId&&['waiting','playing'].includes(room.duelStatus)&&!duelView)void openOnlineDuel(room.duelId);
 }
-function launchLocalDuel({practice=false,targetIndex=1}={}){
+function launchLocalDuel({practice=false,targetIndex=1,gameMode='duel'}={}){
  const challenger=practice?{id:'local-player',name:'練習玩家',hero:getProfile()?.heroId||HEROES[0].id}:{id:'local-player',name:game.players[game.current].name,hero:heroFor(game.current).id};
  const opponent=practice?{id:'cpu',name:'練習電腦',hero:HEROES.find(h=>h.id!==challenger.hero)?.id||HEROES[1].id}:{id:'local-opponent',name:game.players[targetIndex].name,hero:heroFor(targetIndex).id};
  let state=createDuelState(createDuelQuestionSet(Date.now()));
@@ -177,12 +178,12 @@ function launchLocalDuel({practice=false,targetIndex=1}={}){
    resolveDuel(game,{winnerPlayerIndex:state.status==='ended'&&state.winner!==null?(state.winner===0?game.current:targetIndex):null});
    save();render();if(game.phase==='event')presentEvent();
   }else if(practice)setup();};
- duelView=createDuelView({onAnswer:(_,choice,seat)=>{
+ duelView=createDuelView({onSound:cue=>play(cue,settings),onAnswer:(_,choice,seat)=>{
   state=submitDuelAnswer(state,localMode?seat:0,choice);
   const answer=state.lastAnswer;
   if(answer)localEventSeq++;
   if(answer){play(answer.correct?'correct':'retry',settings);duelAnswerVoice(answer.seat===0?challenger.hero:opponent.hero,answer.seat===0?opponent.hero:challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);}
-  duelView.update(viewState(),challenger.id,{localMode});
+  duelView.update(viewState(),challenger.id,{localMode,gameMode});
   if(state.status==='ended')return;
   scheduleCpu();
  },onCancel:finish,onExit:finish});
@@ -192,9 +193,9 @@ function launchLocalDuel({practice=false,targetIndex=1}={}){
    state=submitDuelAnswer(state,1,index);
    if(state.lastAnswer)localEventSeq++;
    const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);duelAnswerVoice(opponent.hero,challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
-   duelView.update(viewState(),challenger.id);if(state.status!=='ended')scheduleCpu();
+   duelView.update(viewState(),challenger.id,{localMode,gameMode});if(state.status!=='ended')scheduleCpu();
   },state.eligible[0]?4500:900);};
- if(modal.open)modal.close();settings.presentationActive=true;duelView.update(viewState(),challenger.id,{localMode});scheduleCpu();
+ if(modal.open)modal.close();settings.presentationActive=true;duelView.update(viewState(),challenger.id,{localMode,gameMode});scheduleCpu();
 }
 function isBattleMode(){return Boolean(game&&(game.mode==='battle-realtime'||game.mode==='battle-turn'));}
 function isMyBattleTurn(){
@@ -501,7 +502,7 @@ function setup(){
  const practiceArcade=document.createElement('section');
  practiceArcade.className='home-practice-arcade';
  practiceArcade.setAttribute('aria-label','小遊戲練習場');
- practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>MATH DUEL PRACTICE</span><strong>不打不相識・練習場</strong></div><small>5 題快打</small></div><div class="home-practice-grid"><button type="button" id="practice-duel-solo" style="--practice-color:#ed8161"><span class="home-practice-icon" aria-hidden="true">⚔</span><span class="home-practice-copy"><b>單人練習</b><small>免登入，與電腦練習搶答攻擊</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button><button type="button" id="practice-duel-create" style="--practice-color:#51b3da"><span class="home-practice-icon" aria-hidden="true">＋</span><span class="home-practice-copy"><b>建立網路練習房</b><small>分享房號，邀請一位夥伴對決</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button><button type="button" id="practice-duel-join" style="--practice-color:#a979d5"><span class="home-practice-icon" aria-hidden="true">⌁</span><span class="home-practice-copy"><b>加入網路練習房</b><small>輸入 6 碼房號，跨裝置練習</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button></div><p>題目隨機使用九九乘法、二位數加法與 1～9 加法。練習成績不影響正式棋盤金幣或排行榜；網路練習需先登入。</p>`;
+ practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>CAMPUS MATH PARTY</span><strong>校園小遊戲・練習場</strong></div><small>每場 5 題</small></div><div class="home-practice-grid">${Object.entries(DUEL_MODES).map(([id,mode])=>`<button type="button" id="practice-${id}-solo" style="--practice-color:${id==='tug'?'#51b3a4':id==='tank'?'#d3a542':'#ed8161'}"><span class="home-practice-icon" aria-hidden="true">${mode.icon}</span><span class="home-practice-copy"><b>${mode.title}・單人練習</b><small>${mode.note}</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button>`).join('')}<button type="button" id="practice-duel-create" style="--practice-color:#51b3da"><span class="home-practice-icon" aria-hidden="true">＋</span><span class="home-practice-copy"><b>建立網路練習房</b><small>固定抽選一款玩法，邀請一位夥伴</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button><button type="button" id="practice-duel-join" style="--practice-color:#a979d5"><span class="home-practice-icon" aria-hidden="true">⌁</span><span class="home-practice-copy"><b>加入網路練習房</b><small>輸入 6 碼房號，跨裝置練習</small></span><span class="home-practice-arrow" aria-hidden="true">↗</span></button></div><p>免登入即可與電腦練習三種玩法。題目只使用九九乘法、二位數加法與 1～9 加法。練習不影響正式金幣或排行榜；網路房需登入，兩位玩家會抽到相同玩法。</p>`;
  homeMenu.insertBefore(practiceArcade,homeMenu.querySelector('.fineprint'));
  homeBanner.after(homeMenu);
  $('jump-practice-arcade').onclick=()=>practiceArcade.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'start'});
@@ -513,7 +514,7 @@ function setup(){
  if($('welcome-blitz-btn'))$('welcome-blitz-btn').onclick=()=>showDailyBlitzModal();
  if($('welcome-rank-btn'))$('welcome-rank-btn').onclick=()=>showLeaderboardModal('class');
  $('start-practice-btn').onclick=()=>selectPracticeHero();
- $('practice-duel-solo').onclick=()=>launchLocalDuel({practice:true});
+ for(const mode of Object.keys(DUEL_MODES))$(`practice-${mode}-solo`).onclick=()=>launchLocalDuel({practice:true,gameMode:mode});
  $('practice-duel-create').onclick=()=>requireBattleAuth(()=>{void createPracticeDuel();});
  $('practice-duel-join').onclick=()=>requireBattleAuth(()=>showJoinPracticeDuel());
  $('open-create-room-btn').onclick=()=>requireBattleAuth(()=>showCreateBattleModal());
@@ -787,16 +788,16 @@ function presentBranchChoice(){
 function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
 function presentDuelEvent(event){
  if(!game||game.phase!=='event'||game.queue[0]!==event)return;
- if(game.mode==='practice'){launchLocalDuel({practice:true});return;}
+ if(game.mode==='practice'){launchLocalDuel({practice:true,gameMode:modeForMatch(`practice-${game.turn}-${game.players[0].position}`)});return;}
  const others=game.players.map((player,index)=>({player,index})).filter(({player,index})=>index!==game.current&&
   (game.mode!=='battle-realtime'||Boolean(player.userId)));
  const skip=()=>{resolveDuel(game);modal.close();save();render();if(game.phase==='event')presentEvent();};
  if(!others.length){panel('目前沒有可挑戰的夥伴','<p>等其他玩家加入後再來挑戰；這次可直接繼續擲骰。</p><button id="duel-skip" class="primary">返回棋盤</button>',{locked:true,close:false});$('duel-skip').onclick=skip;return;}
- panel('不打不相識・指定對手',`<p>5 題數學快打：九九乘法、二位數加法與 1～9 加法。答對攻擊，勝者獲得 30 金幣，敗者不扣。</p><div class="duel-targets">${others.map(({player,index})=>`<button type="button" data-duel-target="${index}">${portrait(index)}<span><b>${esc(player.name)}</b><small>${esc(heroFor(index).name)}</small></span><strong>發出挑戰 →</strong></button>`).join('')}</div><button type="button" id="duel-skip" class="secondary">這次先不挑戰</button>`,{eyebrow:'MATH DUEL · CHOOSE AN OPPONENT',locked:true,close:false,boardPeek:true});
+ panel('校園小遊戲・指定對手',`<p>5 題數學快打：九九乘法、二位數加法與 1～9 加法。抽選不打不相識、拔河比賽或坦克大戰；勝者獲得 30 金幣，敗者不扣。</p><div class="duel-targets">${others.map(({player,index})=>`<button type="button" data-duel-target="${index}">${portrait(index)}<span><b>${esc(player.name)}</b><small>${esc(heroFor(index).name)}</small></span><strong>發出挑戰 →</strong></button>`).join('')}</div><button type="button" id="duel-skip" class="secondary">這次先不挑戰</button>`,{eyebrow:'MATH DUEL · CHOOSE AN OPPONENT',locked:true,close:false,boardPeek:true});
  $('duel-skip').onclick=skip;
  document.querySelectorAll('[data-duel-target]').forEach(button=>button.onclick=async()=>{
   const index=Number(button.dataset.duelTarget);
-  if(game.mode!=='battle-realtime'||getOnlineMode()!=='supabase'){launchLocalDuel({targetIndex:index});return;}
+  if(game.mode!=='battle-realtime'||getOnlineMode()!=='supabase'){launchLocalDuel({targetIndex:index,gameMode:modeForMatch(`local-${game.turn}-${game.current}-${index}`)});return;}
   button.disabled=true;
   try{
    await syncLocalBattlePlayer();

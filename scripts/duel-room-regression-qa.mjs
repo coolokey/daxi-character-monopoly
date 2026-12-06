@@ -7,7 +7,8 @@ const service = new URL(env.match(/^VITE_SUPABASE_URL=["']?([^\s"']+)/m)[1]);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const host = { id: '11111111-1111-4111-8111-111111111111', name: '測試甲', hero: 'basketball-ace' };
 const guest = { id: '22222222-2222-4222-8222-222222222222', name: '測試乙', hero: 'track-sprinter' };
-let match, failNext = false, creates = 0;
+const initialCreates = Number(process.env.QA_MATCH_START || 0);
+let match, failNext = false, creates = initialCreates;
 const fresh = () => ({ ok: true, id: `test-match-${creates}`, kind: 'practice', code: 'ABC123', status: 'waiting', challenger: host,
   opponent: null, health: [50, 50], scores: [0, 0], eligible: [], questionIndex: 0, question: null, eventSeq: 0 });
 const question = { prompt: '7 × 8 = ?', choices: ['54', '55', '56', '57'] };
@@ -56,13 +57,15 @@ try {
   const b = await player(guest, { width: 1280, height: 800 });
   await a.locator('#practice-duel-create').click();
   await expect(a.locator('.duel-waiting')).toContainText('ABC123');
-  await expect(a.locator('.duel-empty-seat')).toBeVisible();
+  await expect(a.locator('.duel-empty-seat, .mini-empty')).toBeVisible();
   await expect(a.locator('#modal')).not.toBeVisible();
   await b.locator('#practice-duel-join').click();
   await b.locator('#duel-practice-code').fill('ABC123');
   await b.locator('#duel-practice-join').click();
   await expect(a.locator('.duel-question')).toBeVisible();
   await expect(b.locator('.duel-question')).toBeVisible();
+  const sharedMode = await a.locator('.duel-overlay').getAttribute('data-game-mode');
+  await expect(b.locator('.duel-overlay')).toHaveAttribute('data-game-mode', sharedMode);
   for (let i=1; i<=5; i++) {
     await a.locator('.duel-choices button').filter({ hasText: /^56$/ }).click();
     if (i<5) await expect(a.locator('.duel-question>span')).toHaveText(`第 ${i+1}／5 題`);
@@ -82,7 +85,7 @@ try {
   await a.locator('#practice-duel-create').click();
   await expect(a.locator('.duel-waiting')).toContainText('ABC123');
   await a.locator('#duel-leave').click();
-  expect(creates).toBe(4);
+  expect(creates).toBe(initialCreates+4);
   expect(errors).toEqual([]);
-  console.log(JSON.stringify({ status: 'passed', mockedService: true, creates, rounds: 5, pageErrors: errors.length }));
+  console.log(JSON.stringify({ status: 'passed', mockedService: true, mode: sharedMode, creates, rounds: 5, pageErrors: errors.length }));
 } finally { await browser.close(); }

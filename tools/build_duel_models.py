@@ -173,4 +173,3 @@ tank()
 for h in HEROES:
     athlete(h,'tug');athlete(h,'seated')
 print('DUEL_ASSETS_READY',len(list(OUT.glob('*.glb'))))
-

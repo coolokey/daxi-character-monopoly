@@ -5,6 +5,93 @@ export { MARBLE_BOOTH_TILES, isMarbleBoothTile };
 
 export const CARNIVAL_GAME_IDS = Object.freeze(['b05', 'k08', 'b23', 'b08', 'b20', 'b21']);
 export const ALL_MINIGAME_IDS = Object.freeze(['k13', ...CARNIVAL_GAME_IDS]);
+export const DUEL_GAME_IDS = Object.freeze(['duel', 'tug', 'tank']);
+
+export function normalizeBattleDuelTiles(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const normalized = {};
+  const seen = new Set();
+  for (const gameId of DUEL_GAME_IDS) {
+    const idx = raw[gameId];
+    if (!Number.isInteger(idx) || idx <= 0 || idx >= ROUTE.length || seen.has(idx)) {
+      return null;
+    }
+    const tile = ROUTE[idx];
+    if (!tile || tile.junction || tile.roomId) return null;
+    seen.add(idx);
+    normalized[gameId] = idx;
+  }
+  return normalized;
+}
+
+export function getBattleDuelCandidateTiles(excludeIndices = []) {
+  const excludeSet = new Set(
+    Array.isArray(excludeIndices) || excludeIndices instanceof Set ? excludeIndices : [],
+  );
+  return ROUTE
+    .filter(
+      t => (t.type === 'coin' || t.type === 'quest') && !t.junction && !t.roomId && t.index > 0 && !excludeSet.has(t.index),
+    )
+    .map(t => t.index);
+}
+
+export function pickBattleDuelTiles(candidatesOrExclude = [], random = Math.random) {
+  let input = candidatesOrExclude;
+  let rng = random;
+  if (typeof input === 'function') {
+    rng = input;
+    input = [];
+  }
+
+  let pool = [];
+  if (input && typeof input === 'object' && !Array.isArray(input) && !(input instanceof Set)) {
+    if (Array.isArray(input.candidates) && input.candidates.length >= 3) {
+      pool = input.candidates;
+    } else {
+      pool = getBattleDuelCandidateTiles(input.exclude || []);
+    }
+  } else if (input instanceof Set) {
+    pool = getBattleDuelCandidateTiles(input);
+  } else if (Array.isArray(input)) {
+    if (input.length === 0) {
+      pool = getBattleDuelCandidateTiles();
+    } else if (input.length < 3) {
+      pool = getBattleDuelCandidateTiles(input);
+    } else {
+      const validCustom = [...new Set(input)]
+        .filter(idx => Number.isInteger(idx) && idx > 0 && idx < ROUTE.length && ROUTE[idx] && !ROUTE[idx].junction && !ROUTE[idx].roomId)
+        .sort((a, b) => a - b);
+      pool = validCustom.length >= 3 ? validCustom : getBattleDuelCandidateTiles(input);
+    }
+  } else {
+    pool = getBattleDuelCandidateTiles();
+  }
+
+  const cleanPool = [...new Set(pool)]
+    .filter(idx => Number.isInteger(idx) && idx > 0 && idx < ROUTE.length && ROUTE[idx] && !ROUTE[idx].junction && !ROUTE[idx].roomId)
+    .sort((a, b) => a - b);
+  const finalPool = cleanPool.length >= 3 ? cleanPool : getBattleDuelCandidateTiles();
+
+  const picked = [];
+  for (let slot = 0; slot < 3; slot++) {
+    const start = Math.floor((slot * finalPool.length) / 3);
+    const end = Math.floor(((slot + 1) * finalPool.length) / 3);
+    const span = Math.max(1, end - start);
+    const offset = Math.min(span - 1, Math.max(0, Math.floor(rng() * span)));
+    picked.push(finalPool[start + offset]);
+  }
+
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.max(0, Math.floor(rng() * (i + 1))));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+
+  return {
+    [DUEL_GAME_IDS[0]]: picked[0],
+    [DUEL_GAME_IDS[1]]: picked[1],
+    [DUEL_GAME_IDS[2]]: picked[2],
+  };
+}
 
 export function normalizeBattleMinigameIds(ids) {
   return Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every(id => ALL_MINIGAME_IDS.includes(id))

@@ -46,11 +46,13 @@ test('multi-touch suppresses both taps and disposal removes all camera input',()
  f.send('pointerup',{pointerType:'touch'});f.send('pointerup',{pointerId:2,pointerType:'touch',clientX:130});assert.equal(f.selected.length,0);
  const before=structuredClone(f.state),changes=f.changes();f.input.dispose();f.send('wheel');f.send('pointerdown');f.send('pointermove',{clientX:200});f.send('pointerup');assert.deepEqual(f.state,before);assert.equal(f.changes(),changes);assert.equal(f.selected.length,0);
 });
-test('routeHeading reads forward segment direction and falls back cleanly at finish',()=>{
+test('routeHeading reads forward segment direction across loop wrap and falls back cleanly on open paths',()=>{
  const start=routeHeading(ROUTE,0),dx=ROUTE[1].x-ROUTE[0].x,dz=ROUTE[1].z-ROUTE[0].z;
  assert.equal(start,Math.atan2(dx,dz));
  const endIdx=ROUTE.length-1,end=routeHeading(ROUTE,endIdx);
- assert.equal(end,Math.atan2(ROUTE[endIdx].x-ROUTE[endIdx-1].x,ROUTE[endIdx].z-ROUTE[endIdx-1].z));
+ assert.equal(end,Math.atan2(ROUTE[0].x-ROUTE[endIdx].x,ROUTE[0].z-ROUTE[endIdx].z));
+ const openPath=[{x:0,z:0},{x:3,z:4}];
+ assert.equal(routeHeading(openPath,1),Math.atan2(3,4));
  assert.equal(routeHeading([],0),0);
 });
 test('stepFollowRig locks camera heading and height across straight, 90-deg and 180-deg U-turn steps',()=>{

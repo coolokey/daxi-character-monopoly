@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BATTLE_SPAWNS, pickBattleSpawn, ROUTE, ROOMS } from '../src/data.js';
+import { ALL_BOOTH_TILES } from '../src/minigames/booth-tiles.js';
 import {
   HERO_IDS,
   createGame,
   createPracticeGame,
   createBattleGame,
   computeBattleScores,
+  normalizeDuelTiles,
   roll,
   advance,
   endTurn,
@@ -34,14 +36,14 @@ test('BATTLE_SPAWNS provides 6 distinct campus locations and pickBattleSpawn dis
   }
 });
 
-test('createPracticeGame launches unranked 1-player game from main gate without altering createGame(1)', () => {
+test('createPracticeGame launches unranked 1-player game with campus looping from main gate', () => {
   assert.throws(() => createGame(1));
   const g = createPracticeGame('science-maker');
   assert.equal(g.players.length, 1);
   assert.equal(g.players[0].heroId, 'science-maker');
   assert.equal(g.players[0].position, 0);
   assert.equal(g.ranked, false);
-  assert.equal(g.loopMap, false);
+  assert.equal(g.loopMap, true);
   assert.equal(g.mode, 'practice');
 
   const restored = restore(JSON.stringify(g));
@@ -50,6 +52,18 @@ test('createPracticeGame launches unranked 1-player game from main gate without 
   roll(g, [3]);
   while (g.phase === 'moving') advance(g);
   assert.ok(g.players[0].position > 0);
+
+  // Practice mode also wraps past ROUTE.length - 1 -> 0 and awards +100 coins & +1 star
+  const loopGame = createPracticeGame('science-maker');
+  loopGame.players[0].position = ROUTE.length - 2;
+  const startCoins = loopGame.players[0].coins;
+  const startStars = loopGame.players[0].stars;
+  roll(loopGame, [3]);
+  while (loopGame.phase === 'moving') advance(loopGame);
+  assert.equal(loopGame.players[0].laps, 1);
+  assert.equal(loopGame.players[0].position, 1);
+  assert.equal(loopGame.players[0].stars, startStars + 1);
+  assert.equal(loopGame.players[0].coins, startCoins + 120);
 });
 
 test('createBattleGame handles 2-6 player turn battle with loop wrapping and maxTurns end', () => {
@@ -119,4 +133,67 @@ test('createBattleGame handles up to 30 simultaneous players in battle-realtime 
   assert.equal(scores[0].rank, 1);
   assert.equal(scores[0].ownedRooms, 1);
   assert.equal(scores[0].landmarkCount, 1);
+});
+
+test('battle-realtime with duelTiles triggers locked gameMode only on those 3 tiles and validates restore', () => {
+  const coinTiles = ROUTE.filter(t => t.type === 'coin' && !t.junction && !t.roomId && t.index > 0).map(t => t.index);
+  const questTiles = ROUTE.filter(t => t.type === 'quest' && !t.junction && !t.roomId && t.index > 0).map(t => t.index);
+  const duelTiles = { duel: coinTiles[0], tug: questTiles[0], tank: coinTiles[1] };
+  assert.deepEqual(normalizeDuelTiles(duelTiles), duelTiles);
+
+  const junctionIdx = ROUTE.findIndex(t => t.junction);
+  const roomIdx = ROUTE.findIndex(t => t.roomId);
+  assert.equal(normalizeDuelTiles(null), null);
+  assert.equal(normalizeDuelTiles({ duel: 0, tug: questTiles[0], tank: coinTiles[1] }), null);
+  assert.equal(normalizeDuelTiles({ duel: coinTiles[0], tug: coinTiles[0], tank: coinTiles[1] }), null);
+  assert.equal(normalizeDuelTiles({ duel: junctionIdx, tug: questTiles[0], tank: coinTiles[1] }), null);
+  assert.equal(normalizeDuelTiles({ duel: roomIdx, tug: questTiles[0], tank: coinTiles[1] }), null);
+
+  const players = [{ userId: 'u1', nickname: '甲', heroId: HERO_IDS[0] }];
+  const g = createBattleGame({ mode: 'battle-realtime', players, roomCode: 'DUEL3', duelTiles });
+  assert.deepEqual(g.duelTiles, duelTiles);
+
+  for (const [gameMode, tileIdx] of Object.entries(duelTiles)) {
+    g.phase = 'roll';
+    g.queue = [];
+    g.players[0].position = tileIdx - 1;
+    roll(g, [1]);
+    while (g.phase === 'moving') advance(g);
+    assert.equal(g.phase, 'event');
+    assert.equal(g.queue[0]?.kind, 'duel');
+    assert.equal(g.queue[0]?.gameMode, gameMode);
+    assert.equal(g.queue[0]?.tileIndex, tileIdx);
+  }
+
+  // A legacy booth tile NOT in duelTiles behaves as a normal coin+quest tile instead of a duel
+  const otherBooth = ALL_BOOTH_TILES.find(idx => !Object.values(duelTiles).includes(idx));
+  assert.ok(otherBooth);
+  g.phase = 'roll';
+  g.queue = [];
+  g.players[0].position = otherBooth - 1;
+  const beforeCoins = g.players[0].coins;
+  roll(g, [1]);
+  while (g.phase === 'moving') advance(g);
+  assert.equal(g.phase, 'event');
+  assert.equal(g.queue[0]?.kind, 'quest');
+  assert.equal(g.players[0].coins, beforeCoins + 45); // 20 roll + 25 coin tile
+
+  // restore() validates duelTiles and duel queue entries
+  const save = createGame(2);
+  save.duelTiles = duelTiles;
+  save.phase = 'event';
+  save.queue = [{ kind: 'duel', gameMode: 'tank', zone: ROUTE[duelTiles.tank].zone, id: 'duel-save', tileIndex: duelTiles.tank }];
+  assert.deepEqual(restore(JSON.stringify(save)), save);
+
+  const badTileSave = structuredClone(save);
+  badTileSave.queue[0].tileIndex = otherBooth;
+  assert.equal(restore(JSON.stringify(badTileSave)), null);
+
+  const badModeSave = structuredClone(save);
+  badModeSave.queue[0].gameMode = 'invalid';
+  assert.equal(restore(JSON.stringify(badModeSave)), null);
+
+  const badDuelTilesSave = createGame(2);
+  badDuelTilesSave.duelTiles = { duel: 0, tug: 1, tank: 2 };
+  assert.equal(restore(JSON.stringify(badDuelTilesSave)), null);
 });

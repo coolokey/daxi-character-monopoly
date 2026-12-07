@@ -198,7 +198,17 @@ let fin=addTile(-66,-12,'track','chance');addEdge(j2Idx,fin);
 const j2Exit=fin;
 fin=connectFrom(fin,-106,48,'track');
 fin=addStep(fin,-106,48,'track','coin');
-const finIdx=addStep(fin,-118,56,'track','finish');
+fin=addStep(fin,-118,56,'track','coin');
+fin=connectFrom(fin,-148,46,'track');fin=addStep(fin,-148,46,'track','quest');
+fin=connectFrom(fin,-186,46,'track');fin=addStep(fin,-186,46,'track','coin');
+fin=connectFrom(fin,-236,72,'track');fin=addStep(fin,-236,72,'track','chance');
+fin=connectFrom(fin,-284,124,'recycle');fin=addStep(fin,-284,124,'recycle','coin');
+fin=connectFrom(fin,-284,176,'recycle');fin=addStep(fin,-284,176,'recycle','quest');
+fin=connectFrom(fin,-230,202,'gym');fin=addStep(fin,-230,202,'gym','destiny');
+fin=connectFrom(fin,-150,212,'admin');fin=addStep(fin,-150,212,'admin','coin');
+fin=connectFrom(fin,-92,218,'admin');
+const finIdx=addStep(fin,-92,218,'admin','finish');
+linkSeq(finIdx,0);
 points[j1Idx].defaultNext=b1aEntry;
 points[j2Idx].defaultNext=b2aEntry;
 export const JUNCTIONS=[

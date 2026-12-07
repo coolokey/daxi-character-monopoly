@@ -73,6 +73,59 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   const orb=new T.Mesh(new T.SphereGeometry(.85,14,10),boothOrbMat);orb.position.y=4.4;g.add(orb);
   return orb;
  }).filter(Boolean);
+ const duelBoothGroup=new T.Group();duelBoothGroup.visible=false;world.add(duelBoothGroup);
+ const duelRingGeo=new T.TorusGeometry(2.02,.27,8,24),duelInnerRingGeo=new T.TorusGeometry(1.5,.09,6,20);
+ const duelGoldMat=new T.MeshStandardMaterial({color:'#ffcf4d',emissive:'#a86b00',emissiveIntensity:.48,roughness:.28,metalness:.25});
+ const duelBladeMat=new T.MeshStandardMaterial({color:'#fff7e6',emissive:'#8c6d3f',emissiveIntensity:.25,roughness:.25,metalness:.35});
+ const duelCoralMat=new T.MeshStandardMaterial({color:'#ef5b6b',emissive:'#8f1d2c',emissiveIntensity:.52,roughness:.35});
+ const tugJadeMat=new T.MeshStandardMaterial({color:'#1fb592',emissive:'#0c5e4b',emissiveIntensity:.52,roughness:.35});
+ const tugAmberMat=new T.MeshStandardMaterial({color:'#f59e0b',emissive:'#8c4c00',emissiveIntensity:.42,roughness:.32});
+ const tankCobaltMat=new T.MeshStandardMaterial({color:'#3b9ae1',emissive:'#144c80',emissiveIntensity:.52,roughness:.35});
+ const tankSkyMat=new T.MeshStandardMaterial({color:'#38bdf8',emissive:'#0d5680',emissiveIntensity:.38,roughness:.32});
+ const tankDarkMat=new T.MeshStandardMaterial({color:'#24415e',roughness:.55});
+ const duelGemGeo=new T.OctahedronGeometry(.72,0),tankStarGeo=new T.OctahedronGeometry(.32,0);
+ function makeDuelBeacon(ringMat,innerMat,buildCrest){
+  const g=new T.Group();g.visible=false;duelBoothGroup.add(g);
+  const ring=new T.Mesh(duelRingGeo,ringMat);ring.rotation.x=-Math.PI/2;ring.position.y=2.05;g.add(ring);
+  const inner=new T.Mesh(duelInnerRingGeo,innerMat);inner.rotation.x=-Math.PI/2;inner.position.y=2.14;g.add(inner);
+  const crest=new T.Group();crest.position.y=4.95;g.add(crest);
+  buildCrest(crest);
+  return {group:g,crest};
+ }
+ const duelBeacons={
+  duel:makeDuelBeacon(duelCoralMat,duelGoldMat,c=>{
+   c.add(new T.Mesh(duelGemGeo,duelGoldMat));
+   for(const s of [-1,1]){
+    const blade=new T.Mesh(boxGeo,duelBladeMat);blade.scale.set(.22,2.45,.12);blade.rotation.z=s*Math.PI/4;c.add(blade);
+    const guard=new T.Mesh(boxGeo,duelCoralMat);guard.scale.set(.62,.16,.2);guard.rotation.z=s*Math.PI/4;guard.position.set(s*.52,-.52,0);c.add(guard);
+   }
+  }),
+  tug:makeDuelBeacon(tugJadeMat,tugAmberMat,c=>{
+   const pole=new T.Mesh(cylGeo,duelGoldMat);pole.scale.set(.11,2.35,.11);pole.position.y=.05;c.add(pole);
+   const finial=new T.Mesh(sphereGeo,duelGoldMat);finial.scale.setScalar(.25);finial.position.y=1.28;c.add(finial);
+   const flag=new T.Mesh(boxGeo,tugAmberMat);flag.scale.set(1.38,.78,.12);flag.position.set(.74,.65,0);c.add(flag);
+   const stripe=new T.Mesh(boxGeo,duelCoralMat);stripe.scale.set(.92,.26,.14);stripe.position.set(.92,.36,0);c.add(stripe);
+   const rope=new T.Mesh(boxGeo,duelGoldMat);rope.scale.set(1.55,.16,.16);rope.position.y=-.82;c.add(rope);
+  }),
+  tank:makeDuelBeacon(tankCobaltMat,duelGoldMat,c=>{
+   const hull=new T.Mesh(boxGeo,tankSkyMat);hull.scale.set(1.65,.58,1.22);c.add(hull);
+   for(const s of [-1,1]){const tread=new T.Mesh(boxGeo,tankDarkMat);tread.scale.set(1.78,.36,.28);tread.position.set(0,-.14,s*.58);c.add(tread);}
+   const turret=new T.Mesh(cylGeo,tankSkyMat);turret.scale.set(.56,.46,.56);turret.position.y=.44;c.add(turret);
+   const barrel=new T.Mesh(cylGeo,tankCobaltMat);barrel.scale.set(.13,1.28,.13);barrel.rotation.z=-Math.PI/2+.26;barrel.position.set(.76,.56,0);c.add(barrel);
+   const star=new T.Mesh(tankStarGeo,duelGoldMat);star.position.y=1.06;c.add(star);
+  })
+ };
+ const duelBeaconList=Object.values(duelBeacons);
+ function setDuelTiles(duelTiles){
+  if(!duelTiles||typeof duelTiles!=='object'){duelBoothGroup.visible=false;duelBeaconList.forEach(b=>{b.group.visible=false;});return;}
+  let any=false;
+  for(const [key,beacon]of Object.entries(duelBeacons)){
+   const idx=Number.isInteger(duelTiles[key])?duelTiles[key]:-1,tile=ROUTE[idx];
+   beacon.group.visible=Boolean(tile);
+   if(tile){beacon.group.position.set(tile.x,0,tile.z);any=true;}
+  }
+  duelBoothGroup.visible=any;
+ }
  const lawnTex=createLawnTexture();
  const lawnMesh=new T.Mesh(boxGeo,new T.MeshStandardMaterial({map:lawnTex,color:lawnTex?'#ffffff':'#45c68a',roughness:.92}));
  lawnMesh.position.set(-25*S,.2,8*S);lawnMesh.scale.set(584*S,1,404*S);lawnMesh.receiveShadow=true;world.add(lawnMesh);
@@ -160,7 +213,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   cyl(world,'#d7dfe4',fx,1.3,fz,1.1,.7);cyl(world,'#ffffff',fx,7.8,fz,.18,12.5);
   box(world,['#ee5e53','#ffca4f','#3bb5b1'][f],fx+1.3,12.9,fz,2.4,1.3,.12);
  }
- const platSign=sign('司令台','校園升旗與典禮廣場','#8a5749',19);platSign.position.set(plat.x,13.5,plat.z);world.add(platSign);
+ const platSign=sign('司令台・環校大道','校園升旗典禮・大道巡禮','#8a5749',22);platSign.position.set(plat.x,12.5,plat.z-4);world.add(platSign);
  // Facility 1: 警衛室 (Main Gate East Guardhouse + barrier gate)
  const gh=CAMPUS_LANDMARKS.guardhouse;
  box(world,'#e9e1cb',gh.x,1.0,gh.z,gh.width,.6,gh.depth);
@@ -269,7 +322,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const campusScenery=addCampusScenery(world,clickable);
  const campusEnv=addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,sceneryPlacements:campusScenery.placements});
  const propertyMarkers=createPropertyMarkers(world);
- const end=ROUTE.at(-1),finish=sign('友善校園慶典','每位夥伴・一起完成','#93703f',36);finish.position.set(end.x,16,end.z);world.add(finish);
+ const finish=sign('友善校園慶典','每位夥伴・一起完成','#93703f',32);finish.position.set(ROUTE[0].x-16,16,ROUTE[0].z+6);world.add(finish);
  const floatingSigns=[];world.traverse(o=>{if(o.isSprite)floatingSigns.push(o);});
  let tokens=[],lastHeroes='',lastCurrent=-1,propertyCelebration=null;const activeBuildingPops=new Set();
  const halo=new T.Mesh(new T.TorusGeometry(2,.11,8,40),new T.MeshBasicMaterial({color:'#fff3a3'}));halo.rotation.x=Math.PI/2;world.add(halo);
@@ -284,6 +337,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   group.userData.signature=JSON.stringify(prop)+'|'+(g.players[prop.owner]?.heroId||'none');return group;
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);propertyMarkers.update(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}
+  if(g?.mode==='battle-realtime'&&g?.duelTiles)setDuelTiles(g.duelTiles);else setDuelTiles(null);
   for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+(g.players[g.properties[id].owner]?.heroId||'none')){world.remove(group);delete decorationGroups[id];}
   for(const[id,prop]of Object.entries(g.properties))if(!decorationGroups[id])decorationGroups[id]=propertyVisual(id,prop,g);
  }
@@ -291,7 +345,7 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
- function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('minigame-host')||document.getElementById('race-overlay')||document.getElementById('marble-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(propertyCelebration){propertyCelebration.elapsed=Math.min(propertyCelebration.duration,propertyCelebration.elapsed+dt);if(propertyCelebration.elapsed>=propertyCelebration.duration)propertyCelebration=null;}marbleBoothGroup.visible=!['battle-realtime','battle-turn'].includes(currentGame?.mode);carnivalBoothGroup.visible=ENABLED_CARNIVAL_GAMES.length>0&&marbleBoothGroup.visible;if(marbleBoothGroup.visible&&!settings.reduced){boothOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i)*.35;});if(carnivalBoothGroup.visible)carnivalOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i+1.2)*.35;});}if(currentGame&&tokens.length){
+ function draw(t){if(disposed)return;frame=requestAnimationFrame(draw);if(document.hidden||settings.presentationActive||document.getElementById('minigame-host')||document.getElementById('race-overlay')||document.getElementById('marble-overlay')){last=t;return;}const dt=last?Math.min(50,Math.max(0,t-last)):16.67;last=t;const dtSec=dt/1000;if(propertyCelebration){propertyCelebration.elapsed=Math.min(propertyCelebration.duration,propertyCelebration.elapsed+dt);if(propertyCelebration.elapsed>=propertyCelebration.duration)propertyCelebration=null;}marbleBoothGroup.visible=!['battle-realtime','battle-turn'].includes(currentGame?.mode);carnivalBoothGroup.visible=ENABLED_CARNIVAL_GAMES.length>0&&marbleBoothGroup.visible;if(marbleBoothGroup.visible&&!settings.reduced){boothOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i)*.35;});if(carnivalBoothGroup.visible)carnivalOrbs.forEach((orb,i)=>{orb.position.y=4.4+Math.sin(t*.003+i+1.2)*.35;});}if(duelBoothGroup.visible&&!settings.reduced){duelBeaconList.forEach((b,i)=>{if(!b.group.visible)return;b.crest.position.y=4.95+Math.sin(t*.0032+i*1.3)*.34;b.crest.rotation.y=t*.0015+i*.8;});}if(currentGame&&tokens.length){
   const activeIdx=Math.max(0,Math.min(active,tokens.length-1));
   tokens.forEach((token,i)=>{const p=currentGame.players[i];if(!p)return;const at=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=at.x+off.x,tz=at.z+off.z;
    const m=token.userData.motion||(token.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS});
@@ -327,5 +381,5 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});
  function celebrateProperty(id){const group=decorationGroups[id];if(!group||settings.reduced)return;group.userData.celebrationPop={elapsed:0,duration:650,y:group.position.y};group.scale.setScalar(.02);group.position.y-=2;const building=roomGroups[id];if(building){building.scale.y=.04;building.userData.celebrationPop={elapsed:0,duration:650};activeBuildingPops.add(building);}propertyCelebration={elapsed:0,duration:800};}
- return {update,setMode,setRaceTile,celebrateProperty,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();propertyMarkers.dispose();campusScenery.dispose();campusEnv.dispose();lighting.dispose();controls.dispose();renderer.dispose();}};
+ return {update,setMode,setRaceTile,setDuelTiles,celebrateProperty,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();propertyMarkers.dispose();campusScenery.dispose();campusEnv.dispose();lighting.dispose();duelRingGeo.dispose();duelInnerRingGeo.dispose();duelGemGeo.dispose();tankStarGeo.dispose();[duelGoldMat,duelBladeMat,duelCoralMat,tugJadeMat,tugAmberMat,tankCobaltMat,tankSkyMat,tankDarkMat].forEach(m=>m.dispose());controls.dispose();renderer.dispose();}};
 }

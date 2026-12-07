@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLE_SPAWNS } from '../src/data.js';
+import { BATTLE_SPAWNS, ROUTE } from '../src/data.js';
 import * as battleClient from '../src/battle-client.js';
+import {
+  DUEL_GAME_IDS,
+  getBattleDuelCandidateTiles,
+  normalizeBattleDuelTiles,
+  pickBattleDuelTiles,
+} from '../src/minigames/booth-tiles.js';
 
 const {
+  normalizeBattleRoomRow,
   normalizeBattlePlayerRow,
   configureBattleClientDeps,
   isMissingRpcError,
@@ -13,6 +20,7 @@ const {
   joinBattleRoom,
   startBattleRoom,
   finishBattleRoom,
+  configureBattleDuelTiles,
 } = battleClient;
 
 function createMemoryStorage() {
@@ -301,6 +309,159 @@ test('local fallback room flow continues working offline with previewBattleRoom'
     assert.equal(started.room.status, 'playing');
     const finished = await finishBattleRoom(code);
     assert.equal(finished.room.status, 'finished');
+  } finally {
+    configureBattleClientDeps(null);
+    globalThis.localStorage = prevStorage;
+  }
+});
+
+test('normalizeBattleDuelTiles and pickBattleDuelTiles validate and space 3 distinct outdoor tiles', () => {
+  const candidates = getBattleDuelCandidateTiles();
+  assert.ok(candidates.length >= 20);
+  for (const idx of candidates) {
+    const tile = ROUTE[idx];
+    assert.ok(idx > 0 && idx < ROUTE.length);
+    assert.ok(tile.type === 'coin' || tile.type === 'quest');
+    assert.equal(Boolean(tile.junction), false);
+    assert.equal(Boolean(tile.roomId), false);
+  }
+
+  const excludedIdx = candidates[0];
+  const filteredCandidates = getBattleDuelCandidateTiles([excludedIdx]);
+  assert.equal(filteredCandidates.includes(excludedIdx), false);
+  assert.equal(filteredCandidates.length, candidates.length - 1);
+
+  const junctionTile = ROUTE.find(t => t.junction && t.index > 0);
+  const roomTile = ROUTE.find(t => t.roomId && t.index > 0);
+  assert.ok(junctionTile && roomTile);
+
+  const valid = { duel: candidates[0], tug: candidates[10], tank: candidates[20] };
+  assert.deepEqual(normalizeBattleDuelTiles(valid), valid);
+  assert.equal(normalizeBattleDuelTiles(null), null);
+  assert.equal(normalizeBattleDuelTiles([]), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: candidates[0], tug: candidates[10] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: candidates[0], tug: candidates[0], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: 0, tug: candidates[10], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: ROUTE.length, tug: candidates[10], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: 1.5, tug: candidates[10], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: String(candidates[0]), tug: candidates[10], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: junctionTile.index, tug: candidates[10], tank: candidates[20] }), null);
+  assert.equal(normalizeBattleDuelTiles({ duel: roomTile.index, tug: candidates[10], tank: candidates[20] }), null);
+
+  for (const rng of [() => 0, () => 0.5, () => 0.999]) {
+    const picked = pickBattleDuelTiles([], rng);
+    assert.deepEqual(Object.keys(picked).sort(), [...DUEL_GAME_IDS].sort());
+    assert.deepEqual(normalizeBattleDuelTiles(picked), picked);
+    const values = Object.values(picked).sort((a, b) => a - b);
+    assert.equal(new Set(values).size, 3);
+    const seg1Boundary = candidates[Math.floor(candidates.length / 3)];
+    const seg2Boundary = candidates[Math.floor((2 * candidates.length) / 3)];
+    assert.ok(values[0] < seg1Boundary);
+    assert.ok(values[1] >= seg1Boundary && values[1] < seg2Boundary);
+    assert.ok(values[2] >= seg2Boundary);
+  }
+
+  // Passing a short exclude array filters out that tile; passing custom candidates picks only from them
+  const customPool = candidates.slice(0, 12);
+  const pickedCustom = pickBattleDuelTiles(customPool, () => 0.25);
+  assert.ok(Object.values(pickedCustom).every(idx => customPool.includes(idx)));
+  assert.equal(new Set(Object.values(pickedCustom)).size, 3);
+
+  const singleExclude = [candidates[0]];
+  for (let i = 0; i < 10; i++) {
+    const pickedExcl = pickBattleDuelTiles(singleExclude, () => 0);
+    assert.equal(Object.values(pickedExcl).includes(candidates[0]), false);
+  }
+});
+
+test('normalizeBattleRoomRow normalizes duel_tiles and configureBattleDuelTiles routes RPC and local modes', async () => {
+  const candidates = getBattleDuelCandidateTiles();
+  const sampleTiles = { duel: candidates[1], tug: candidates[20], tank: candidates[40] };
+
+  const normalizedValid = normalizeBattleRoomRow({
+    room_code: '8A3K9',
+    host_user_id: 'u-host',
+    mode: 'realtime',
+    status: 'lobby',
+    duel_tiles: sampleTiles,
+  });
+  assert.deepEqual(normalizedValid.duelTiles, sampleTiles);
+
+  const normalizedInvalid = normalizeBattleRoomRow({
+    room_code: '8A3K9',
+    host_user_id: 'u-host',
+    mode: 'realtime',
+    status: 'lobby',
+    duel_tiles: { duel: 0, tug: candidates[20], tank: candidates[40] },
+  });
+  assert.equal(normalizedInvalid.duelTiles, null);
+
+  // Supabase RPC mode
+  const mockSb = createMockSupabase({
+    rpcHandler: (fn, params) => {
+      if (fn === 'configure_battle_duel_tiles') {
+        assert.equal(params.p_room_code, '8A3K9');
+        assert.deepEqual(params.p_candidates, candidates);
+        return { data: { ok: true, duel_tiles: sampleTiles }, error: null };
+      }
+      return { data: { ok: false, reason: 'unexpected' }, error: null };
+    },
+  });
+  configureBattleClientDeps({
+    getSupabaseClient: () => mockSb,
+    getOnlineMode: () => 'supabase',
+    getProfile: () => ({ userId: 'u-host', classCode: '803', nickname: '房主', heroId: 'basketball-ace' }),
+  });
+  try {
+    const res = await configureBattleDuelTiles('8a3k9', candidates);
+    assert.deepEqual(res, { ok: true, duel_tiles: sampleTiles });
+    assert.deepEqual(mockSb.rpcCalls.map(c => c.fn), ['configure_battle_duel_tiles']);
+  } finally {
+    configureBattleClientDeps(null);
+  }
+
+  // Supabase RPC rejection surfaces localized error
+  const mockDenied = createMockSupabase({
+    rpcHandler: () => ({ data: { ok: false, reason: 'not_host' }, error: null }),
+  });
+  configureBattleClientDeps({
+    getSupabaseClient: () => mockDenied,
+    getOnlineMode: () => 'supabase',
+    getProfile: () => ({ userId: 'u-guest', classCode: '803', nickname: '學生', heroId: 'basketball-ace' }),
+  });
+  try {
+    await assert.rejects(() => configureBattleDuelTiles('8a3k9', candidates), /只有房主/);
+  } finally {
+    configureBattleClientDeps(null);
+  }
+
+  // Local fallback mode
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = createMemoryStorage();
+  let currentUser = { userId: 'local-host', classCode: '801', nickname: '地主同學', heroId: 'basketball-ace' };
+  configureBattleClientDeps({
+    getSupabaseClient: () => null,
+    getOnlineMode: () => 'local',
+    getProfile: () => currentUser,
+  });
+  try {
+    const created = await createBattleRoom({ mode: 'realtime', maxPlayers: 12, durationMinutes: 5 });
+    assert.equal(created.room.duelTiles, null);
+
+    currentUser = { userId: 'local-guest', classCode: '802', nickname: '夥伴同學', heroId: 'science-maker' };
+    await assert.rejects(() => configureBattleDuelTiles(created.room.roomCode, candidates), /只有房主/);
+
+    currentUser = { userId: 'local-host', classCode: '801', nickname: '地主同學', heroId: 'basketball-ace' };
+    const first = await configureBattleDuelTiles(created.room.roomCode, candidates);
+    assert.equal(first.ok, true);
+    assert.deepEqual(normalizeBattleDuelTiles(first.duel_tiles), first.duel_tiles);
+
+    // Idempotent on repeat call
+    const second = await configureBattleDuelTiles(created.room.roomCode, candidates);
+    assert.deepEqual(second, first);
+
+    const fetched = await battleClient.getBattleRoomState(created.room.roomCode);
+    assert.deepEqual(fetched.room.duelTiles, first.duel_tiles);
   } finally {
     configureBattleClientDeps(null);
     globalThis.localStorage = prevStorage;

@@ -38,9 +38,9 @@ test('visitor fee is capped to available coins and never creates debt',()=>{
  const g=createGame(2);const id=ROOMS[0].id;land(g,id);answerRoom(g,true);buyRoom(g,id);endTurn(g);
  g.players[1].coins=0;land(g,id);assert.equal(g.phase,'end');assert.ok(g.players[1].coins>=0);assert.equal(g.properties[id].owner,0);
 });
-test('all players finish after every district and full track lap',()=>{
- const g=createGame(2);let turn=0;while(g.phase!=='finished'&&turn++<1500){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='branch'){chooseBranch(g,getAvailableBranches(g)[0].id);continue;}if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
- assert.equal(g.phase,'finished');for(const p of g.players){assert.equal(p.position,ROUTE.length-1);assert.equal(p.visited.length,ZONES.length);assert.equal(p.trackComplete,true);}
+test('all players traverse every district, complete track lap, and loop continuously back through main gate',()=>{
+ const g=createGame(2);let turn=0;while(g.players.some(p=>p.laps<1)&&turn++<1500){if(g.phase==='roll')roll(g,6);while(g.phase==='moving')advance(g);if(g.phase==='branch'){chooseBranch(g,getAvailableBranches(g)[0].id);continue;}if(g.phase==='room')answerRoom(g,true);while(g.phase==='event')resolveEvent(g);if(g.phase==='end')endTurn(g);}
+ assert.notEqual(g.phase,'finished');for(const p of g.players){assert.ok(p.laps>=1);assert.equal(p.visited.length,ZONES.length);assert.equal(p.trackComplete,true);}
 });
 
 test('double dice preserve correct-answer purchasing and expiring turn permits',()=>{

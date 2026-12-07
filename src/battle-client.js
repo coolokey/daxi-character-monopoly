@@ -1,7 +1,12 @@
 import { HEROES } from './characters.js';
 import { BATTLE_SPAWNS, pickBattleSpawn } from './data.js';
 import { getSupabaseClient, getProfile, getOnlineMode } from './online-client.js';
-import { normalizeBattleMinigameIds, pickBattleMinigameIds } from './minigames/booth-tiles.js';
+import {
+  normalizeBattleMinigameIds,
+  pickBattleMinigameIds,
+  normalizeBattleDuelTiles,
+  pickBattleDuelTiles,
+} from './minigames/booth-tiles.js';
 
 const LOCAL_ROOMS_KEY = 'daxi-battle-rooms-v1';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -69,6 +74,10 @@ export function mapBattleRpcError(reason, ctx = {}) {
       return '無效的教室布置風格。';
     case 'invalid_landmark':
       return '無效的金品獎地標項目。';
+    case 'duel_unavailable':
+      return '目前無法設定或進行雙人對決攤位。';
+    case 'invalid_candidates':
+      return '對決攤位候選格數量不足或超出地圖範圍。';
     case 'stale_turn':
       return '回合狀態已更新，已為你同步最新戰況。';
     default:
@@ -152,6 +161,7 @@ export function normalizeBattleRoomRow(row) {
     raceState: row.race_state && typeof row.race_state === 'object' ? row.race_state : null,
     duelId: row.duel_id || null,
     duelStatus: row.duel_status || null,
+    duelTiles: normalizeBattleDuelTiles(row.duel_tiles),
     minigameIds: normalizeBattleMinigameIds(row.minigame_ids),
     updatedAt: row.updated_at || null,
   };
@@ -353,6 +363,7 @@ export async function createBattleRoom({
       turn_deadline: null,
       properties: {},
       battle_log: [],
+      duel_tiles: null,
       minigame_ids: pickBattleMinigameIds(),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -582,6 +593,12 @@ export async function startBattleRoom(roomCode) {
 
   const map = readLocalRooms();
   if (map[code]) {
+    if (map[code].room.mode === 'realtime' && !normalizeBattleDuelTiles(map[code].room.duel_tiles)) {
+      const raceTile = map[code].room.race_state?.tile;
+      const exclude = Array.from({ length: 30 }, (_, i) => pickBattleSpawn(i).tileIndex);
+      if (Number.isInteger(raceTile)) exclude.push(raceTile);
+      map[code].room.duel_tiles = pickBattleDuelTiles(exclude);
+    }
     Object.assign(map[code].room, {
       status: 'playing',
       started_at: startedAt,
@@ -651,6 +668,52 @@ async function raceRpc(name, params) {
 
 export function configureBattleRace(roomCode, candidates) {
   return raceRpc('configure_battle_race', { p_room_code: normalizeRoomCode(roomCode), p_candidates: candidates });
+}
+export async function configureBattleDuelTiles(roomCode, candidates = []) {
+  const code = normalizeRoomCode(roomCode);
+  if (code.length !== 5) throw new Error(mapBattleRpcError('invalid_room_code'));
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data, error } = await supabase.rpc('configure_battle_duel_tiles', {
+      p_room_code: code,
+      p_candidates: candidates,
+    });
+    if (error) throw error;
+    if (!data?.ok) {
+      throw new Error(mapBattleRpcError(data?.reason, { roomCode: code }));
+    }
+    return data;
+  }
+
+  const map = readLocalRooms();
+  const entry = map[code];
+  if (!entry) throw new Error(mapBattleRpcError('not_found', { roomCode: code }));
+  const profile = deps.getProfile();
+  if (profile && entry.room.host_user_id !== profile.userId) {
+    throw new Error(mapBattleRpcError('not_host'));
+  }
+  if (entry.room.mode !== 'realtime' || entry.room.status !== 'lobby') {
+    throw new Error(mapBattleRpcError('duel_unavailable', { roomCode: code }));
+  }
+  const existing = normalizeBattleDuelTiles(entry.room.duel_tiles);
+  if (existing) {
+    return { ok: true, duel_tiles: existing };
+  }
+
+  const raceTile = entry.room.race_state?.tile;
+  const exclude = Array.from({ length: 30 }, (_, i) => pickBattleSpawn(i).tileIndex);
+  if (Number.isInteger(raceTile)) exclude.push(raceTile);
+  const excludeSet = new Set(exclude);
+  let poolArg = [...excludeSet];
+  if (Array.isArray(candidates) && candidates.length >= 3) {
+    const filtered = candidates.filter(idx => !excludeSet.has(idx));
+    if (filtered.length >= 3) poolArg = filtered;
+  }
+  const duelTiles = pickBattleDuelTiles(poolArg);
+  entry.room.duel_tiles = duelTiles;
+  entry.room.updated_at = new Date().toISOString();
+  writeLocalRooms(map);
+  return { ok: true, duel_tiles: duelTiles };
 }
 export function startBattleRace(roomCode) {
   return raceRpc('start_battle_race', { p_room_code: normalizeRoomCode(roomCode) });

@@ -47,10 +47,16 @@ test('a double six advances all twelve steps while checking every crossed entran
  for(const t of ROUTE.slice(1,13).filter(t=>t.checkpoint))assert.ok(g.players[0].visited.includes(t.checkpoint));
 });
 
-test('a double roll stops at the final tile instead of moving past the route',()=>{
- const g=createGame(2);g.players[0].position=ROUTE.length-4;engine.setDiceCount(g,2);roll(g,[6,6]);let steps=0;
+test('a double roll loops past the final tile back to tile zero and awards lap bonus',()=>{
+ const g=createGame(2);assert.equal(g.loopMap,true);g.players[0].position=ROUTE.length-4;
+ g.players[0].completedBranches={'junc-courtyard':['teaching']};g.players[0].activeBranch={junctionId:'junc-courtyard',branchId:'front-gym'};
+ const beforeCoins=g.players[0].coins,beforeStars=g.players[0].stars;
+ engine.setDiceCount(g,2);roll(g,[6,6]);let steps=0;
  while(g.phase==='moving'){advance(g);steps++;}
- assert.equal(steps,3);assert.equal(g.players[0].position,ROUTE.length-1);assert.equal(g.remaining,0);assert.equal(g.dice,12);assert.deepEqual(g.diceValues,[6,6]);assert.equal(g.phase,'end');
+ assert.equal(steps,12);assert.equal(g.players[0].position,8);assert.equal(g.players[0].laps,1);
+ assert.equal(g.players[0].stars,beforeStars+1);assert.equal(g.players[0].coins,beforeCoins+120);
+ assert.deepEqual(g.players[0].completedBranches,{});assert.equal(g.players[0].activeBranch,null);
+ assert.equal(g.remaining,0);assert.equal(g.dice,12);assert.deepEqual(g.diceValues,[6,6]);assert.equal(g.phase,'event');
 });
 
 test('same-map version four saves without dice fields normalize without losing movement',()=>{

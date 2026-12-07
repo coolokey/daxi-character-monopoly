@@ -972,7 +972,9 @@
   z-index: 4;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  max-width: calc(100vw - 410px);
   padding: 6px 12px;
   border-radius: 999px;
   background: linear-gradient(135deg, #173e72eb, #1e40afeb);
@@ -984,7 +986,15 @@
   white-space: nowrap;
 }
 
+.battle-hud > span {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.3;
+}
+
 .battle-hud .battle-timer {
+  display: inline-flex;
+  align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
   background: #facc15;
@@ -994,12 +1004,98 @@
 }
 
 .battle-hud button {
+  flex: 0 0 auto;
   padding: 4px 9px;
   border-radius: 999px;
   background: #fff;
   color: #1e3a8a;
   font-size: 11px;
   font-weight: 900;
+  white-space: nowrap;
+}
+
+/* 等候室 3 款隨機對決攤位繪本風告示卡 */
+.mode-banner.local.is-duel-tiles {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf4 0%, #fff4dc 100%);
+  border: 2px solid #1e3f5a;
+  box-shadow: 0 4px 0 #d5b47355, inset 0 1px 0 #ffffff;
+  color: #173e72;
+}
+
+.mode-banner.local.is-duel-tiles > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #173e72;
+}
+
+.mode-banner.local.is-duel-tiles > small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.48;
+  font-weight: 700;
+  color: #466584;
+}
+
+.lobby-duel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.lobby-duel-pills span {
+  flex: 1 1 0;
+  min-width: 138px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 2px solid #1e3f5a;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lobby-duel-pills span:nth-child(1) {
+  background: linear-gradient(135deg, #fff5f6, #ffe3e7);
+  border-color: #ef5b6b;
+  color: #9c1f31;
+  box-shadow: 0 2px 0 #ef5b6b3d;
+}
+
+.lobby-duel-pills span:nth-child(2) {
+  background: linear-gradient(135deg, #f0fdf8, #d4f7ea);
+  border-color: #1fb592;
+  color: #0f5c4a;
+  box-shadow: 0 2px 0 #1fb5923d;
+}
+
+.lobby-duel-pills span:nth-child(3) {
+  background: linear-gradient(135deg, #f0f8ff, #d9ecff);
+  border-color: #3b9ae1;
+  color: #164c80;
+  box-shadow: 0 2px 0 #3b9ae13d;
+}
+
+@media (max-width: 1080px) and (min-width: 761px) {
+  .battle-hud {
+    flex-wrap: wrap;
+    white-space: normal;
+    border-radius: 16px;
+    gap: 5px 8px;
+  }
 }
 
 @media (max-width: 760px) {
@@ -1012,17 +1108,47 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .mode-banner.local.is-duel-tiles {
+    padding: 10px 11px;
+    border-radius: 14px;
+  }
+
+  .lobby-duel-pills {
+    gap: 5px;
+  }
+
+  .lobby-duel-pills span {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
   .battle-hud {
     top: auto;
     bottom: 244px;
     left: 12px;
     transform: none;
-    max-width: calc(100vw - 164px);
+    max-width: calc(100vw - 170px);
     flex-wrap: wrap;
+    justify-content: flex-start;
     white-space: normal;
+    border-radius: 14px;
     font-size: 10px;
     padding: 5px 8px;
-    gap: 5px;
+    gap: 4px 6px;
+  }
+
+  .battle-hud .battle-timer {
+    padding: 2px 6px;
+    font-size: 9.5px;
+    white-space: normal;
+  }
+
+  .battle-hud button {
+    padding: 3px 7px;
+    font-size: 10px;
   }
 }
 

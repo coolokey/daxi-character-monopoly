@@ -7,6 +7,7 @@ import { HEROES } from '../src/characters.js';
 
 const MIGRATION_PATH = new URL('../supabase/migrations/20261201_harden_battle_rls_and_rpc.sql', import.meta.url);
 const RACE_MIGRATION_PATH = new URL('../supabase/migrations/20261202_battle_race.sql', import.meta.url);
+const DUEL_TILES_MIGRATION_PATH = new URL('../supabase/migrations/20261207_duel_random_tiles_and_route.sql', import.meta.url);
 
 function stripSqlComments(sql) {
   return sql.replace(/--.*$/gm, '');
@@ -155,4 +156,53 @@ test('battle race migration enables RLS, avoids DROP triggers, and hardens race 
     assert.match(sql, new RegExp(`revoke all on function ${escaped}\\([^)]*\\) from public,\\s*anon;`, 'i'));
     assert.match(sql, new RegExp(`grant execute on function ${escaped}\\([^)]*\\) to authenticated;`, 'i'));
   }
+});
+
+test('duel random tiles migration validates duel_tiles, hardens RPCs, widens route bounds, and preserves legacy fallback', async () => {
+  const sql = stripSqlComments(await fs.readFile(DUEL_TILES_MIGRATION_PATH, 'utf8'));
+
+  assert.match(sql, /alter table public\.battle_rooms add column if not exists duel_tiles jsonb;/i);
+  assert.match(sql, /add constraint battle_rooms_duel_tiles_valid check/i);
+  assert.match(sql, /\(duel_tiles - 'duel' - 'tug' - 'tank'\) = '\{\}'::jsonb/i);
+  assert.match(sql, /battle_race_host_history_last_tile_check check \(last_tile between 0 and 600\)/i);
+  assert.match(sql, /guard_battle_player_update[\s\S]*?new\.position < 0 or new\.position > 600/i);
+  assert.match(sql, /revoke all on function private\.guard_battle_player_update\(\) from public,\s*anon,\s*authenticated;/i);
+
+  for (const rpc of [
+    'public.configure_battle_duel_tiles',
+    'public.configure_battle_race',
+    'public.duel_create_formal',
+    'public.duel_create_formal_mode',
+  ]) {
+    const escaped = rpc.replace('.', '\\.');
+    const fnMatch = sql.match(new RegExp(`create or replace function ${escaped}\\b([\\s\\S]*?)\\$\\$;`, 'i'));
+    assert.ok(fnMatch, `Missing function ${rpc}`);
+    const body = fnMatch[0];
+    assert.match(body, /security definer[\s\S]*?set search_path = ''/i, `${rpc} must lock search_path`);
+    assert.match(body, /regexp_replace/i, `${rpc} must normalize room code`);
+    assert.match(body, /auth\.uid\(\)/i, `${rpc} must check auth.uid()`);
+    assert.match(sql, new RegExp(`revoke all on function ${escaped}\\([^)]*\\) from public,\\s*anon;`, 'i'));
+    assert.match(sql, new RegExp(`grant execute on function ${escaped}\\([^)]*\\) to authenticated;`, 'i'));
+  }
+
+  const cfgDuelMatch = sql.match(/create or replace function public\.configure_battle_duel_tiles\b([\s\S]*?)\$\$;/i);
+  assert.match(cfgDuelMatch[0], /v_room\.host_user_id <> v_uid/i);
+  assert.match(cfgDuelMatch[0], /v_room\.mode <> 'realtime' or v_room\.status <> 'lobby'/i);
+  assert.match(cfgDuelMatch[0], /if v_room\.duel_tiles is not null then/i);
+  assert.match(cfgDuelMatch[0], /< 12/);
+  assert.match(cfgDuelMatch[0], /c < 1 or c > 500/);
+  assert.match(cfgDuelMatch[0], /v_room\.race_state->>'tile'/i);
+
+  const cfgRaceMatch = sql.match(/create or replace function public\.configure_battle_race\b([\s\S]*?)\$\$;/i);
+  assert.match(cfgRaceMatch[0], /candidate < 0 or candidate > 600/i);
+  assert.match(cfgRaceMatch[0], /v_room\.duel_tiles/i);
+
+  const formalMatch = sql.match(/create or replace function public\.duel_create_formal\b([\s\S]*?)\$\$;/i);
+  for (const reason of ['login_required', 'room_unavailable', 'not_on_duel_tile', 'invalid_target', 'duel_busy', 'tile_already_played']) {
+    assert.match(formalMatch[0], new RegExp(`'${reason}'`));
+  }
+  assert.match(formalMatch[0], /31,47,89,123,151,165,183,225,252,277,323,347,360,390/);
+
+  const formalModeMatch = sql.match(/create or replace function public\.duel_create_formal_mode\b([\s\S]*?)\$\$;/i);
+  assert.match(formalModeMatch[0], /\(v_room\.duel_tiles->>p_game_mode\)::integer is distinct from p_tile_index/i);
 });

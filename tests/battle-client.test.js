@@ -467,3 +467,31 @@ test('normalizeBattleRoomRow normalizes duel_tiles and configureBattleDuelTiles 
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('host and joining players always receive distinct campus spawns aligned with the room seed offset', async () => {
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = createMemoryStorage();
+  let currentUser = { userId: 'host-u', classCode: '801', nickname: '房主', heroId: 'basketball-ace' };
+  configureBattleClientDeps({
+    getSupabaseClient: () => null,
+    getOnlineMode: () => 'local',
+    getProfile: () => currentUser,
+  });
+  try {
+    const created = await createBattleRoom({ mode: 'realtime', maxPlayers: 12, durationMinutes: 10 });
+    const code = created.room.roomCode;
+    const expectedOffset = code.charCodeAt(0) % BATTLE_SPAWNS.length;
+    assert.equal(created.players[0].spawnId, BATTLE_SPAWNS[expectedOffset].id);
+
+    for (let seat = 1; seat < 6; seat++) {
+      currentUser = { userId: `guest-${seat}`, classCode: '802', nickname: `玩家${seat}`, heroId: 'track-sprinter' };
+      const joined = await battleClient.joinBattleRoom(code, { heroId: 'track-sprinter' });
+      assert.equal(joined.players.length, seat + 1);
+      const uniqueSpawns = new Set(joined.players.map(p => p.spawnId));
+      assert.equal(uniqueSpawns.size, seat + 1, `expected ${seat + 1} unique spawns in room ${code}`);
+    }
+  } finally {
+    configureBattleClientDeps(null);
+    globalThis.localStorage = prevStorage;
+  }
+});

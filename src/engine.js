@@ -228,7 +228,9 @@ export function useItem(g,itemIndex,payload={}){
  throw Error('不支援的道具類型');
 }
 export function setDiceCount(g,count){
- requirePhase(g,'roll');if(![1,2].includes(count)||g.queue.length)throw Error('僅能在沒有待辦事件的擲骰前，選擇 1 顆或 2 顆骰子。');
+ const canSwitchBeforeNextRealtimeRoll=g.mode==='battle-realtime'&&g.phase==='end';
+ if(!canSwitchBeforeNextRealtimeRoll)requirePhase(g,'roll');
+ if(![1,2].includes(count)||g.queue.length)throw Error('僅能在沒有待辦事件的擲骰前，選擇 1 顆或 2 顆骰子。');
  g.diceCount=count;g.diceValues=Array(count).fill(1);g.dice=count;g.remaining=0;return count;
 }
 export function roll(g,value){

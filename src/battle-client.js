@@ -283,7 +283,6 @@ export async function createBattleRoom({
   const cleanDuration = Math.max(3, Math.min(60, Number(durationMinutes) || 10));
   const cleanTimeout = Math.max(15, Math.min(90, Number(turnTimeoutSec) || 30));
   const cleanHero = sanitizeHeroId(heroId || profile.heroId);
-  const { spawn, tileIndex } = pickBattleSpawn(0);
   const supabase = deps.getSupabaseClient();
 
   if (supabase && deps.getOnlineMode() === 'supabase') {
@@ -326,6 +325,7 @@ export async function createBattleRoom({
     }
     if (!createdRoom) throw new Error('無法建立對戰房號，請再試一次。');
 
+    const { spawn, tileIndex } = pickBattleSpawn(0, createdRoom.room_code.charCodeAt(0) % BATTLE_SPAWNS.length);
     const { error: pErr } = await supabase.from('battle_players').insert({
       room_code: createdRoom.room_code,
       user_id: profile.userId,
@@ -345,6 +345,7 @@ export async function createBattleRoom({
   }
 
   const code = generateRoomCode(5);
+  const { spawn, tileIndex } = pickBattleSpawn(0, code.charCodeAt(0) % BATTLE_SPAWNS.length);
   const map = readLocalRooms();
   map[code] = {
     room: {

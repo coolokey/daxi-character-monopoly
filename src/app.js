@@ -435,7 +435,8 @@ function render(){
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  const canAct=!game||(game.mode!=='battle-turn'||isMyBattleTurn());
  const raceAway=Boolean(game?.mode==='battle-realtime'&&raceDismissed&&cachedBattleRoom?.raceState?.status==='running');
- document.querySelectorAll('[data-dice-count]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.diceCount)===view.diceCount);b.setAttribute('aria-pressed',String(Number(b.dataset.diceCount)===view.diceCount));b.disabled=animating||!canAct||!!game&&game.phase!=='roll';});
+ const canChooseDicePhase=!game||game.phase==='roll'||(game.mode==='battle-realtime'&&game.phase==='end');
+ document.querySelectorAll('[data-dice-count]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.diceCount)===view.diceCount);b.setAttribute('aria-pressed',String(Number(b.dataset.diceCount)===view.diceCount));b.disabled=animating||!canAct||!canChooseDicePhase;});
  $('bag-count').textContent=`${p.items?.length||0}／${MAX_BAG_SIZE}`;
  const lmCount=p.landmarkCards?.length||0;
  $('lm-badge').hidden=!game||lmCount<1;

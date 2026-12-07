@@ -9,6 +9,7 @@ import {
   createBattleGame,
   computeBattleScores,
   normalizeDuelTiles,
+  setDiceCount,
   roll,
   advance,
   endTurn,
@@ -196,4 +197,52 @@ test('battle-realtime with duelTiles triggers locked gameMode only on those 3 ti
   const badDuelTilesSave = createGame(2);
   badDuelTilesSave.duelTiles = { duel: 0, tug: 1, tank: 2 };
   assert.equal(restore(JSON.stringify(badDuelTilesSave)), null);
+});
+
+test('battle-realtime players can freely switch between 1 and 2 dice before their next roll in end phase', () => {
+  const players = [
+    { userId: 'u1', nickname: '甲', heroId: HERO_IDS[0] },
+    { userId: 'u2', nickname: '乙', heroId: HERO_IDS[1] },
+  ];
+  const g = createBattleGame({ mode: 'battle-realtime', players, roomCode: 'DICE2' });
+
+  // Turn 1: pick 2 dice in roll phase and roll
+  setDiceCount(g, 2);
+  assert.equal(g.diceCount, 2);
+  roll(g, [3, 4]);
+  while (g.phase === 'moving') advance(g);
+  g.queue = [];
+  g.phase = 'end';
+
+  // Between turns in battle-realtime ('end' phase), switching 2 -> 1 -> 2 must work without advancing phase prematurely
+  setDiceCount(g, 1);
+  assert.equal(g.diceCount, 1);
+  assert.deepEqual(g.diceValues, [1]);
+  assert.equal(g.phase, 'end');
+  setDiceCount(g, 2);
+  assert.equal(g.diceCount, 2);
+  assert.deepEqual(g.diceValues, [1, 1]);
+  assert.equal(g.phase, 'end');
+
+  // Calling endTurn() + roll() rolls with the newly chosen 2 dice
+  endTurn(g);
+  assert.equal(g.phase, 'roll');
+  assert.equal(roll(g, [5, 6]), 11);
+  assert.deepEqual(g.diceValues, [5, 6]);
+
+  // Switch back to 1 die on the next 'end' phase
+  while (g.phase === 'moving') advance(g);
+  g.queue = [];
+  g.phase = 'end';
+  setDiceCount(g, 1);
+  endTurn(g);
+  assert.equal(roll(g, [4]), 4);
+  assert.deepEqual(g.diceValues, [4]);
+
+  // Mid-action phases still reject switching dice count
+  for (const blockedPhase of ['moving', 'room', 'event', 'finished']) {
+    const blocked = createBattleGame({ mode: 'battle-realtime', players, roomCode: 'DICEB' });
+    blocked.phase = blockedPhase;
+    assert.throws(() => setDiceCount(blocked, 2));
+  }
 });

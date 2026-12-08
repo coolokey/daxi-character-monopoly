@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {QUESTION_BANK,getRoomQuestionCandidates} from '../src/room-questions.js';
 import {FUN_QUESTIONS} from '../src/fun-questions.js';
-import {createGame,restore} from '../src/engine.js';
+import {createGame,createBattleGame,HERO_IDS,restore} from '../src/engine.js';
 import {ROOMS,ROUTE} from '../src/data.js';
 import {drawRoomQuestion,drawZoneQuestion,mergeSharedRecentQuestions,isValidQuestionState} from '../src/question-deck.js';
 test('expanded bank offers four per purpose and at least twenty-four universal situations',()=>{
@@ -68,11 +68,22 @@ test('fun brain teasers and riddles bank is complete, balanced, and interleaves 
   seen.push(q.id);
   if(q.funType)funHits++;else classicHits++;
  }
- assert.ok(funHits>=10,`expected fun questions to interleave, got ${funHits}`);
- assert.ok(classicHits>=10,`expected classic questions to remain present, got ${classicHits}`);
+ assert.ok(funHits>=6,`expected fun questions to interleave, got ${funHits}`);
+ assert.ok(classicHits>=12,`expected classic questions to remain present, got ${classicHits}`);
  const restored=restore(JSON.stringify(g));
  assert.ok(restored,'save with fun question active/recent must restore cleanly');
  assert.equal(isValidQuestionState(restored.questionState),true);
  mergeSharedRecentQuestions(restored,['fun-teaser-01','fun-riddle-01']);
  assert.equal(isValidQuestionState(restored.questionState),true);
+
+ const battle30=createBattleGame({
+  mode:'battle-realtime',
+  players:Array.from({length:30},(_,i)=>({userId:`u${i}`,nickname:`玩家${i+1}`,heroId:HERO_IDS[i%HERO_IDS.length]})),
+ });
+ battle30.current=29;
+ battle30.phase='event';
+ const e29={kind:'quest',zone:'admin',eventIndex:0,id:'tile-10'};
+ battle30.queue=[e29];
+ const q29=drawZoneQuestion(battle30,e29);
+ assert.ok(q29&&isValidQuestionState(battle30.questionState),'30-player seat 29 must produce valid questionState');
 });

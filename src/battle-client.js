@@ -377,6 +377,7 @@ export async function createBattleRoom({
       turn_number: 1,
       turn_deadline: null,
       properties: {},
+      booths: {},
       battle_log: [],
       duel_tiles: null,
       minigame_ids: pickBattleMinigameIds(),

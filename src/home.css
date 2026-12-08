@@ -711,7 +711,7 @@ dialog.home-dialog::backdrop {
 #practice-exit:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #battle-return-board:hover { background: #ffdf83; }
 #battle-return-board:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#rescue-btn { position: fixed; right: 24px; top: calc(58px + env(safe-area-inset-top)); left: auto; bottom: auto; z-index: 12000; padding: 4px 10px; border: 2px solid #fff4c4; border-radius: 999px; background: #173f73; color: #fff7d4; box-shadow: 0 2px 0 #08264b, 0 4px 10px #08264b44; font-size: 11px; line-height: 18px; font-weight: 900; cursor: pointer; }
+#rescue-btn { position: fixed; right: 22px; top: calc(224px + env(safe-area-inset-top)); left: auto; bottom: auto; z-index: 12000; padding: 5px 11px; border: 2px solid #fff4c4; border-radius: 999px; background: #173f73; color: #fff7d4; box-shadow: 0 2px 0 #08264b, 0 4px 10px #08264b44; font-size: 11px; line-height: 18px; font-weight: 900; cursor: pointer; }
 #rescue-btn:hover { background: #265d9d; }
 #rescue-btn:focus-visible { outline: 3px solid #ffcd63; outline-offset: 3px; }
 .modal-top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-left: auto; }
@@ -741,7 +741,10 @@ dialog:has(#modal-rescue-btn) .modal-top { position: sticky; top: 0; z-index: 3;
   .home-practice-copy small, .home-practice-arrow { display: none; }
   #practice-exit { top: 7px; right: 8px; padding: 7px 9px; font-size: 10px; }
   #battle-return-board { top: 7px; right: 8px; padding: 7px 9px; font-size: 10px; }
-  #rescue-btn { right: 8px; top: calc(58px + env(safe-area-inset-top)); left: auto; bottom: auto; padding: 4px 9px; font-size: 10px; line-height: 18px; }
+  #rescue-btn { right: 10px; top: calc(176px + env(safe-area-inset-top)); left: auto; bottom: auto; padding: 4px 9px; font-size: 10px; line-height: 18px; }
+}
+@media (max-height: 520px) and (max-width: 900px) {
+  #rescue-btn { right: 10px; top: calc(68px + env(safe-area-inset-top)); }
   #modal-rescue-btn { padding: 6px 8px; font-size: 10px; }
   .board-peek-btn { padding: 6px 8px; font-size: 10px; }
   #race-overlay:has(#practice-exit) .race-head,

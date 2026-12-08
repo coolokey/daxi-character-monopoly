@@ -40,7 +40,7 @@ function stopSynth() {
 }
 
 /** Short, original wooden plock and dice bounce tones. */
-function playPercussion(name) {
+function playPercussion(name, step = 0) {
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   if (!AudioContext) return;
   context ??= new AudioContext();
@@ -54,9 +54,10 @@ function playPercussion(name) {
   const osc = context.createOscillator();
   const envelope = context.createGain();
   const hop = name === 'hop';
+  const hopFreq = 530 + (Math.max(0, Number(step) || 0) % 8) * 16;
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(hop ? 530 : 190, start);
-  osc.frequency.exponentialRampToValueAtTime(hop ? 250 : 85, start + (hop ? .105 : .18));
+  osc.frequency.setValueAtTime(hop ? hopFreq : 190, start);
+  osc.frequency.exponentialRampToValueAtTime(hop ? Math.max(220, hopFreq * 0.47) : 85, start + (hop ? .105 : .18));
   envelope.gain.setValueAtTime(0, start);
   envelope.gain.linearRampToValueAtTime(hop ? .2 : .34, start + .008);
   envelope.gain.exponentialRampToValueAtTime(.001, start + (hop ? .13 : .22));
@@ -134,7 +135,7 @@ export function play(name, settings = {}) {
   }
   try {
     if (name === 'hop' || name === 'diceBounce') {
-      playPercussion(name);
+      playPercussion(name, settings.step);
       return;
     }
     if (audioNames[name]) {

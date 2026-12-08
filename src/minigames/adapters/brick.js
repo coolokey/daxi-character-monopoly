@@ -346,6 +346,7 @@ export const brickAdapter = {
       if (!btn) return;
       const start = ev => {
         ev.preventDefault();
+        try { btn.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
         holdDir = dir;
         setPaddleTarget(sim, sim.paddle.targetX + dir * 0.9);
       };
@@ -356,7 +357,16 @@ export const brickAdapter = {
       btn.addEventListener('pointerup', stop);
       btn.addEventListener('pointercancel', stop);
       btn.addEventListener('pointerleave', stop);
+      btn.addEventListener('lostpointercapture', stop);
     };
+
+    const onWindowBlur = () => {
+      keys.left = false;
+      keys.right = false;
+      holdDir = 0;
+      pointerActive = false;
+    };
+    window.addEventListener('blur', onWindowBlur);
 
     bindHoldBtn(leftBtn, -1);
     bindHoldBtn(rightBtn, 1);
@@ -966,6 +976,7 @@ export const brickAdapter = {
         disposed = true;
         if (rafId) cancelAnimationFrame(rafId);
         ro?.disconnect();
+        window.removeEventListener('blur', onWindowBlur);
         window.removeEventListener('resize', computeLayout);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);

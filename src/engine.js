@@ -60,6 +60,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   const baseSpawnTile=BATTLE_SPAWNS.find(s=>s.id===playerState.spawnId)?.tileIndex??assigned.tileIndex;
   playerState.spawnTile=Number.isInteger(pl.spawnTile)&&pl.spawnTile>=0&&pl.spawnTile<ROUTE.length?pl.spawnTile:baseSpawnTile;
   playerState.receivedCoins=Math.max(0,Number(pl.receivedCoins)||0);
+  if(Array.isArray(pl.unlockedLandmarks))playerState.unlockedLandmarks=[...pl.unlockedLandmarks];
   return playerState;
  });
  const safeLocal=Math.max(0,Math.min(Number(localIndex)||0,mapped.length-1));
@@ -107,8 +108,9 @@ export function computeBattleScores(g){
   const stars=Number(p.stars)||0;
   const coins=Math.max(0,Number(p.coins)||0);
   const laps=Number(p.laps)||0;
-  const score=stars*40+ownedRooms*50+decorationLevels*20+landmarkCount*35+ownedBooths*25+boothLevels*15+Math.floor(coins/20)+laps*45;
-  return {id:idx,userId:p.userId||null,name:p.name,classCode:p.classCode||null,heroId:p.heroId,spawnId:p.spawnId||'admin',stars,ownedRooms,ownedBooths,decorationLevels,landmarkCount,coins,laps,score};
+  const helperCount=Math.max(0,Number(p.helperCount)||0);
+  const score=stars*40+ownedRooms*50+decorationLevels*20+landmarkCount*35+ownedBooths*25+boothLevels*20+helperCount*20+Math.floor(coins/20)+laps*45;
+  return {id:idx,userId:p.userId||null,name:p.name,classCode:p.classCode||null,heroId:p.heroId,spawnId:p.spawnId||'admin',stars,ownedRooms,ownedBooths,decorationLevels,landmarkCount,helperCount,coins,laps,score};
  });
  rows.sort((a,b)=>(b.score-a.score)||(b.stars-a.stars)||(b.ownedRooms-a.ownedRooms)||(b.coins-a.coins));
  return rows.map((r,idx)=>({...r,rank:idx+1}));
@@ -209,7 +211,8 @@ export function useItem(g,itemIndex,payload={}){
  const p=g.players[g.current];
  if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=p.items.length)throw Error('找不到指定的道具');
  const itemId=p.items[itemIndex],spec=ITEM_MAP[itemId];
- if(!spec||!spec.phases.includes(g.phase))throw Error(`目前階段無法使用「${spec?.name||'此道具'}」。`);
+ const canRemoteDiceInRealtimeEnd=itemId==='remote-dice'&&g.mode==='battle-realtime'&&g.phase==='end'&&!g.queue.length;
+ if(!spec||(!spec.phases.includes(g.phase)&&!canRemoteDiceInRealtimeEnd))throw Error(`目前階段無法使用「${spec?.name||'此道具'}」。`);
  if(itemId==='umbrella'){
   if(p.effects.shield)throw Error('已開啟泡泡晴天傘護盾，免重複使用。');
   p.items.splice(itemIndex,1);p.effects.shield=true;log(g,'撐起「泡泡晴天傘」，獲得 1 次友善護盾。');return {itemId,effect:'shield'};
@@ -225,6 +228,7 @@ export function useItem(g,itemIndex,payload={}){
   if(g.queue.length)throw Error('請先完成目前待辦事件。');
   const step=payload.step;
   if(!Number.isInteger(step)||step<1||step>6)throw Error('遙控小骰子只能指定 1～6 步。');
+  if(g.mode==='battle-realtime'&&g.phase==='end')endTurn(g);
   p.items.splice(itemIndex,1);g.diceCount=1;roll(g,[step]);log(g,`使用「遙控小骰子」，沿路線精準前進 ${step} 步！`);return {itemId,effect:'roll',step};
  }
  if(itemId==='toolkit'){
@@ -371,6 +375,7 @@ export function advance(g){
     g.lastPenaltyVisit={kind:'room',tileIndex:tile.index,roomId:tile.roomId,title:ROOM_MAP[tile.roomId].name,owner:prop.owner,level:prop.level||0,feePaid,shielded,landmark:prop.landmark||null,extraLines,canAppeal:!shielded&&feePaid>0,appealed:false};
     g.phase='end';
    }else if(prop){
+    if(prop.level>0&&!prop.landmark){p.coins+=10;log(g,`巡視自己的${ROOM_MAP[tile.roomId].name}，維持乾淨空間獲得 ＋10 維護金幣！`);}
     if(prop.landmark==='vine-arch'){p.coins+=10;log(g,`回到自己的${ROOM_MAP[tile.roomId].name}藤中寶花拱門，獲得 10 枚友善金幣。`);}
     g.phase='end';
    }else g.phase='room';
@@ -446,11 +451,19 @@ export function advance(g){
      g.lastBoothVisit={tileIndex:tile.index,owner:booth.owner,type:booth.type,level:booth.level,isOwner:false,feePaid,shielded,extraText};
      g.lastPenaltyVisit={kind:'booth',tileIndex:tile.index,boothType:booth.type,title:`${spec.icon} ${spec.name}`,owner:booth.owner,level:booth.level||1,feePaid,shielded,landmark:null,extraLines:extraText?[extraText]:[],canAppeal:!shielded&&feePaid>0,appealed:false};
      g.phase='end';
+    }else if(g.mode==='battle-realtime'&&tile.type==='coin'&&!isAnyBoothTile(tile.index)&&tile.index%2===1){
+     p.coins+=30;
+     log(g,'經過校園元氣補給格，直接獲得 ＋30 金幣！');
+     g.phase='end';
     }else{
      if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}
      g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});
      g.phase='event';
     }
+   }else if(g.mode==='battle-realtime'&&tile.type==='coin'&&!isAnyBoothTile(tile.index)&&tile.index%2===1){
+    p.coins+=30;
+    log(g,'經過校園元氣補給格，直接獲得 ＋30 金幣！');
+    g.phase='end';
    }else{
     if(tile.type==='coin'){p.coins+=25;log(g,'補給格獲得 25 枚金幣，順手挑戰校園情境題！');}
     g.queue.push({kind:'quest',zone:tile.zone,eventIndex:(g.turn+p.id+tile.index)%2,id:`tile-${tile.index}`});
@@ -462,6 +475,7 @@ export function advance(g){
 }
 export function answerRoom(g,correct){
  requirePhase(g,'room');const id=ROUTE[g.players[g.current].position].roomId;if(!id)throw Error('這裡不是教室土地');if(!correct){log(g,`在${ROOM_MAP[id].name}嘗試生活情境，獲得提示後再試。`);return false;}
+ if(g.questionState)g.questionState.active=null;
  const p=g.players[g.current],key=`room-${id}`;if(!p.completed.includes(key)){p.completed.push(key);awardQuestProgress(g,p);}g.permit={roomId:id,player:p.id,turn:g.turn};g.phase='end';log(g,`完成${ROOM_MAP[id].name}的生活情境，取得本回合購地資格。`);return true;
 }
 export function canBuy(g,id){return Boolean(g.phase==='end'&&Object.hasOwn(ROOM_MAP,id)&&ROUTE[g.players[g.current].position].roomId===id&&!Object.hasOwn(g.properties,id)&&g.permit?.roomId===id&&g.permit.player===g.current&&g.permit.turn===g.turn&&g.players[g.current].coins>=ROOM_MAP[id].price);}
@@ -513,19 +527,18 @@ export function resolveTerritoryAppeal(g,visit,playerMove,forcedOwnerMove=null){
  const ownerMove=RPS_MOVES.includes(forcedOwnerMove)?forcedOwnerMove:RPS_MOVES[randomInt(3)];
  visit.appealed=true;visit.canAppeal=false;
  if(playerMove===ownerMove){
-  const refund=Math.min(visit.feePaid,5);
-  p.coins+=refund;
-  log(g,`向 ${ownerPlayer?.name||'地主'} 猜拳求情打成平手！握手言和退回 ${refund} 金幣。`);
+  const refund=0;
+  log(g,`向 ${ownerPlayer?.name||'地主'} 猜拳求情打成平手！互相敬禮維持原價，無退費也不必加碼。`);
   return {outcome:'draw',playerMove,ownerMove,refund,bonus:0,extraPaid:0};
  }
  const playerWins=(playerMove==='rock'&&ownerMove==='scissors')||(playerMove==='paper'&&ownerMove==='rock')||(playerMove==='scissors'&&ownerMove==='paper');
  if(playerWins){
-  const refund=Math.ceil(visit.feePaid/2),bonus=10;
+  const refund=Math.ceil(visit.feePaid/2),bonus=visit.feePaid<=15?5:0;
   p.coins+=refund+bonus;
-  log(g,`向 ${ownerPlayer?.name||'地主'} 禮貌猜拳求情成功！退回半價 ${refund} 金幣再獲 ＋${bonus} 友善紅利！`);
+  log(g,`向 ${ownerPlayer?.name||'地主'} 禮貌猜拳求情成功！退回半價 ${refund} 金幣${bonus?`再獲 ＋${bonus} 友善紅利`:''}！`);
   return {outcome:'win',playerMove,ownerMove,refund,bonus,extraPaid:0};
  }
- const extraPaid=Math.min(p.coins,15);
+ const extraPaid=Math.min(p.coins,Math.max(15,Math.ceil(visit.feePaid*0.5)));
  p.coins-=extraPaid;
  if(ownerPlayer){
   ownerPlayer.coins+=extraPaid;
@@ -546,7 +559,7 @@ export function counterPenaltyWithUmbrella(g,visit){
  log(g,`緊急撐起 ☂️ 泡泡晴天傘反制成功！全額退回 ${refunded} 金幣並獲 ＋${bonus} 禮貌紅利！`);
  return {refunded,bonus};
 }
-export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'&&!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}g.phase=g.queue.length?'event':'end';return e;}
+export function resolveEvent(g){requirePhase(g,'event');const e=g.queue.shift(),p=g.players[g.current];if(e.kind==='quest'){if(g.questionState)g.questionState.active=null;if(!p.completed.includes(e.id)){p.completed.push(e.id);const bonus=awardQuestProgress(g,p);log(g,`完成${ZONE_MAP[e.zone].name}友善行動，獲得 ${bonus} 金幣。`);}}g.phase=g.queue.length?'event':'end';return e;}
 export function resolveMarble(g,{slotIndex=0,shielded=false}={}){
  requirePhase(g,'event');
  const e=g.queue[0],p=g.players[g.current];
@@ -704,7 +717,7 @@ export function restore(raw){
   if(g.phase==='room'&&(!ROUTE[g.players[g.current].position].roomId||Object.hasOwn(g.properties||{},ROUTE[g.players[g.current].position].roomId)))return null;
   if(!g.properties||typeof g.properties!=='object'||Array.isArray(g.properties)||Object.entries(g.properties).some(([id,p])=>!Object.hasOwn(ROOM_MAP,id)||!p||!Number.isInteger(p.owner)||p.owner<0||p.owner>=g.players.length||!Number.isInteger(p.level)||p.level<0||p.level>3||(p.level===0?p.style!==null:!DECORATIONS.some(d=>d.id===p.style))||(Object.hasOwn(p,'landmark')&&p.landmark!==null&&!LANDMARK_IDS.includes(p.landmark))))return null;
   if(!Object.hasOwn(g,'booths'))g.booths={};
-  else if(!g.booths||typeof g.booths!=='object'||Array.isArray(g.booths)||Object.entries(g.booths).some(([k,b])=>{const idx=Number(k);return String(idx)!==k||!Number.isInteger(idx)||idx<=0||idx>=ROUTE.length-1||!b||!Number.isInteger(b.owner)||b.owner<0||b.owner>=g.players.length||!CAMPUS_BOOTH_IDS.includes(b.type)||!Number.isInteger(b.level)||b.level<1||b.level>3;}))return null;
+  else if(!g.booths||typeof g.booths!=='object'||Array.isArray(g.booths)||Object.entries(g.booths).some(([k,b])=>{const idx=Number(k);return String(idx)!==k||!Number.isInteger(idx)||idx<=0||idx>=ROUTE.length-1||!isOpenBoothPlot(ROUTE[idx],g)||!b||!Number.isInteger(b.owner)||b.owner<0||b.owner>=g.players.length||!CAMPUS_BOOTH_IDS.includes(b.type)||!Number.isInteger(b.level)||b.level<1||b.level>3;}))return null;
   delete g.lastBoothVisit;
   delete g.lastPenaltyVisit;
   if(g.permit!==null&&(!g.permit||g.phase!=='end'||!Object.hasOwn(ROOM_MAP,g.permit.roomId)||g.permit.player!==g.current||g.permit.turn!==g.turn||ROUTE[g.players[g.current].position].roomId!==g.permit.roomId||!g.players[g.current].completed.includes(`room-${g.permit.roomId}`)))return null;

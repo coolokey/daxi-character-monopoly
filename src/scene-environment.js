@@ -123,17 +123,18 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
  }
 
  // 4. Sunlit Cobblestone Welcome Plaza around ROUTE[0]
+ const worldNodes=[];
  const plazaTex=createPlazaTexture();if(plazaTex)disposables.push(plazaTex);
  const plazaMat=trackMat(new T.MeshStandardMaterial({map:plazaTex,color:plazaTex?'#ffffff':'#f6ebd0',roughness:.9}));
  const plaza=new T.Mesh(trackGeo(new T.CircleGeometry(30,40)),plazaMat);
  plaza.rotation.x=-Math.PI/2;plaza.position.set(ROUTE[0].x,.86,ROUTE[0].z);plaza.receiveShadow=true;
- world.add(plaza);disposables.push(plaza);
+ world.add(plaza);worldNodes.push(plaza);
 
  // 5. Gate Bunting Pennants over the south entrance arch
  const pennantGeo=trackGeo(new T.ConeGeometry(.95,1.85,3));
  const pennantMats=['#f25c6e','#ffb932','#29b8b0','#fff7df'].map(c=>trackMat(new T.MeshStandardMaterial({color:c,roughness:.6})));
  const gateX=ROUTE[0].x,gateZ=151*S;
- const gateBunting=new T.Group();world.add(gateBunting);
+ const gateBunting=new T.Group();world.add(gateBunting);worldNodes.push(gateBunting);
  for(let i=-6;i<=6;i++){
   const u=i/6,px=gateX+u*12*S,py=14.6-u*u*3.2;
   const m=new T.Mesh(pennantGeo,pennantMats[Math.abs(i)%pennantMats.length]);
@@ -202,6 +203,8 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
    dummy.position.set(l.x,8.6,l.z);dummy.updateMatrix();globes.setMatrixAt(i,dummy.matrix);
   });
   world.add(posts,globes);
+  worldNodes.push(posts,globes);
+  disposables.push(posts,globes);
  }
 
  // 8. Instanced Courtyard Trees & Flowering Shrubs distributed evenly across the campus
@@ -281,7 +284,9 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
     dummy.position.set(t.x-.35*t.s,1+7.05*t.s,t.z+.2*t.s);dummy.scale.set(t.s*.69,t.s*.51,t.s*.63);dummy.updateMatrix();
     crownHighlights.setMatrixAt(i,dummy.matrix);
    });
-   world.add(trunks,crowns,crownHighlights);disposables.push(crownHighlights);
+   world.add(trunks,crowns,crownHighlights);
+   worldNodes.push(trunks,crowns,crownHighlights);
+   disposables.push(trunks,crowns,crownHighlights);
  }
 
  if(bushPts.length){
@@ -299,6 +304,8 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
    buckets[b.colorIdx].push(b);
   });
   world.add(bushes);
+  worldNodes.push(bushes);
+  disposables.push(bushes);
   buckets.forEach((items,cIdx)=>{
    if(!items.length)return;
    const fMat=trackMat(new T.MeshStandardMaterial({color:flowerColors[cIdx],roughness:.6,emissive:flowerColors[cIdx],emissiveIntensity:.14}));
@@ -312,6 +319,8 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
     }
    });
    world.add(flowers);
+   worldNodes.push(flowers);
+   disposables.push(flowers);
   });
  }
 
@@ -337,7 +346,7 @@ export function addCampusEnvironment(scene,world,{ROUTE,PARCEL_BOUNDS,STADIUM,S,
   },
   dispose(){
    flowerMeadow.dispose();
-   if(crownHighlights)world.remove(crownHighlights);
+   for(const n of worldNodes)world.remove(n);
    for(const d of disposables)d.dispose?.();
    scene.remove(env);
   }

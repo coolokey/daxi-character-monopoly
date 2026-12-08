@@ -11,7 +11,7 @@ const clone=q=>({...q,options:q.options.map(o=>({...o})),tags:[...(q.tags||[])]}
 
 function validKey(key){
  if(typeof key!=='string'||key.length>512)return false;
- try{const a=JSON.parse(key);return Array.isArray(a)&&a.length===5&&['room','zone'].includes(a[0])&&Number.isInteger(a[1])&&a[1]>0&&Number.isInteger(a[2])&&a[2]>=0&&a[2]<=3&&Number.isInteger(a[3])&&a[3]>=0&&typeof a[4]==='string'&&a[4].length>0&&a[4].length<=200;}catch{return false;}
+ try{const a=JSON.parse(key);return Array.isArray(a)&&a.length===5&&['room','zone'].includes(a[0])&&Number.isInteger(a[1])&&a[1]>0&&Number.isInteger(a[2])&&a[2]>=0&&a[2]<30&&Number.isInteger(a[3])&&a[3]>=0&&typeof a[4]==='string'&&a[4].length>0&&a[4].length<=200;}catch{return false;}
 }
 
 /** Imported save metadata is bounded and can refer only to actual questions. */
@@ -68,7 +68,7 @@ export function mergeSharedRecentQuestions(game,sharedIds=[]){
 export function drawRoomQuestion(game,room){
  if(game.phase!=='room')throw Error('目前不是教室答題階段。');
  const roomPool=getRoomQuestionCandidates(room);
- const preferred=randomIndex(100)<30?FUN_QUESTIONS:roomPool;
+ const preferred=randomIndex(100)<20?FUN_QUESTIONS:roomPool;
  return draw(game,'room',String(room?.id||room?.name||'classroom'),preferred);
 }
 
@@ -76,6 +76,6 @@ export function drawRoomQuestion(game,room){
 export function drawZoneQuestion(game,event){
  if(game.phase!=='event'||event?.kind!=='quest'||!Object.hasOwn(EVENTS,event.zone)||![0,1].includes(event.eventIndex))throw Error('目前不是可用的戶外情境。');
  const isBoardTile=typeof event.id==='string'&&event.id.startsWith('tile-');
- const preferred=isBoardTile&&randomIndex(100)<50?FUN_QUESTIONS:[EVENTS[event.zone][event.eventIndex]];
+ const preferred=isBoardTile&&randomIndex(100)<35?FUN_QUESTIONS:[EVENTS[event.zone][event.eventIndex]];
  return draw(game,'zone',`${event.zone}:${event.eventIndex}:${event.id}`,preferred);
 }

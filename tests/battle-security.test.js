@@ -230,4 +230,14 @@ test('battle sync integrity migration avoids DROP statements, protects received_
     assert.match(sql, new RegExp(`revoke all on function ${escaped}\\([^)]*\\) from public,\\s*anon;`, 'i'));
     assert.match(sql, new RegExp(`grant execute on function ${escaped}\\([^)]*\\) to authenticated;`, 'i'));
   }
+
+  const auditSql = (await fs.readFile(new URL('../supabase/migrations/20261208_audit_fixes.sql', import.meta.url), 'utf8')).replace(/--.*$/gm, '');
+  assert.equal(/\bdrop\s+(?:trigger|policy|table|function|column)\b/i.test(auditSql), false);
+  for (const rpc of ['public.finish_battle_room', 'public.claim_battle_property']) {
+    const escaped = rpc.replace('.', '\\.');
+    const fnMatch = auditSql.match(new RegExp(`create or replace function ${escaped}\\b([\\s\\S]*?)\\$\\$;`, 'i'));
+    assert.ok(fnMatch, `Missing audit fix function ${rpc}`);
+    assert.match(fnMatch[0], /security definer[\s\S]*?set search_path = ''/i, `${rpc} must lock search_path`);
+    assert.match(fnMatch[0], /auth\.uid\(\)/i, `${rpc} must check auth.uid()`);
+  }
 });

@@ -108,16 +108,19 @@ test('players can buy and upgrade booths on empty plots, boosting battle scores 
   assert.equal(canBuyBooth(g, plot.index), false, 'cannot buy already owned plot');
 
   assert.equal(canUpgradeBooth(g, plot.index), true);
-  assert.equal(getBoothUpgradeCost(g.booths[String(plot.index)]), 50);
+  assert.equal(getBoothUpgradeCost(g.booths[String(plot.index)]), 40);
   upgradeBooth(g, plot.index);
   assert.equal(g.booths[String(plot.index)].level, 2);
+  assert.equal(getBoothUpgradeCost(g.booths[String(plot.index)]), 55);
   upgradeBooth(g, plot.index);
   assert.equal(g.booths[String(plot.index)].level, 3);
   assert.equal(canUpgradeBooth(g, plot.index), false, 'cannot upgrade beyond Lv.3');
 
+  g.players[0].helperCount = 1;
   const scores = computeBattleScores(g);
   const ownerScore = scores.find(r => r.id === 0);
   assert.equal(ownerScore.ownedBooths, 1);
+  assert.equal(ownerScore.helperCount, 1);
   assert.ok(ownerScore.score > scores.find(r => r.id === 1).score);
 
   // Save/restore roundtrip + legacy save without booths field
@@ -243,7 +246,7 @@ test('territory penalty modal helpers handle RPS appeal win/draw/lose with peer 
   const plot = findOpenPlot(g);
   g.booths[String(plot.index)] = { owner: 1, type: 'ring-toss', level: 2 };
 
-  // 1. RPS Win: refunds half fee + 10 bonus
+  // 1. RPS Win: refunds half fee (plus 5 only if feePaid <= 15)
   g.players[0].position = plot.index - 1;
   roll(g, [1]);
   while (g.phase === 'moving') advance(g);
@@ -252,24 +255,26 @@ test('territory penalty modal helpers handle RPS appeal win/draw/lose with peer 
   const beforeWin = g.players[0].coins;
   const winRes = resolveTerritoryAppeal(g, g.lastPenaltyVisit, 'rock', 'scissors');
   assert.equal(winRes.outcome, 'win');
-  assert.equal(g.players[0].coins, beforeWin + winRes.refund + 10);
+  assert.equal(winRes.bonus, g.lastPenaltyVisit.feePaid <= 15 ? 5 : 0);
+  assert.equal(g.players[0].coins, beforeWin + winRes.refund + winRes.bonus);
   assert.throws(() => resolveTerritoryAppeal(g, g.lastPenaltyVisit, 'rock', 'scissors'), 'cannot appeal twice');
 
-  // 2. RPS Lose: charges extra 15 coins to visitor and queues peer coin transfer for owner
+  // 2. RPS Lose: charges scaled extra coins (min 15, ceil 50%) to visitor and queues peer coin transfer
   g.phase = 'roll';
   g.players[0].position = plot.index - 1;
   roll(g, [1]);
   while (g.phase === 'moving') advance(g);
   consumePendingPeerCoins(g);
+  const expectedLose = Math.max(15, Math.ceil(g.lastPenaltyVisit.feePaid * 0.5));
   const beforeLoseVisitor = g.players[0].coins;
   const beforeLoseOwner = g.players[1].coins;
   const loseRes = resolveTerritoryAppeal(g, g.lastPenaltyVisit, 'rock', 'paper');
   assert.equal(loseRes.outcome, 'lose');
-  assert.equal(loseRes.extraPaid, 15);
-  assert.equal(g.players[0].coins, beforeLoseVisitor - 15);
-  assert.equal(g.players[1].coins, beforeLoseOwner + 15);
+  assert.equal(loseRes.extraPaid, expectedLose);
+  assert.equal(g.players[0].coins, beforeLoseVisitor - expectedLose);
+  assert.equal(g.players[1].coins, beforeLoseOwner + expectedLose);
   const transfers = consumePendingPeerCoins(g);
-  assert.ok(transfers.some(t => t.targetIndex === 1 && t.reason === 'appeal-penalty' && t.amount === 15));
+  assert.ok(transfers.some(t => t.targetIndex === 1 && t.reason === 'appeal-penalty' && t.amount === expectedLose));
 
   // 3. Emergency umbrella counter refunds full fee + 15 bonus
   g.phase = 'roll';

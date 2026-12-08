@@ -17,6 +17,8 @@ export function createRaceView(players, myUserId, onAnswer, onReturn, reducedMot
   const base = assetBase();
   const root = document.createElement('section');
   root.id = 'race-overlay';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '校園搞笑障礙賽');
   root.innerHTML = `
     <header class="race-head">

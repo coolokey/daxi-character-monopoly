@@ -466,45 +466,16 @@
   }
 
   .pill-badge {
-    font-size: 8px;
+    font-size: 9px;
     padding: 1px 4px;
   }
 
-  #active-player {
-    top: 94px !important;
-  }
-
-  .minimap {
-    top: 94px !important;
-  }
-
-  .turn-header {
-    top: 166px !important;
-  }
-
-  #current-zone {
-    top: 200px !important;
-  }
-
-  .view-label {
-    top: 280px !important;
-  }
-
-  .camera-help {
-    top: 310px !important;
-  }
-
   .hero-speech-bubble {
-    top: 342px !important;
     max-width: min(260px, calc(100vw - 26px));
   }
 
-  .map-legend {
-    top: 184px !important;
-  }
-
   .toast {
-    top: 96px;
+    top: 88px;
     bottom: auto !important;
   }
 

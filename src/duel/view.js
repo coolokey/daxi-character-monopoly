@@ -62,8 +62,10 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
       stage2d = createMiniStage2D(fxHost, mode, { reduced });
     } else if (stageMode !== mode) {
       stageMode = mode;
+      stage2d.setReduced?.(reduced);
       stage2d.setMode(mode);
     } else {
+      stage2d.setReduced?.(reduced);
       stage2d.update(state);
     }
   }

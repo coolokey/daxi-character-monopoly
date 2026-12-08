@@ -148,7 +148,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  padding: 0 24% 6px;
+  padding: 0 29% 6px;
   background: linear-gradient(180deg, rgba(202, 165, 108, .55) 0%, rgba(154, 116, 68, .78) 100%);
   border-top: 3px solid rgba(255, 232, 182, .85);
 }
@@ -363,7 +363,7 @@
   position: absolute;
   z-index: 3;
   left: 57%;
-  bottom: 82%;
+  bottom: 58%;
   width: 32%;
   height: auto;
   transform: translateX(-50%);
@@ -372,7 +372,7 @@
 }
 .mini-tank-blue .tank-cockpit-controls {
   left: 54%;
-  bottom: 86%;
+  bottom: 62%;
 }
 .tank-lever-left { transform-origin: 34px 44px; transition: transform .15s ease-out; }
 .tank-lever-right { transform-origin: 66px 44px; transition: transform .15s ease-out; }
@@ -548,4 +548,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mini-arena, .mini-arena *, .mini-arena *:before { animation: none !important; transition: none !important; }
+}
+body.reduce-motion .mini-arena, body.reduce-motion .mini-arena *, body.reduce-motion .mini-arena *:before {
+  animation: none !important;
+  transition: none !important;
 }

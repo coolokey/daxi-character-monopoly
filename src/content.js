@@ -288,14 +288,14 @@ export const CHANCE = [
 ];
 
 export const DESTINY = [
-  { id: 'destiny-rain', title: '操場突然下起午後大雷雨', story: '晴天一秒變大雨！大家一起把器材搬進走廊，支付 20 遊戲幣租借臨時雨棚，旅程繼續。', coins: -20 },
-  { id: 'destiny-wind', title: '強風把校慶彩旗吹歪了', story: '風大到彩旗集體起飛！支付 30 遊戲幣補買固定束帶交給師長加固，現場馬上恢復。', coins: -30 },
-  { id: 'destiny-cart', title: '熱鬧園遊會補給車準時開張', story: '遇到校園慶典補給站剛好在發放園遊券，直接開心領取 60 遊戲幣活動補給！', coins: 60 },
-  { id: 'destiny-light', title: '走廊感應燈電池沒電閃爍中', story: '為了讓夜間走道清楚安全，支付 10 遊戲幣協助總務更換燈具電池並提醒大家小心腳下。', coins: -10 },
-  { id: 'destiny-ticket', title: '抽中校園友善任務驚喜紅包', story: '打開卡片寫著「每一件看似微小的體貼，都讓班上變得更好玩！」直接領取 40 遊戲幣。', coins: 40 },
-  { id: 'destiny-wheel', title: '器材推車輪子突然卡死', story: '搬球車輪子罷工卡在原地，支付 20 遊戲幣請專業叔叔維修檢修，自己沒硬拆器材！', coins: -20 },
-  { id: 'destiny-sun', title: '雨過天晴！活動省下備用開支', story: '天氣突然大放晴還看見彩虹，原先準備的遮雨費用全數退回，獲得 30 遊戲幣！', coins: 30 },
-  { id: 'destiny-confetti', title: '慶典彩帶太興奮提早噴發', story: '彩帶筒提早十分鐘噴出滿地紙花，支付 10 遊戲幣補充材料並大家一起笑著掃乾淨。', coins: -10 },
+  { id: 'destiny-rain', title: '操場突然下起午後大雷雨', story: '晴天一秒變大雨！大家一起把器材搬進走廊，支付 25 遊戲幣租借臨時雨棚，旅程繼續。', coins: -25 },
+  { id: 'destiny-wind', title: '強風把校慶彩旗吹歪了', story: '風大到彩旗集體起飛！支付 35 遊戲幣補買固定束帶交給師長加固，現場馬上恢復。', coins: -35 },
+  { id: 'destiny-cart', title: '熱鬧園遊會補給車準時開張', story: '遇到校園慶典補給站剛好在發放園遊券，直接開心領取 35 遊戲幣活動補給！', coins: 35 },
+  { id: 'destiny-light', title: '走廊感應燈電池沒電閃爍中', story: '為了讓夜間走道清楚安全，支付 15 遊戲幣協助總務更換燈具電池並提醒大家小心腳下。', coins: -15 },
+  { id: 'destiny-ticket', title: '抽中校園友善任務驚喜紅包', story: '打開卡片寫著「每一件看似微小的體貼，都讓班上變得更好玩！」直接領取 25 遊戲幣。', coins: 25 },
+  { id: 'destiny-wheel', title: '器材推車輪子突然卡死', story: '搬球車輪子罷工卡在原地，支付 25 遊戲幣請專業叔叔維修檢修，自己沒硬拆器材！', coins: -25 },
+  { id: 'destiny-sun', title: '雨過天晴！活動省下備用開支', story: '天氣突然大放晴還看見彩虹，原先準備的遮雨費用全數退回，獲得 20 遊戲幣！', coins: 20 },
+  { id: 'destiny-confetti', title: '慶典彩帶太興奮提早噴發', story: '彩帶筒提早十分鐘噴出滿地紙花，支付 20 遊戲幣補充材料並大家一起笑著掃乾淨。', coins: -20 },
 ];
 
 export const REFLECTIONS = [

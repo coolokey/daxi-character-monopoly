@@ -476,6 +476,11 @@ export const clawAdapter = {
       }
     };
 
+    let ro = null;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(() => resizeCanvas());
+      ro.observe(stageEl);
+    }
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
 
@@ -1069,6 +1074,7 @@ export const clawAdapter = {
         disposed = true;
         if (rafId) cancelAnimationFrame(rafId);
         if (finishDelayTimer) clearTimeout(finishDelayTimer);
+        ro?.disconnect();
         window.removeEventListener('resize', resizeCanvas);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);

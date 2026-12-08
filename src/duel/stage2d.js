@@ -171,7 +171,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
   function drawShotProjectile(w, h, now) {
     if (!activeShot) return;
     const elapsed = now - activeShot.startTime;
-    const progress = clamp(elapsed / FLIGHT_DURATION_MS, 0, 1);
+    const progress = reduced ? 1 : clamp(elapsed / FLIGHT_DURATION_MS, 0, 1);
     const pts = computeBallisticPoints(w, h, activeShot);
     const fIdx = progress * (pts.length - 1);
     const i0 = Math.floor(fIdx);
@@ -381,8 +381,9 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       ctx.restore();
     }
 
-    // 2. Aim trajectory
+    // 2. Aim trajectory & active projectile (drawn before rings/particles so progress=1 bursts appear on same frame)
     drawAimPreview(w, h, now / 1000);
+    drawShotProjectile(w, h, now);
 
     // 3. Expanding shockwave rings
     for (let i = rings.length - 1; i >= 0; i--) {
@@ -473,10 +474,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       ctx.restore();
     }
 
-    // 5. Flying cannonball
-    drawShotProjectile(w, h, now);
-
-    // 6. Brief warm impact screen flash
+    // 5. Brief warm impact screen flash
     if (screenFlash) {
       screenFlash.life += dt;
       const t = screenFlash.life / screenFlash.maxLife;
@@ -598,6 +596,18 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
         impacted: false,
       };
       if (reduced) renderFrame(performance.now());
+    },
+    setReduced(flag) {
+      const next = Boolean(flag);
+      if (reduced === next) return;
+      reduced = next;
+      if (reduced) {
+        cancelAnimationFrame(rafId);
+        renderFrame(performance.now());
+      } else if (!disposed) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(renderFrame);
+      }
     },
     update() {
       if (reduced) renderFrame(performance.now());

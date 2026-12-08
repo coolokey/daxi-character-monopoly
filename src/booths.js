@@ -2,7 +2,7 @@ import * as T from 'three';
 import { ROUTE } from './data.js';
 import { ALL_BOOTH_TILES } from './minigames/booth-tiles.js';
 
-export const BOOTH_UPGRADE_COSTS = Object.freeze({ 1: 50, 2: 70 });
+export const BOOTH_UPGRADE_COSTS = Object.freeze({ 1: 40, 2: 55 });
 
 export const CAMPUS_BOOTHS = Object.freeze([
   Object.freeze({
@@ -95,46 +95,98 @@ export function isOpenBoothPlot(tile, game = null) {
   return true;
 }
 
+function getSharedBoothAssets() {
+  if (sharedBoothAssets) return sharedBoothAssets;
+  const g = {
+    base: new T.CylinderGeometry(2.3, 2.45, 0.22, 16),
+    ring: new T.TorusGeometry(2.38, 0.14, 8, 24),
+    counter: new T.BoxGeometry(3.0, 1.35, 1.55),
+    counterTop: new T.BoxGeometry(3.25, 0.2, 1.8),
+    apron: new T.BoxGeometry(2.7, 0.85, 0.12),
+    post: new T.CylinderGeometry(0.11, 0.12, 2.9, 8),
+    strip: new T.BoxGeometry(0.68, 0.22, 2.3),
+    cup: new T.CylinderGeometry(0.56, 0.4, 1.15, 14),
+    lid: new T.SphereGeometry(0.56, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    straw: new T.CylinderGeometry(0.08, 0.08, 0.9, 8),
+    b1: new T.BoxGeometry(1.3, 0.26, 0.92),
+    b2: new T.BoxGeometry(1.15, 0.24, 0.82),
+    b3: new T.BoxGeometry(1.0, 0.22, 0.74),
+    pole: new T.CylinderGeometry(0.14, 0.2, 1.2, 10),
+    hoop: new T.TorusGeometry(0.42, 0.09, 8, 18),
+    lantern: new T.SphereGeometry(0.55, 14, 12),
+    leaf: new T.ConeGeometry(0.42, 0.8, 7),
+    tofu: new T.BoxGeometry(0.62, 0.34, 0.62),
+    star: new T.OctahedronGeometry(0.24, 0),
+    flagPole: new T.CylinderGeometry(0.07, 0.09, 4.4, 8),
+    flagBar: new T.BoxGeometry(0.92, 0.08, 0.08),
+    flagCloth: new T.BoxGeometry(0.84, 1.85, 0.08),
+    flagEmblem: new T.OctahedronGeometry(0.24, 0),
+  };
+  const m = {
+    wood: new T.MeshStandardMaterial({ color: '#b97e4a', roughness: 0.72 }),
+    counter: new T.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.55 }),
+    base: new T.MeshStandardMaterial({ color: '#f7efd8', roughness: 0.8 }),
+    gold: new T.MeshStandardMaterial({ color: '#ffd859', emissive: '#ffba26', emissiveIntensity: 0.35, roughness: 0.32 }),
+    cup: new T.MeshStandardMaterial({ color: '#f3c993', roughness: 0.4 }),
+    bookTeal: new T.MeshStandardMaterial({ color: '#2bb097', roughness: 0.5 }),
+    bookGold: new T.MeshStandardMaterial({ color: '#f2b84b', roughness: 0.5 }),
+    bookBlue: new T.MeshStandardMaterial({ color: '#5c8ce8', roughness: 0.5 }),
+    hoop0: new T.MeshStandardMaterial({ color: '#ff5e73', roughness: 0.35 }),
+    hoop1: new T.MeshStandardMaterial({ color: '#ffd84f', roughness: 0.35 }),
+    hoop2: new T.MeshStandardMaterial({ color: '#3ec5e8', roughness: 0.35 }),
+    lantern: new T.MeshStandardMaterial({ color: '#e6493a', emissive: '#b5281c', emissiveIntensity: 0.35, roughness: 0.4 }),
+    leaf: new T.MeshStandardMaterial({ color: '#56b569', roughness: 0.55 }),
+    tofu: new T.MeshStandardMaterial({ color: '#7a4522', roughness: 0.6 }),
+    flagTrim: new T.MeshStandardMaterial({ color: '#fff4d6', roughness: 0.5 }),
+  };
+  Object.values(g).forEach(geo => { geo.userData.sharedAsset = true; });
+  Object.values(m).forEach(mat => { mat.userData.sharedAsset = true; });
+  sharedBoothAssets = { g, m };
+  return sharedBoothAssets;
+}
+let sharedBoothAssets = null;
+
 export function createCampusBoothModel(type, ownerColor = '#ffb74d', level = 1, ownerLabel = '') {
   const spec = CAMPUS_BOOTH_MAP[type] || CAMPUS_BOOTHS[0];
   const group = new T.Group();
   const lvl = Math.max(1, Math.min(3, Number(level) || 1));
+  const { g, m } = getSharedBoothAssets();
 
-  const woodMat = new T.MeshStandardMaterial({ color: '#b97e4a', roughness: 0.72 });
-  const counterMat = new T.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.55 });
+  const woodMat = m.wood;
+  const counterMat = m.counter;
   const themeMat = new T.MeshStandardMaterial({ color: spec.color, roughness: 0.45 });
   const stripeMat = new T.MeshStandardMaterial({ color: spec.roofAlt, roughness: 0.5 });
   const ownerMat = new T.MeshStandardMaterial({ color: ownerColor, emissive: ownerColor, emissiveIntensity: 0.25, roughness: 0.4 });
-  const goldMat = new T.MeshStandardMaterial({ color: '#ffd859', emissive: '#ffba26', emissiveIntensity: 0.35, roughness: 0.32 });
+  const goldMat = m.gold;
 
   // Ground base pad & owner color ring
-  const base = new T.Mesh(new T.CylinderGeometry(2.3, 2.45, 0.22, 16), new T.MeshStandardMaterial({ color: '#f7efd8', roughness: 0.8 }));
+  const base = new T.Mesh(g.base, m.base);
   base.position.y = 0.11;
   group.add(base);
 
-  const ring = new T.Mesh(new T.TorusGeometry(2.38, 0.14, 8, 24), ownerMat);
+  const ring = new T.Mesh(g.ring, ownerMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.16;
   group.add(ring);
 
   // Wooden counter + themed front apron
-  const counter = new T.Mesh(new T.BoxGeometry(3.0, 1.35, 1.55), woodMat);
+  const counter = new T.Mesh(g.counter, woodMat);
   counter.position.set(0, 0.85, 0);
   counter.castShadow = true;
   group.add(counter);
 
-  const counterTop = new T.Mesh(new T.BoxGeometry(3.25, 0.2, 1.8), counterMat);
+  const counterTop = new T.Mesh(g.counterTop, counterMat);
   counterTop.position.set(0, 1.58, 0);
   group.add(counterTop);
 
-  const apron = new T.Mesh(new T.BoxGeometry(2.7, 0.85, 0.12), themeMat);
+  const apron = new T.Mesh(g.apron, themeMat);
   apron.position.set(0, 0.88, 0.78);
   group.add(apron);
 
   // 4 corner posts
   for (const px of [-1.35, 1.35]) {
     for (const pz of [-0.62, 0.62]) {
-      const post = new T.Mesh(new T.CylinderGeometry(0.11, 0.12, 2.9, 8), woodMat);
+      const post = new T.Mesh(g.post, woodMat);
       post.position.set(px, 1.65, pz);
       group.add(post);
     }
@@ -145,7 +197,7 @@ export function createCampusBoothModel(type, ownerColor = '#ffb74d', level = 1, 
   roofGroup.position.set(0, 3.15, 0);
   roofGroup.rotation.x = 0.16;
   for (let i = 0; i < 5; i++) {
-    const strip = new T.Mesh(new T.BoxGeometry(0.68, 0.22, 2.3), i % 2 === 0 ? themeMat : stripeMat);
+    const strip = new T.Mesh(g.strip, i % 2 === 0 ? themeMat : stripeMat);
     strip.position.set(-1.36 + i * 0.68, 0, 0);
     strip.castShadow = true;
     roofGroup.add(strip);
@@ -156,39 +208,39 @@ export function createCampusBoothModel(type, ownerColor = '#ffb74d', level = 1, 
   const topper = new T.Group();
   topper.position.set(0, 3.75, 0.08);
   if (type === 'milk-tea') {
-    const cup = new T.Mesh(new T.CylinderGeometry(0.56, 0.4, 1.15, 14), new T.MeshStandardMaterial({ color: '#f3c993', roughness: 0.4 }));
-    const lid = new T.Mesh(new T.SphereGeometry(0.56, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), stripeMat);
+    const cup = new T.Mesh(g.cup, m.cup);
+    const lid = new T.Mesh(g.lid, stripeMat);
     lid.position.y = 0.56;
-    const straw = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.9, 8), themeMat);
+    const straw = new T.Mesh(g.straw, themeMat);
     straw.position.set(0.14, 0.85, 0);
     straw.rotation.z = -0.2;
     topper.add(cup, lid, straw);
   } else if (type === 'book-swap') {
-    const b1 = new T.Mesh(new T.BoxGeometry(1.3, 0.26, 0.92), new T.MeshStandardMaterial({ color: '#2bb097', roughness: 0.5 }));
-    const b2 = new T.Mesh(new T.BoxGeometry(1.15, 0.24, 0.82), new T.MeshStandardMaterial({ color: '#f2b84b', roughness: 0.5 }));
+    const b1 = new T.Mesh(g.b1, m.bookTeal);
+    const b2 = new T.Mesh(g.b2, m.bookGold);
     b2.position.set(0.06, 0.26, 0);
     b2.rotation.y = 0.22;
-    const b3 = new T.Mesh(new T.BoxGeometry(1.0, 0.22, 0.74), new T.MeshStandardMaterial({ color: '#5c8ce8', roughness: 0.5 }));
+    const b3 = new T.Mesh(g.b3, m.bookBlue);
     b3.position.set(-0.04, 0.5, 0);
     b3.rotation.y = -0.18;
     topper.add(b1, b2, b3);
   } else if (type === 'ring-toss') {
-    const pole = new T.Mesh(new T.CylinderGeometry(0.14, 0.2, 1.2, 10), goldMat);
+    const pole = new T.Mesh(g.pole, goldMat);
     pole.position.y = 0.35;
     topper.add(pole);
-    ['#ff5e73', '#ffd84f', '#3ec5e8'].forEach((c, idx) => {
-      const hoop = new T.Mesh(new T.TorusGeometry(0.42, 0.09, 8, 18), new T.MeshStandardMaterial({ color: c, roughness: 0.35 }));
+    [m.hoop0, m.hoop1, m.hoop2].forEach((hoopMat, idx) => {
+      const hoop = new T.Mesh(g.hoop, hoopMat);
       hoop.rotation.x = Math.PI / 2 + (idx - 1) * 0.25;
       hoop.position.set((idx - 1) * 0.14, 0.22 + idx * 0.28, 0);
       topper.add(hoop);
     });
   } else {
-    const lantern = new T.Mesh(new T.SphereGeometry(0.55, 14, 12), new T.MeshStandardMaterial({ color: '#e6493a', emissive: '#b5281c', emissiveIntensity: 0.35, roughness: 0.4 }));
+    const lantern = new T.Mesh(g.lantern, m.lantern);
     lantern.scale.set(1, 0.82, 1);
     lantern.position.y = 0.35;
-    const leaf = new T.Mesh(new T.ConeGeometry(0.42, 0.8, 7), new T.MeshStandardMaterial({ color: '#56b569', roughness: 0.55 }));
+    const leaf = new T.Mesh(g.leaf, m.leaf);
     leaf.position.set(0.7, 0.25, 0);
-    const tofu = new T.Mesh(new T.BoxGeometry(0.62, 0.34, 0.62), new T.MeshStandardMaterial({ color: '#7a4522', roughness: 0.6 }));
+    const tofu = new T.Mesh(g.tofu, m.tofu);
     tofu.position.set(-0.68, 0.1, 0);
     topper.add(lantern, leaf, tofu);
   }
@@ -197,24 +249,24 @@ export function createCampusBoothModel(type, ownerColor = '#ffb74d', level = 1, 
 
   // Level stars (Lv.1 = 1 star, Lv.2 = 2 stars, Lv.3 = 3 stars)
   for (let i = 0; i < lvl; i++) {
-    const star = new T.Mesh(new T.OctahedronGeometry(0.24, 0), goldMat);
+    const star = new T.Mesh(g.star, goldMat);
     const offset = (i - (lvl - 1) / 2) * 0.6;
-    star.position.set(offset, 5.15, 0.2);
+    star.position.set(offset, 5.05, 0.2);
     group.add(star);
   }
 
-  // Tall owner-colored nobori pennant flag beside the booth so ownership pops in 3rd-person view
-  const flagPole = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 5.4, 8), new T.MeshStandardMaterial({ color: '#fff4d6', roughness: 0.5 }));
-  flagPole.position.set(-1.95, 2.7, 0.55);
+  // Owner-colored nobori pennant flag beside the booth
+  const flagPole = new T.Mesh(g.flagPole, m.flagTrim);
+  flagPole.position.set(-1.85, 2.2, 0.45);
   group.add(flagPole);
-  const flagBar = new T.Mesh(new T.BoxGeometry(1.15, 0.09, 0.09), new T.MeshStandardMaterial({ color: '#fff4d6', roughness: 0.5 }));
-  flagBar.position.set(-2.45, 5.15, 0.55);
+  const flagBar = new T.Mesh(g.flagBar, m.flagTrim);
+  flagBar.position.set(-2.25, 4.2, 0.45);
   group.add(flagBar);
-  const flagCloth = new T.Mesh(new T.BoxGeometry(1.05, 2.35, 0.08), ownerMat);
-  flagCloth.position.set(-2.45, 3.92, 0.55);
+  const flagCloth = new T.Mesh(g.flagCloth, ownerMat);
+  flagCloth.position.set(-2.25, 3.22, 0.45);
   group.add(flagCloth);
-  const flagEmblem = new T.Mesh(new T.OctahedronGeometry(0.28, 0), goldMat);
-  flagEmblem.position.set(-2.45, 4.15, 0.65);
+  const flagEmblem = new T.Mesh(g.flagEmblem, goldMat);
+  flagEmblem.position.set(-2.25, 3.4, 0.54);
   group.add(flagEmblem);
 
   // Floating owner nameplate sprite (canvas only when in browser DOM)
@@ -242,10 +294,10 @@ export function createCampusBoothModel(type, ownerColor = '#ffb74d', level = 1, 
       ctx.fillText(`${spec.shortName} · ${'★'.repeat(lvl)}`, 256, 124);
       const tex = new T.CanvasTexture(c);
       tex.colorSpace = T.SRGBColorSpace;
-      const badge = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
-      badge.position.set(0, 6.7, 0);
-      badge.scale.set(7.6, 2.2, 1);
-      badge.renderOrder = 6;
+      const badge = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: true, toneMapped: false }));
+      badge.position.set(0, 5.75, 0);
+      badge.scale.set(5.0, 1.45, 1);
+      badge.renderOrder = 3;
       badge.userData.ownerBadge = true;
       group.add(badge);
     }

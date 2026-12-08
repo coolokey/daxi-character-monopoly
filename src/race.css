@@ -361,3 +361,7 @@
     transition: none !important;
   }
 }
+body.reduce-motion #race-overlay * {
+  animation: none !important;
+  transition: none !important;
+}

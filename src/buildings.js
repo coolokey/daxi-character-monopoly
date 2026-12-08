@@ -116,6 +116,8 @@ function templateFor(id,variant=''){
  const byMaterial=new Map();
  raw.traverse(o=>{if(!o.isMesh)return;const geometry=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geometry.applyMatrix4(o.matrixWorld);geometry.applyMatrix4(normalization);geometry.deleteAttribute('uv');geometry.clearGroups();const list=byMaterial.get(o.material)||[];list.push(geometry);byMaterial.set(o.material,list);});
  const baked=new THREE.Group();for(const[mat,geometries]of byMaterial){const geometry=mergeGeometries(geometries,false);if(!geometry)throw Error(`無法合併模型：${id}`);for(const part of geometries)part.dispose();const m=new THREE.Mesh(geometry,mat);m.castShadow=true;m.receiveShadow=true;baked.add(m);}
+ const sharedGeos=new Set([rounded,sphere,cylinder,cone]);
+ raw.traverse(o=>{if(o.isMesh&&o.geometry&&!sharedGeos.has(o.geometry))o.geometry.dispose();});
  baked.name=`miniature-${key}`;templates.set(key,baked);return baked;
 }
 

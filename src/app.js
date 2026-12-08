@@ -974,7 +974,7 @@ function presentBranchChoice(){
   }catch(err){notify(err.message);}
  });
 }
-function sourceLabel(event){return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
+function sourceLabel(event){if(event.source==='fun-teaser')return '🧠 腦筋急轉彎・幽默與創意思考';if(event.source==='fun-riddle')return '🏮 趣味猜謎・聯想力與語文樂趣';return event.source==='school-growth'?'認錯、補救與成長':'互助、服務與正向肯定';}
 function duelTileCandidates(){
  const exclude=new Set(BATTLE_SPAWNS.map(s=>s.tileIndex));
  if(Number.isInteger(cachedBattleRoom?.raceState?.tile))exclude.add(cachedBattleRoom.raceState.tile);
@@ -1017,7 +1017,13 @@ function presentEvent(){
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
  if(isBattleMode()&&game.roomCode&&event?.id)void recordBattleQuestion(game.roomCode,event.id).catch(()=>null);
- panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
+ const badgeCls=event.funType==='brain-teaser'?'intro-badge is-fun-teaser':event.funType==='riddle'?'intro-badge is-fun-riddle':'intro-badge';
+ const badgeText=event.funType==='brain-teaser'
+  ?`🧠 腦筋急轉彎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'補給 ＋25 金幣・趣味暖腦':`${zone.name}・腦洞時間`}`
+  :event.funType==='riddle'
+   ?`🏮 趣味猜謎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'補給 ＋25 金幣・猜謎加碼':`${zone.name}・燈謎挑戰`}`
+   :`${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}`;
+ panel(esc(event.title),`<span class="${badgeCls}">${badgeText}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}${event.funType?'・趣味穿插題庫':'・原創情境改編'}${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:event.funType?`${game.players[game.current].name} 抽中趣味特別題！`:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
  let solved=false,hadWrong=false,choicesList=[];
  const renderAssist=()=>{
   const p=game.players[game.current],box=$('item-assist');if(!box)return;

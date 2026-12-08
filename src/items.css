@@ -775,6 +775,16 @@
 .penalty-outcome.is-lose{border-color:#e87373;background:#fff2f2;color:#8e1e26}
 .penalty-outcome b{display:block;font-size:15px;margin-bottom:3px}
 .penalty-outcome p{margin:0;font-size:12.5px;line-height:1.5}
+.intro-badge.is-fun-teaser{
+  background:linear-gradient(135deg,#f3e8ff,#e9d5ff);
+  color:#5b21b6;
+  border:1.5px solid #c084fc;
+}
+.intro-badge.is-fun-riddle{
+  background:linear-gradient(135deg,#fff0e6,#ffd9c2);
+  color:#9a3412;
+  border:1.5px solid #fb923c;
+}
 @media(prefers-reduced-motion:reduce){
   .lm-bag-badge,.fx-float,.fx-particle,.fx-pulse,.fx-gacha-capsule,.fx-gacha-result{animation:none!important}
 }

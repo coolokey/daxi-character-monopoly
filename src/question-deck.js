@@ -1,10 +1,11 @@
 import {QUESTION_BANK,getRoomQuestionCandidates} from './room-questions.js';
 import {EVENTS} from './content.js';
+import {FUN_QUESTIONS} from './fun-questions.js';
 
 export const QUESTION_COOLDOWN=20;
-const allQuestions=[...QUESTION_BANK,...Object.values(EVENTS).flat()];
+const allQuestions=[...QUESTION_BANK,...Object.values(EVENTS).flat(),...FUN_QUESTIONS];
 const questionById=new Map(allQuestions.map(q=>[q.id,q]));
-const universal=QUESTION_BANK.filter(q=>q.tags.includes('universal'));
+const universal=[...QUESTION_BANK.filter(q=>q.tags.includes('universal')),...FUN_QUESTIONS];
 export const createQuestionState=()=>({recent:[],active:null});
 const clone=q=>({...q,options:q.options.map(o=>({...o})),tags:[...(q.tags||[])]});
 
@@ -66,11 +67,15 @@ export function mergeSharedRecentQuestions(game,sharedIds=[]){
 /** Draw once when presenting a room; call save() after this function. */
 export function drawRoomQuestion(game,room){
  if(game.phase!=='room')throw Error('目前不是教室答題階段。');
- return draw(game,'room',String(room?.id||room?.name||'classroom'),getRoomQuestionCandidates(room));
+ const roomPool=getRoomQuestionCandidates(room);
+ const preferred=randomIndex(100)<30?FUN_QUESTIONS:roomPool;
+ return draw(game,'room',String(room?.id||room?.name||'classroom'),preferred);
 }
 
 /** Outdoor quests share the same cooldown as all room questions and all players. */
 export function drawZoneQuestion(game,event){
  if(game.phase!=='event'||event?.kind!=='quest'||!Object.hasOwn(EVENTS,event.zone)||![0,1].includes(event.eventIndex))throw Error('目前不是可用的戶外情境。');
- return draw(game,'zone',`${event.zone}:${event.eventIndex}:${event.id}`,[EVENTS[event.zone][event.eventIndex]]);
+ const isBoardTile=typeof event.id==='string'&&event.id.startsWith('tile-');
+ const preferred=isBoardTile&&randomIndex(100)<50?FUN_QUESTIONS:[EVENTS[event.zone][event.eventIndex]];
+ return draw(game,'zone',`${event.zone}:${event.eventIndex}:${event.id}`,preferred);
 }

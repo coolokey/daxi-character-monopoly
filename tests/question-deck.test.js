@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {QUESTION_BANK,getRoomQuestionCandidates} from '../src/room-questions.js';
+import {FUN_QUESTIONS} from '../src/fun-questions.js';
 import {createGame,restore} from '../src/engine.js';
 import {ROOMS,ROUTE} from '../src/data.js';
-import {drawRoomQuestion,drawZoneQuestion} from '../src/question-deck.js';
+import {drawRoomQuestion,drawZoneQuestion,mergeSharedRecentQuestions,isValidQuestionState} from '../src/question-deck.js';
 test('expanded bank offers four per purpose and at least twenty-four universal situations',()=>{
  assert.ok(QUESTION_BANK.length>=120);
  for(const tag of new Set(QUESTION_BANK.flatMap(q=>q.tags)))assert.ok(QUESTION_BANK.filter(q=>q.tags.includes(tag)).length>= (tag==='universal'?24:4),tag);
@@ -39,4 +40,39 @@ test('missing legacy state normalizes while malformed or unknown question metada
  for(const state of [{recent:Array(21).fill('fake'),active:null},{recent:['fake'],active:null},{recent:[],active:{key:'x',id:'fake'}},{recent:[],active:{key:7,id:'room-library-quiet'}}]){
   g.questionState=state;assert.equal(restore(JSON.stringify(g)),null);
  }
+});
+test('fun brain teasers and riddles bank is complete, balanced, and interleaves cleanly with cooldown and saves',()=>{
+ assert.equal(FUN_QUESTIONS.length,40);
+ assert.equal(FUN_QUESTIONS.filter(q=>q.funType==='brain-teaser').length,20);
+ assert.equal(FUN_QUESTIONS.filter(q=>q.funType==='riddle').length,20);
+ const ids=new Set(QUESTION_BANK.map(q=>q.id));
+ for(const q of FUN_QUESTIONS){
+  assert.ok(!ids.has(q.id),`duplicate id ${q.id}`);ids.add(q.id);
+  for(const k of ['id','title','speaker','story','action','reflection'])assert.equal(typeof q[k],'string');
+  assert.equal(q.options.length,3);
+  assert.equal(q.options.filter(o=>o.good===true).length,1);
+  assert.ok(q.options.every(o=>typeof o.good==='boolean'&&o.text.length>=2&&o.feedback.length>=12),q.id);
+  assert.ok(q.tags.includes('universal'));
+ }
+ const g=createGame(2);
+ let funHits=0,classicHits=0;
+ const seen=[];
+ for(let i=0;i<60;i++){
+  g.turn=i+1;g.current=i%2;g.phase='event';
+  const tileIdx=3+(i%20);
+  g.players[g.current].position=tileIdx;
+  const e={kind:'quest',zone:'admin',eventIndex:i%2,id:`tile-${tileIdx}`};
+  g.queue=[e];
+  const q=drawZoneQuestion(g,e);
+  assert.ok(!seen.slice(-20).includes(q.id),'no repeat within 20-question cooldown');
+  seen.push(q.id);
+  if(q.funType)funHits++;else classicHits++;
+ }
+ assert.ok(funHits>=10,`expected fun questions to interleave, got ${funHits}`);
+ assert.ok(classicHits>=10,`expected classic questions to remain present, got ${classicHits}`);
+ const restored=restore(JSON.stringify(g));
+ assert.ok(restored,'save with fun question active/recent must restore cleanly');
+ assert.equal(isValidQuestionState(restored.questionState),true);
+ mergeSharedRecentQuestions(restored,['fun-teaser-01','fun-riddle-01']);
+ assert.equal(isValidQuestionState(restored.questionState),true);
 });

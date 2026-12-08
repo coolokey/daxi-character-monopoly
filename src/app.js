@@ -16,7 +16,7 @@ import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,consumePendingPeerCoins,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
 import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
@@ -36,12 +36,12 @@ import {fireLocalTank,tankDistance} from './duel/tank.js';
 import {resolveSfxCue} from './minigames/sfx.js';
 import {HEROES} from './characters.js';
 import {SCENERY_TYPES} from './scenery-props.js';
-import {drawRoomQuestion,drawZoneQuestion} from './question-deck.js';
+import {drawRoomQuestion,drawZoneQuestion,mergeSharedRecentQuestions} from './question-deck.js';
 import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,configureBattleDuelTiles,syncMyBattlePlayer,claimBattleProperty,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,configureBattleDuelTiles,syncMyBattlePlayer,claimBattleProperty,grantBattlePeerCoins,recordBattleQuestion,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -55,7 +55,7 @@ let activeBattleSub=null,battleTimerHandle=null,battleFinishing=false,afterAuthA
 let raceView=null,raceQuestionLoading=false,raceQuestionId=null,raceDismissed=false,raceBoardResumed=false,raceRewardSynced=false,rescueAfterRace=false,marbleView=null,minigameHost=null,minigameLoading=false;
 let practiceView=null,practiceLoading=false,practiceRaceTimer=null;
 const duelClient=createDuelClient();
-let duelView=null,duelPollTimer=null,duelMatchId=null,duelLatest=null,duelBusy=false,duelLocalTimer=null,duelSeenSeq=0;
+let duelView=null,duelPollTimer=null,duelMatchId=null,duelLatest=null,duelBusy=false,duelLocalTimer=null,duelSeenSeq=0,duelSyncEpoch=0;
 const storedRaw=getStored(SAVE_KEY),currentSaved=restore(storedRaw);let saved=currentSaved||migrateV3(getStored('daxi-kindness-v3'))||migrateV2(getStored('daxi-kindness-v2'));const wasMigrated=!!saved&&!currentSaved;const modal=$('modal');
 const pause=ms=>new Promise(r=>setTimeout(r,settings.reduced?0:ms));
 function showSpeechBubble(hero,text){
@@ -102,7 +102,7 @@ async function finishDuel(){
  disposeDuel();
  if(snapshot?.kind==='formal'&&game?.roomCode){
   const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
-  if(latest){cachedBattleRoom=latest.room;game.endsAt=latest.room.endsAt;latest.players.forEach(remote=>{const local=game.players.find(p=>p.userId===remote.userId);if(local)local.coins=remote.coins;});}
+  if(latest){cachedBattleRoom=latest.room;game.endsAt=latest.room.endsAt;latest.players.forEach(remote=>{const local=game.players.find(p=>p.userId===remote.userId);if(local){local.coins=remote.coins;local.receivedCoins=Math.max(local.receivedCoins||0,remote.receivedCoins||0);}});}
  }
  if(game?.phase==='event'&&game.queue?.[0]?.kind==='duel'&&
     (!snapshot?.kind||snapshot.kind!=='formal'||snapshot.challenger?.id===getProfile()?.userId)){
@@ -111,7 +111,17 @@ async function finishDuel(){
  }else if(!game)setup();
 }
 const duelDismissedIds=new Set();
+function isStaleDuelState(prev,next){
+ if(!prev||!next)return false;
+ if(prev.id&&next.id&&prev.id!==next.id)return false;
+ if(prev.status==='ended'&&next.status!=='ended')return true;
+ const prevSeq=Number(prev.eventSeq??prev.lastEvent?.seq??0),nextSeq=Number(next.eventSeq??next.lastEvent?.seq??0);
+ if(nextSeq<prevSeq)return true;
+ if(nextSeq===prevSeq&&Number(next.questionIndex||0)<Number(prev.questionIndex||0))return true;
+ return false;
+}
 function renderDuelState(state){
+ if(isStaleDuelState(duelLatest,state))return;
  const previous=duelLatest;
  duelLatest=state;
  const me=getProfile()?.userId;
@@ -119,17 +129,29 @@ function renderDuelState(state){
   if(modal.open)modal.close();
   settings.presentationActive=true;
   duelView=createDuelView({onSound:cue=>play(cue,settings),
-   onFire:async(angle,power)=>{if(duelBusy||!duelMatchId)return;duelBusy=true;try{renderDuelState(await duelClient.fire(duelMatchId,angle,power));}catch(err){notify(err.message);await refreshDuelState();}finally{duelBusy=false;const fireButton=duelView?.root.querySelector('#tank-fire');if(fireButton)fireButton.disabled=false;}},
+   onFire:async(angle,power)=>{
+    if(duelBusy||!duelMatchId)return;
+    const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
+    try{const next=await duelClient.fire(id,angle,power);if(duelMatchId===id)renderDuelState(next);}
+    catch(err){notify(err.message);await refreshDuelState();}
+    finally{duelBusy=false;const fireButton=duelView?.root.querySelector('#tank-fire');if(fireButton)fireButton.disabled=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+   },
    onAnswer:async(index,choice)=>{
     if(duelBusy||!duelMatchId)return;
-    duelBusy=true;
-    try{renderDuelState(await duelClient.answer(duelMatchId,index,choice));}
-    catch(err){notify(err.message);clearTimeout(duelPollTimer);duelPollTimer=null;await refreshDuelState();}
-    finally{duelBusy=false;}
+    const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
+    try{const next=await duelClient.answer(id,index,choice);if(duelMatchId===id)renderDuelState(next);}
+    catch(err){notify(err.message);await refreshDuelState();}
+    finally{duelBusy=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
    },
-   onAccept:async()=>{if(duelBusy)return;duelBusy=true;try{renderDuelState(await duelClient.acceptFormal(duelMatchId));}catch(err){notify(err.message);}finally{duelBusy=false;}},
-   onCancel:async()=>{if(duelBusy)return;duelBusy=true;try{await duelClient.cancel(duelMatchId);}catch(err){notify(err.message);}finally{duelBusy=false;await finishDuel();}},
-   onExit:async()=>{if(duelBusy)return;if(duelLatest?.status==='waiting'&&duelMatchId){try{await duelClient.cancel(duelMatchId);}catch{}}await finishDuel();},
+   onAccept:async()=>{
+    if(duelBusy||!duelMatchId)return;
+    const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
+    try{const next=await duelClient.acceptFormal(id);if(duelMatchId===id)renderDuelState(next);}
+    catch(err){notify(err.message);}
+    finally{duelBusy=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+   },
+   onCancel:async()=>{if(duelBusy)return;duelBusy=true;duelSyncEpoch++;try{await duelClient.cancel(duelMatchId);}catch(err){notify(err.message);}finally{duelBusy=false;await finishDuel();}},
+   onExit:async()=>{if(duelBusy)return;duelSyncEpoch++;if(duelLatest?.status==='waiting'&&duelMatchId){try{await duelClient.cancel(duelMatchId);}catch{}}await finishDuel();},
   });
  }
  duelView.update(state,me);
@@ -149,21 +171,22 @@ function renderDuelState(state){
 }
 async function refreshDuelState(){
  const id=duelMatchId;if(!id)return;
- try{const state=await duelClient.getState(id);if(duelMatchId===id)renderDuelState(state);}
+ const epoch=duelSyncEpoch;
+ try{const state=await duelClient.getState(id);if(duelMatchId===id&&epoch===duelSyncEpoch&&!duelBusy)renderDuelState(state);}
  catch(err){if(duelMatchId===id)notify(`對決同步中：${err.message}`);}
  if(duelMatchId===id)duelPollTimer=setTimeout(refreshDuelState,600);
 }
 async function openOnlineDuel(id){
  if(!id||duelDismissedIds.has(id)||duelMatchId===id)return;
  if(duelMatchId)disposeDuel();
- duelMatchId=id;duelSeenSeq=0;
+ duelMatchId=id;duelSeenSeq=0;duelSyncEpoch++;
  try{const state=await duelClient.getState(id);if(duelMatchId!==id)return;renderDuelState(state);duelPollTimer=setTimeout(refreshDuelState,600);}
  catch(err){if(duelMatchId===id){disposeDuel();if(!game)setup();notify(`無法開啟對決：${err.message}。請重新加入或建立練習房。`);}}
 }
 function checkRoomDuel(room){
  if(room?.duelId&&['waiting','playing'].includes(room.duelStatus)&&!duelView)void openOnlineDuel(room.duelId);
 }
-function launchLocalDuel({practice=false,targetIndex=1,gameMode='duel'}={}){
+function launchLocalDuel({practice=false,fromBoard=false,targetIndex=1,gameMode='duel'}={}){
  const challenger=practice?{id:'local-player',name:'練習玩家',hero:getProfile()?.heroId||HEROES[0].id}:{id:'local-player',name:game.players[game.current].name,hero:heroFor(game.current).id};
  const opponent=practice?{id:'cpu',name:'練習電腦',hero:HEROES.find(h=>h.id!==challenger.hero)?.id||HEROES[1].id}:{id:'local-opponent',name:game.players[targetIndex].name,hero:heroFor(targetIndex).id};
  let state=createDuelState(createDuelQuestionSet(Date.now()),{gameMode});
@@ -176,10 +199,12 @@ function launchLocalDuel({practice=false,targetIndex=1,gameMode='duel'}={}){
   lastEvent:state.lastAnswer?{...state.lastAnswer,player:state.lastAnswer.seat===0?challenger.id:opponent.id,seq:localEventSeq}:null,
   eventSeq:localEventSeq});
  const finish=()=>{clearDuelTimers();duelView?.dispose();duelView=null;settings.presentationActive=false;
-  if(!practice&&game?.phase==='event'&&game.queue[0]?.kind==='duel'){
-   resolveDuel(game,{winnerPlayerIndex:state.status==='ended'&&state.winner!==null?(state.winner===0?game.current:targetIndex):null});
+  const onBoard=Boolean(fromBoard||(!practice&&game?.phase==='event'&&game.queue[0]?.kind==='duel'));
+  if(onBoard&&game?.phase==='event'&&game.queue[0]?.kind==='duel'){
+   const winnerPlayerIndex=state.status==='ended'&&state.winner!==null?(state.winner===0?game.current:(practice?null:targetIndex)):null;
+   resolveDuel(game,{winnerPlayerIndex});
    save();render();if(game.phase==='event')presentEvent();
-  }else if(practice)setup();};
+  }else if(practice&&!onBoard)setup();};
  const fireLocal=(angle,power,seat=state.pendingShot?.seat)=>{
   const next=fireLocalTank(state,seat,angle,power);if(next===state)return;state=next;localEventSeq++;
   const answer=state.lastAnswer;duelAnswerVoice(seat===0?challenger.hero:opponent.hero,seat===0?opponent.hero:challenger.hero,answer.hit,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
@@ -238,11 +263,35 @@ function applyRemoteBattleProperties(remoteProps){
  }
  game.properties=next;
 }
+function flushPendingPeerCoins(){
+ if(!isBattleMode()||!game?.roomCode)return Promise.resolve();
+ const pending=consumePendingPeerCoins(game);
+ if(!pending.length)return Promise.resolve();
+ const byTarget=new Map();
+ for(const item of pending){
+  const target=game.players[item.targetIndex];
+  if(!target?.userId||item.amount<=0)continue;
+  const cur=byTarget.get(target.userId)||{userId:target.userId,amount:0,reason:item.reason};
+  cur.amount+=item.amount;
+  byTarget.set(target.userId,cur);
+ }
+ const tasks=[];
+ for(const {userId,amount,reason} of byTarget.values()){
+  let left=amount;
+  while(left>0){
+   const chunk=Math.min(60,left);
+   left-=chunk;
+   tasks.push(grantBattlePeerCoins(game.roomCode,userId,chunk,reason).catch(()=>null));
+  }
+ }
+ return Promise.all(tasks);
+}
 function syncLocalBattlePlayer(){
  if(!isBattleMode()||!game?.roomCode)return;
  const me=game.players[game.localIndex??0];if(!me)return;
+ const peerFlush=flushPendingPeerCoins();
  const scores=computeBattleScores(game),mine=scores.find(s=>s.id===me.id);
- return syncMyBattlePlayer(game.roomCode,{
+ const selfSync=syncMyBattlePlayer(game.roomCode,{
   position:me.position,
   coins:me.coins,
   stars:me.stars,
@@ -252,6 +301,7 @@ function syncLocalBattlePlayer(){
   unlockedLandmarks:me.unlockedLandmarks||[],
   score:mine?.score||0,
  });
+ return Promise.all([peerFlush,selfSync]);
 }
 async function loadRaceQuestion(){
  if(!game||!raceView||raceQuestionLoading||raceQuestionId||cachedBattleRoom?.raceState?.status!=='running')return;
@@ -635,7 +685,7 @@ async function takeTurn(){
   return;
  }
  if(game.mode==='battle-turn'&&!isMyBattleTurn()){notify(`目前輪到 ${game.players[game.current].name} 操作，請稍候！`);return;}
- if(game.phase==='finished'){if(isBattleMode())showBattleResultsModal();else showConclusion();return;}
+ if(game.phase==='finished'){if(isBattleMode())void finalizeAndShowBattleResults();else showConclusion();return;}
  if(game.phase==='branch'){presentBranchChoice();return;}
  if(game.phase==='event'||game.phase==='room'){presentEvent();return;}
  if(game.phase==='end'){
@@ -643,9 +693,10 @@ async function takeTurn(){
   if(game.phase==='finished'){
    if(isBattleMode()){
     try{
+     await syncLocalBattlePlayer();
      await finishBattleRoom(game.roomCode);
      play('victory',settings);say('win');
-     showBattleResultsModal();
+     await finalizeAndShowBattleResults();
     }catch(err){notify(err.message);}
    }else{
     play('victory',settings);say('win');
@@ -694,7 +745,7 @@ async function rescueGame(){
    const latest=await getBattleRoomState(game.roomCode).catch(()=>null);
    if(!latest){notify('賽事獎勵仍在同步，請稍後再按救援。');return;}
    cachedBattleRoom=latest.room;
-   latest.players.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp)lp.coins=rp.coins;});
+   latest.players.forEach(rp=>{const lp=game.players.find(p=>p.userId===rp.userId);if(lp){lp.coins=rp.coins;lp.receivedCoins=Math.max(lp.receivedCoins||0,rp.receivedCoins||0);}});
    raceRewardSynced=true;
   }
   runId++;animating=false;diceStage.cancel();settings.presentationActive=false;
@@ -728,7 +779,7 @@ async function rescueGame(){
    }
   }
   save();render();
-  if(game.phase==='finished')isBattleMode()?showBattleResultsModal():showConclusion();
+  if(game.phase==='finished')isBattleMode()?void finalizeAndShowBattleResults():showConclusion();
   else if(cachedBattleRoom?.raceState?.status==='running')notify('已回到全員障礙賽；賽事結束後即可擲骰。');
   else if(game.phase==='roll')notify(result.fromPhase==='roll'?'已回到棋盤，可以擲骰。':'救援完成：這格未完成的獎勵已放棄，現在可以擲骰。');
  }catch(error){notify(`救援未完成：${error?.message||'請重新載入遊戲'}`);}
@@ -807,8 +858,8 @@ function presentDuelEvent(event){
  if(!game||game.phase!=='event'||game.queue[0]!==event)return;
  const lockedKey=event.gameMode&&Object.hasOwn(DUEL_MODES,event.gameMode)?event.gameMode:null;
  if(game.mode==='practice'){
-  if(lockedKey){launchLocalDuel({practice:true,gameMode:lockedKey});return;}
-  panel('選擇小遊戲',`<div class="duel-mode-picker">${Object.entries(DUEL_MODES).map(([id,m])=>`<button data-local-game="${id}">${m.title}</button>`).join('')}</div>`);document.querySelectorAll('[data-local-game]').forEach(b=>b.onclick=()=>launchLocalDuel({practice:true,gameMode:b.dataset.localGame}));return;
+  if(lockedKey){launchLocalDuel({practice:true,fromBoard:true,gameMode:lockedKey});return;}
+  panel('選擇小遊戲',`<div class="duel-mode-picker">${Object.entries(DUEL_MODES).map(([id,m])=>`<button data-local-game="${id}">${m.title}</button>`).join('')}</div>`);document.querySelectorAll('[data-local-game]').forEach(b=>b.onclick=()=>launchLocalDuel({practice:true,fromBoard:true,gameMode:b.dataset.localGame}));return;
  }
  const others=game.players.map((player,index)=>({player,index})).filter(({player,index})=>index!==game.current&&
   (game.mode!=='battle-realtime'||Boolean(player.userId)));
@@ -839,6 +890,7 @@ function presentEvent(){
  if(e.kind==='duel'){presentDuelEvent(e);return;}
  if(e.kind!=='quest'){presentCard(e);return;}
  const event=room?drawRoomQuestion(game,room):drawZoneQuestion(game,e),zone=ZONE_MAP[e.zone];save();
+ if(isBattleMode()&&game.roomCode&&event?.id)void recordBattleQuestion(game.roomCode,event.id).catch(()=>null);
  panel(esc(event.title),`<span class="intro-badge">${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}・原創情境改編${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
  let solved=false,hadWrong=false,choicesList=[];
  const renderAssist=()=>{
@@ -1054,6 +1106,42 @@ function renderMinimap(g){
   }
  }
 }
+async function mutateBattlePropertyWithSync(roomId,applyLocalFn,btn=null){
+ if(btn)btn.disabled=true;
+ const curIdx=game.current;
+ const snapPlayer=structuredClone(game.players[curIdx]);
+ const snapProps=structuredClone(game.properties);
+ const snapPermit=game.permit?structuredClone(game.permit):null;
+ const snapHistoryLen=game.history.length;
+ try{
+  const result=applyLocalFn();
+  if(isBattleMode()&&game.roomCode){
+   const pr=game.properties[roomId];
+   let claim;
+   try{
+    claim=await claimBattleProperty(game.roomCode,roomId,{level:pr?.level||0,style:pr?.style||null,landmark:pr?.landmark||null});
+   }catch(err){
+    claim={ok:false,reason:err?.message||'network_error'};
+   }
+   if(!claim?.ok){
+    game.players[curIdx]=snapPlayer;
+    game.properties=snapProps;
+    game.permit=snapPermit;
+    game.history.length=snapHistoryLen;
+    if(claim?.properties)applyRemoteBattleProperties(claim.properties);
+    render();
+    notify(claim?.reason==='already_owned'
+     ?'⚠️ 慢了一步！這間教室剛被同學搶先取得囉！'
+     :`⚠️ 無法同步教室變更：${mapBattleRpcError(claim?.reason)}`);
+    return {ok:false,claim};
+   }
+   if(claim.properties)applyRemoteBattleProperties(claim.properties);
+  }
+  return {ok:true,result};
+ }finally{
+  if(btn&&btn.isConnected)btn.disabled=false;
+ }
+}
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
  const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current,p=game?.players[game.current];
@@ -1062,10 +1150,10 @@ function showLand(id){
  const toolkitHtml=hasToolkit?`<div class="toolkit-land-box"><h4>🧰 背包裡有教室美化工具箱，可免費升 1 級（省 ${cost} 金幣）</h4><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-toolkit-decor="${d.id}">${d.name}</button>`).join('')}</div></div>`:'';
  const lmCardsHtml=isOwner&&game.phase==='end'&&p.landmarkCards?.length?`<div class="landmark-apply-box"><h4>🏛️ 套用大溪金品獎地形卡（立體地標登場）</h4><div class="landmark-apply-list">${p.landmarkCards.map((cid,idx)=>{const lm=LANDMARK_MAP[cid];return `<button type="button" data-apply-landmark="${idx}"><b>${lm.icon} ${esc(lm.cardName)} → ${esc(lm.name)}</b><small>${esc(lm.summary)}</small></button>`;}).join('')}</div></div>`:'';
  panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div><div><span>金品獎地標</span><strong>${lmSpec?`${lmSpec.icon} ${lmSpec.name}`:'尚未布置'}</strong></div></div>${lmSpec?`<p class="shield-note">${lmSpec.icon} ${esc(lmSpec.name)}：${esc(lmSpec.summary)}</p>`:''}${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||p.coins<cost?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>${cost} 金幣${cost<40?'（涼亭優惠）':''}・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}${lmCardsHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
- if($('purchase-room'))$('purchase-room').onclick=async()=>{try{buyRoom(game,id);if(isBattleMode()&&game.roomCode){const claim=await claimBattleProperty(game.roomCode,id,{level:0});if(!claim.ok&&claim.reason==='already_owned'){game.players[game.current].coins+=r.price;delete game.properties[id];applyRemoteBattleProperties(claim.properties);render();notify('⚠️ 慢了一步！這間教室剛被同學搶先取得囉！');showLand(id);return;}}save();render();scene?.celebrateProperty(id);play('purchase',settings);say('good');spawnConfetti({reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});spawnFloatText('🏫 買下教室！',{tone:'gold',reduced:settings.reduced});showLand(id);}catch(e){notify(e.message);}};
- document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=async()=>{try{decorateRoom(game,id,b.dataset.decor);const pr=game.properties[id];if(isBattleMode()&&game.roomCode&&pr)await claimBattleProperty(game.roomCode,id,{level:pr.level,style:pr.style,landmark:pr.landmark||null});save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`✨ 升至 ${game.properties[id].level} 級`,{tone:'gold',reduced:settings.reduced});showLand(id);}catch(e){notify(e.message);}});
- document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=async()=>{try{const idx=game.players[game.current].items.indexOf('toolkit');useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});const pr=game.properties[id];if(isBattleMode()&&game.roomCode&&pr)await claimBattleProperty(game.roomCode,id,{level:pr.level,style:pr.style,landmark:pr.landmark||null});save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`🧰 免費升至 ${game.properties[id].level} 級！`,{tone:'gold',reduced:settings.reduced});notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);showLand(id);}catch(e){notify(e.message);}});
- document.querySelectorAll('[data-apply-landmark]').forEach(b=>b.onclick=async()=>{try{const res=applyLandmarkCard(game,id,Number(b.dataset.applyLandmark));const pr=game.properties[id];if(isBattleMode()&&game.roomCode&&pr)await claimBattleProperty(game.roomCode,id,{level:pr.level,style:pr.style,landmark:pr.landmark||null});save();render();scene?.celebrateProperty(id);play('upgrade',settings);say('special');const lm=LANDMARK_MAP[res.landmarkId];spawnConfetti({reduced:settings.reduced});spawnFloatText(`${lm.icon} ${lm.name}！`,{tone:'landmark',reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});notify(`🏛️ 已在${r.name}布置 ${lm.icon} ${lm.name}！`);showLand(id);}catch(e){notify(e.message);}});
+ if($('purchase-room'))$('purchase-room').onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>buyRoom(game,id),$('purchase-room'));if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play('purchase',settings);say('good');spawnConfetti({reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});spawnFloatText('🏫 買下教室！',{tone:'gold',reduced:settings.reduced});showLand(id);}catch(e){notify(e.message);}};
+ document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>decorateRoom(game,id,b.dataset.decor),b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`✨ 升至 ${game.properties[id].level} 級`,{tone:'gold',reduced:settings.reduced});showLand(id);}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>{const idx=game.players[game.current].items.indexOf('toolkit');return useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});},b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`🧰 免費升至 ${game.properties[id].level} 級！`,{tone:'gold',reduced:settings.reduced});notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);showLand(id);}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-apply-landmark]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>applyLandmarkCard(game,id,Number(b.dataset.applyLandmark)),b);if(!sync.ok){showLand(id);return;}const res=sync.result;save();render();scene?.celebrateProperty(id);play('upgrade',settings);say('special');const lm=LANDMARK_MAP[res.landmarkId];spawnConfetti({reduced:settings.reduced});spawnFloatText(`${lm.icon} ${lm.name}！`,{tone:'landmark',reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});notify(`🏛️ 已在${r.name}布置 ${lm.icon} ${lm.name}！`);showLand(id);}catch(e){notify(e.message);}});
  $('land-done').onclick=()=>modal.close();$('land-focus').onclick=()=>{scene?.focus(id);modal.close();};
 }
 function showBag(tab='bag',selectedIdx=null){
@@ -1131,9 +1219,9 @@ function showBag(tab='bag',selectedIdx=null){
  document.querySelectorAll('[data-tk-room]').forEach(b=>b.onclick=async()=>{
   const roomId=b.dataset.tkRoom,style=b.dataset.tkStyle;
   try{
-   const res=useItem(game,selectedIdx,{roomId,style});
-   const pr=game.properties[roomId];
-   if(isBattleMode()&&game.roomCode&&pr)await claimBattleProperty(game.roomCode,roomId,{level:pr.level,style:pr.style,landmark:pr.landmark||null});
+   const sync=await mutateBattlePropertyWithSync(roomId,()=>useItem(game,selectedIdx,{roomId,style}),b);
+   if(!sync.ok){showBag('bag');return;}
+   const res=sync.result;
    save();render();play(res.level>1?'upgrade':'build',settings);say('special');
    notify(`🧰 已免費將${ROOM_MAP[roomId].name}升級為 ${res.level} 級！`);
    showBag('bag');
@@ -1143,9 +1231,9 @@ function showBag(tab='bag',selectedIdx=null){
  document.querySelectorAll('[data-apply-lm-room]').forEach(b=>b.onclick=async()=>{
   const rid=b.dataset.applyLmRoom;
   try{
-   const res=applyLandmarkCard(game,rid,selectedIdx);
-   const pr=game.properties[rid];
-   if(isBattleMode()&&game.roomCode&&pr)await claimBattleProperty(game.roomCode,rid,{level:pr.level,style:pr.style,landmark:pr.landmark||null});
+   const sync=await mutateBattlePropertyWithSync(rid,()=>applyLandmarkCard(game,rid,selectedIdx),b);
+   if(!sync.ok){showBag('landmarks');return;}
+   const res=sync.result;
    save();render();play('upgrade',settings);say('special');
    const lm=LANDMARK_MAP[res.landmarkId];spawnParticles(14,{palette:[lm.color,'#fde68a'],reduced:settings.reduced});spawnFloatText(`${lm.icon} ${lm.name}！`,{tone:'landmark',reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});
    void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});
@@ -1507,6 +1595,60 @@ function showBattleLobbyModal(initialState){
  });
 }
 
+function applyRemoteBattlePlayers(remotePlayers,engineMode,myIdx){
+ if(!game||!Array.isArray(remotePlayers))return;
+ if(remotePlayers.length>game.players.length){
+  for(let k=game.players.length;k<remotePlayers.length;k++){
+   const np=remotePlayers[k];
+   game.players.push({...game.players[0],id:k,userId:np.userId,classCode:np.classCode,name:np.nickname,heroId:np.heroId,spawnId:np.spawnId,spawnTile:np.spawnTile,position:np.position,coins:np.coins,receivedCoins:np.receivedCoins||0,stars:np.stars,laps:np.laps,helperCount:np.helperCount,items:[],landmarkCards:[],unlockedLandmarks:Array.isArray(np.unlockedLandmarks)?[...np.unlockedLandmarks]:[],completed:[],visited:[],completedBranches:{},activeBranch:null,effects:{shield:false,doubleReward:false},playedMinigames:[],shopBoughtTurn:0,starDomeBonusEarned:0,balloonBonusTurn:0,trackComplete:false});
+  }
+ }
+ remotePlayers.forEach((rp,idx)=>{
+  const lp=game.players[idx];
+  if(!lp)return;
+  const isLocalControlled=(engineMode==='battle-realtime'&&idx===myIdx)||(engineMode==='battle-turn'&&idx===game.current&&isMyBattleTurn());
+  if(!isLocalControlled){
+   lp.position=rp.position;lp.coins=rp.coins;lp.stars=rp.stars;lp.laps=rp.laps;lp.helperCount=rp.helperCount;
+   if(Array.isArray(rp.unlockedLandmarks))lp.unlockedLandmarks=[...rp.unlockedLandmarks];
+   lp.receivedCoins=Math.max(lp.receivedCoins||0,rp.receivedCoins||0);
+  }else{
+   const remoteReceived=Math.max(0,Number(rp.receivedCoins)||0);
+   const prevReceived=Math.max(0,Number(lp.receivedCoins)||0);
+   if(remoteReceived>prevReceived){
+    const delta=remoteReceived-prevReceived;
+    lp.receivedCoins=remoteReceived;
+    lp.coins+=delta;
+    notify(`💰 收到夥伴支付／分享金幣 ＋${delta}！`);
+    spawnFloatText(`💰 ＋${delta} 🪙`,{tone:'gold',reduced:settings.reduced});
+    if(game.phase!=='finished')void syncLocalBattlePlayer()?.catch?.(()=>null);
+   }
+  }
+ });
+}
+async function finalizeAndShowBattleResults(latestState=null){
+ if(!game)return;
+ const code=game.roomCode;
+ const engineMode=game.mode;
+ const myIdx=game.localIndex??0;
+ battleFinishing=true;
+ clearInterval(battleTimerHandle);battleTimerHandle=null;
+ let snapshot=latestState?.players?latestState:null;
+ if(!snapshot&&code){
+  snapshot=await getBattleRoomState(code).catch(()=>null);
+ }
+ if(!game||game.roomCode!==code)return;
+ if(snapshot?.room){
+  cachedBattleRoom=snapshot.room;
+  applyRemoteBattleProperties(snapshot.room.properties);
+  mergeSharedRecentQuestions(game,snapshot.room.recentQuestions);
+ }
+ if(snapshot?.players){
+  applyRemoteBattlePlayers(snapshot.players,engineMode,myIdx);
+ }
+ game.phase='finished';
+ render();
+ showBattleResultsModal();
+}
 function enterActiveBattle(state){
  stopBattleSession();
  const {room,players}=state,me=getProfile();
@@ -1527,6 +1669,7 @@ function enterActiveBattle(state){
  game.turn=room.turnNumber||1;
  if(engineMode==='battle-turn')game.current=Math.max(0,Math.min(room.currentTurnIndex||0,game.players.length-1));
  applyRemoteBattleProperties(room.properties);
+ mergeSharedRecentQuestions(game,room.recentQuestions);
  fullscreen();startMusic(settings);runId++;modal.close();render();scene?.setMode('follow',true);say('turn');
  scene?.setDuelTiles?.(game.duelTiles);
  handleRaceState(room,players);
@@ -1540,9 +1683,10 @@ function enterActiveBattle(state){
    cachedBattleRoom=nextRoom;
    if(game.mode==='battle-realtime'){game.endsAt=nextRoom.endsAt;if(nextRoom.duelTiles){game.duelTiles=nextRoom.duelTiles;scene?.setDuelTiles?.(game.duelTiles);}}
    applyRemoteBattleProperties(nextRoom.properties);
+   mergeSharedRecentQuestions(game,nextRoom.recentQuestions);
    handleRaceState(nextRoom);
    checkRoomDuel(nextRoom);
-   if(nextRoom.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
+   if(nextRoom.status==='finished'&&!battleFinishing){void finalizeAndShowBattleResults();return;}
    if(engineMode==='battle-turn'&&nextRoom.turnNumber>game.turn&&!animating){
     game.turn=nextRoom.turnNumber;
     game.current=Math.max(0,Math.min(nextRoom.currentTurnIndex||0,game.players.length-1));
@@ -1555,23 +1699,11 @@ function enterActiveBattle(state){
    cachedBattleRoom=st.room;
    if(game.mode==='battle-realtime'){game.endsAt=st.room.endsAt;if(st.room.duelTiles){game.duelTiles=st.room.duelTiles;scene?.setDuelTiles?.(game.duelTiles);}}
    applyRemoteBattleProperties(st.room.properties);
+   mergeSharedRecentQuestions(game,st.room.recentQuestions);
+   applyRemoteBattlePlayers(st.players,engineMode,myIdx);
    handleRaceState(st.room,st.players);
    checkRoomDuel(st.room);
-   if(st.room.status==='finished'&&!battleFinishing){game.phase='finished';render();showBattleResultsModal();return;}
-   if(st.players.length>game.players.length){
-    for(let k=game.players.length;k<st.players.length;k++){
-     const np=st.players[k];
-     game.players.push({...game.players[0],id:k,userId:np.userId,classCode:np.classCode,name:np.nickname,heroId:np.heroId,spawnId:np.spawnId,position:np.position,coins:np.coins,stars:np.stars,laps:np.laps,helperCount:np.helperCount,items:[],landmarkCards:[],unlockedLandmarks:[],completed:[],visited:[],completedBranches:{},activeBranch:null,effects:{shield:false,doubleReward:false},playedMinigames:[],shopBoughtTurn:0,starDomeBonusEarned:0,balloonBonusTurn:0,trackComplete:false});
-    }
-   }
-   st.players.forEach((rp,idx)=>{
-    const lp=game.players[idx];
-    if(!lp)return;
-    const isLocalControlled=(engineMode==='battle-realtime'&&idx===myIdx)||(engineMode==='battle-turn'&&idx===game.current&&isMyBattleTurn());
-    if(!isLocalControlled){
-     lp.position=rp.position;lp.coins=rp.coins;lp.stars=rp.stars;lp.laps=rp.laps;lp.helperCount=rp.helperCount;
-    }
-   });
+   if(st.room.status==='finished'&&!battleFinishing){void finalizeAndShowBattleResults(st);return;}
    if(engineMode==='battle-turn'&&st.room.turnNumber>game.turn&&!animating){
     game.turn=st.room.turnNumber;
     game.current=Math.max(0,Math.min(st.room.currentTurnIndex||0,game.players.length-1));
@@ -1587,7 +1719,10 @@ function enterActiveBattle(state){
   if(cachedBattleRoom?.raceState?.status==='running'||cachedBattleRoom?.duelStatus==='playing')return;
   if(game.mode==='battle-realtime'&&game.endsAt&&Date.now()>=new Date(game.endsAt).getTime()&&!battleFinishing){
    battleFinishing=true;
-   void finishBattleRoom(game.roomCode).then(()=>{if(game){game.phase='finished';render();showBattleResultsModal();}}).catch(()=>{battleFinishing=false;});
+   void Promise.resolve(syncLocalBattlePlayer()).catch(()=>null)
+    .then(()=>finishBattleRoom(game.roomCode))
+    .then(st=>{if(game)return finalizeAndShowBattleResults(st);})
+    .catch(()=>{battleFinishing=false;});
   }else if(game.mode==='battle-turn'&&cachedBattleRoom?.turnDeadline&&Date.now()-new Date(cachedBattleRoom.turnDeadline).getTime()>2000&&!animating){
    const nextIdx=(game.current+1)%game.players.length;
    void advanceBattleTurn(game.roomCode,cachedBattleRoom.turnNumber||game.turn,nextIdx,{text:`⏱️ ${game.players[game.current].name} 回合逾時自動交棒`});
@@ -1606,12 +1741,10 @@ function showEndBattleConfirm(){
   button.disabled=true;
   battleFinishing=true;
   try{
+   await Promise.resolve(syncLocalBattlePlayer()).catch(()=>null);
    const state=await finishBattleRoom(code);
    if(game?.roomCode!==code)return;
-   cachedBattleRoom=state.room;
-   game.phase='finished';
-   render();
-   showBattleResultsModal();
+   await finalizeAndShowBattleResults(state);
   }catch(err){
    battleFinishing=false;
    if(button.isConnected)button.disabled=false;

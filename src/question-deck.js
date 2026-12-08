@@ -41,6 +41,28 @@ function draw(game,kind,subject,preferred){
  return clone(selected);
 }
 
+/** Merge room-wide recent question IDs while preserving QUESTION_COOLDOWN and active-question invariants. */
+export function mergeSharedRecentQuestions(game,sharedIds=[]){
+ if(!game||!Array.isArray(sharedIds)||!sharedIds.length)return;
+ game.questionState??=createQuestionState();
+ const state=game.questionState;
+ const activeId=state.active?.id&&questionById.has(state.active.id)?state.active.id:null;
+ const merged=[];
+ const add=id=>{
+  if(typeof id!=='string'||!questionById.has(id)||id===activeId)return;
+  const idx=merged.indexOf(id);
+  if(idx>=0)merged.splice(idx,1);
+  merged.push(id);
+ };
+ for(const id of state.recent)add(id);
+ for(const id of sharedIds)add(id);
+ if(activeId){
+  state.recent=[...merged.slice(-(QUESTION_COOLDOWN-1)),activeId];
+ }else{
+  state.recent=merged.slice(-QUESTION_COOLDOWN);
+ }
+}
+
 /** Draw once when presenting a room; call save() after this function. */
 export function drawRoomQuestion(game,room){
  if(game.phase!=='room')throw Error('目前不是教室答題階段。');

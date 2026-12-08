@@ -163,6 +163,9 @@ export function normalizeBattleRoomRow(row) {
     duelStatus: row.duel_status || null,
     duelTiles: normalizeBattleDuelTiles(row.duel_tiles),
     minigameIds: normalizeBattleMinigameIds(row.minigame_ids),
+    recentQuestions: Array.isArray(row.recent_questions)
+      ? row.recent_questions.filter(id => typeof id === 'string' && id.trim()).slice(-20)
+      : [],
     updatedAt: row.updated_at || null,
   };
 }
@@ -183,6 +186,7 @@ export function normalizeBattlePlayerRow(row) {
     spawnTile: Number(row.spawn_tile ?? spawn.tileIndex),
     position: Number(row.position) || 0,
     coins: Number(row.coins ?? 600),
+    receivedCoins: Math.max(0, Number(row.received_coins) || 0),
     stars: Number(row.stars) || 0,
     laps: Number(row.laps) || 0,
     helperCount: Number(row.helper_count) || 0,
@@ -753,6 +757,62 @@ export async function claimBattleProperty(roomCode, roomId, { level = 0, style =
   entry.room.properties[roomId] = { owner: seat, ownerUserId: profile.userId, level, style, landmark };
   writeLocalRooms(map);
   return { ok: true, properties: entry.room.properties };
+}
+
+export async function grantBattlePeerCoins(roomCode, targetUserId, amount, reason = null) {
+  const code = normalizeRoomCode(roomCode);
+  const cleanAmount = Math.trunc(Number(amount) || 0);
+  if (code.length !== 5 || !targetUserId || cleanAmount < 1 || cleanAmount > 60) {
+    return { ok: false, reason: 'invalid_amount' };
+  }
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data, error } = await supabase.rpc('grant_battle_peer_coins', {
+      p_room_code: code,
+      p_target_user_id: targetUserId,
+      p_amount: cleanAmount,
+      p_reason: reason ? String(reason).slice(0, 40) : null,
+    });
+    if (error) return { ok: false, reason: error.message };
+    return data || { ok: false, reason: 'unknown' };
+  }
+
+  const map = readLocalRooms();
+  const entry = map[code];
+  const profile = deps.getProfile();
+  if (!entry || !profile || entry.room.status !== 'playing') return { ok: false, reason: 'room_not_playing' };
+  const target = entry.players.find(p => p.user_id === targetUserId && p.user_id !== profile.userId);
+  if (!target) return { ok: false, reason: 'target_not_member' };
+  target.coins = (Number(target.coins) || 0) + cleanAmount;
+  target.received_coins = (Number(target.received_coins) || 0) + cleanAmount;
+  entry.room.updated_at = new Date().toISOString();
+  writeLocalRooms(map);
+  return { ok: true, target_user_id: targetUserId, amount: cleanAmount, coins: target.coins, received_coins: target.received_coins };
+}
+
+export async function recordBattleQuestion(roomCode, questionId) {
+  const code = normalizeRoomCode(roomCode);
+  const qid = String(questionId || '').trim().slice(0, 80);
+  if (code.length !== 5 || !qid) return { ok: false, reason: 'invalid_question' };
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data, error } = await supabase.rpc('record_battle_question', {
+      p_room_code: code,
+      p_question_id: qid,
+    });
+    if (error) return { ok: false, reason: error.message };
+    return data || { ok: false, reason: 'unknown' };
+  }
+
+  const map = readLocalRooms();
+  const entry = map[code];
+  if (!entry || entry.room.status !== 'playing') return { ok: false, reason: 'room_not_playing' };
+  const prev = Array.isArray(entry.room.recent_questions) ? entry.room.recent_questions : [];
+  const next = [...prev.filter(id => id !== qid), qid].slice(-20);
+  entry.room.recent_questions = next;
+  entry.room.updated_at = new Date().toISOString();
+  writeLocalRooms(map);
+  return { ok: true, recent_questions: next };
 }
 
 export async function advanceBattleTurn(roomCode, expectedTurn, nextIndex, logEntry = null) {

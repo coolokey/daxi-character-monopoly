@@ -8,6 +8,7 @@ import { HEROES } from '../src/characters.js';
 const MIGRATION_PATH = new URL('../supabase/migrations/20261201_harden_battle_rls_and_rpc.sql', import.meta.url);
 const RACE_MIGRATION_PATH = new URL('../supabase/migrations/20261202_battle_race.sql', import.meta.url);
 const DUEL_TILES_MIGRATION_PATH = new URL('../supabase/migrations/20261207_duel_random_tiles_and_route.sql', import.meta.url);
+const SYNC_INTEGRITY_MIGRATION_PATH = new URL('../supabase/migrations/20261208_battle_sync_integrity.sql', import.meta.url);
 
 function stripSqlComments(sql) {
   return sql.replace(/--.*$/gm, '');
@@ -205,4 +206,28 @@ test('duel random tiles migration validates duel_tiles, hardens RPCs, widens rou
 
   const formalModeMatch = sql.match(/create or replace function public\.duel_create_formal_mode\b([\s\S]*?)\$\$;/i);
   assert.match(formalModeMatch[0], /\(v_room\.duel_tiles->>p_game_mode\)::integer is distinct from p_tile_index/i);
+});
+
+test('battle sync integrity migration avoids DROP statements, protects received_coins, and hardens peer coin & shared question RPCs', async () => {
+  const sql = stripSqlComments(await fs.readFile(SYNC_INTEGRITY_MIGRATION_PATH, 'utf8'));
+
+  assert.equal(/\bdrop\s+(?:trigger|policy|table|function|column)\b/i.test(sql), false, 'Must not contain destructive DROP statements');
+  assert.match(sql, /alter table public\.battle_players\s+add column if not exists received_coins integer not null default 0/i);
+  assert.match(sql, /alter table public\.battle_rooms\s+add column if not exists recent_questions text\[\] not null default '\{\}'/i);
+  assert.match(sql, /guard_battle_player_update[\s\S]*?new\.received_coins is distinct from old\.received_coins[\s\S]*?app\.allow_peer_coins/i);
+
+  for (const rpc of [
+    'public.grant_battle_peer_coins',
+    'public.record_battle_question',
+  ]) {
+    const escaped = rpc.replace('.', '\\.');
+    const fnMatch = sql.match(new RegExp(`create or replace function ${escaped}\\b([\\s\\S]*?)\\$\\$;`, 'i'));
+    assert.ok(fnMatch, `Missing function ${rpc}`);
+    const body = fnMatch[0];
+    assert.match(body, /security definer[\s\S]*?set search_path = ''/i, `${rpc} must lock search_path`);
+    assert.match(body, /regexp_replace/i, `${rpc} must normalize room code`);
+    assert.match(body, /auth\.uid\(\)/i, `${rpc} must check auth.uid()`);
+    assert.match(sql, new RegExp(`revoke all on function ${escaped}\\([^)]*\\) from public,\\s*anon;`, 'i'));
+    assert.match(sql, new RegExp(`grant execute on function ${escaped}\\([^)]*\\) to authenticated;`, 'i'));
+  }
 });

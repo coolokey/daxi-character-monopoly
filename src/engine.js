@@ -1,4 +1,4 @@
-import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP,pickBattleSpawn} from './data.js';
+import {ROUTE,ZONE_MAP,ROOM_MAP,AVATARS,TRACK_END,DECORATIONS,JUNCTIONS,JUNCTION_MAP,BATTLE_SPAWNS,pickBattleSpawn} from './data.js';
 import {createQuestionState,isValidQuestionState} from './question-deck.js';
 import {CHANCE,DESTINY} from './content.js';
 import {ITEMS,ITEM_MAP,ITEM_IDS,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
@@ -45,7 +45,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   const assigned=Number.isInteger(pl.position)&&pl.position>=0&&pl.position<ROUTE.length
    ?{spawnId:pl.spawnId||'admin',tileIndex:pl.position}
    :(()=>{const p=pickBattleSpawn(idx,seedOffset);return {spawnId:p.spawn.id,tileIndex:p.tileIndex};})();
-  return makePlayerState(idx,heroId,{
+  const playerState=makePlayerState(idx,heroId,{
    name:pl.nickname||pl.name||`玩家 ${idx+1}`,
    position:assigned.tileIndex,
    coins:Number.isFinite(pl.coins)?pl.coins:600,
@@ -56,6 +56,10 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
    laps:Number.isInteger(pl.laps)?pl.laps:0,
    helperCount:Number.isInteger(pl.helperCount)?pl.helperCount:0,
   });
+  const baseSpawnTile=BATTLE_SPAWNS.find(s=>s.id===playerState.spawnId)?.tileIndex??assigned.tileIndex;
+  playerState.spawnTile=Number.isInteger(pl.spawnTile)&&pl.spawnTile>=0&&pl.spawnTile<ROUTE.length?pl.spawnTile:baseSpawnTile;
+  playerState.receivedCoins=Math.max(0,Number(pl.receivedCoins)||0);
+  return playerState;
  });
  const safeLocal=Math.max(0,Math.min(Number(localIndex)||0,mapped.length-1));
  return {
@@ -69,6 +73,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   endsAt,
   minigameIds:mode==='battle-realtime'?normalizeBattleMinigameIds(minigameIds):[],
   duelTiles:mode==='battle-realtime'?normalizeDuelTiles(duelTiles):null,
+  pendingPeerCoins:[],
   localIndex:safeLocal,
   players:mapped,
   current:mode==='battle-realtime'?safeLocal:0,
@@ -186,6 +191,15 @@ export function buyItem(g,itemId){
  log(g,`在合作社以 ${price} 金幣購買「${ITEM_MAP[itemId].name}」${zoneId==='health'?'（合作社優惠）':''}。`);
  return {itemId,price};
 }
+function queuePeerCoins(g,targetIndex,amount,reason){
+ if(!['battle-realtime','battle-turn'].includes(g.mode)||amount<=0||targetIndex===g.current)return;
+ if(!Array.isArray(g.pendingPeerCoins))g.pendingPeerCoins=[];
+ g.pendingPeerCoins.push({targetIndex,amount,reason});
+}
+export function consumePendingPeerCoins(g){
+ if(!Array.isArray(g?.pendingPeerCoins)||!g.pendingPeerCoins.length)return [];
+ return g.pendingPeerCoins.splice(0,g.pendingPeerCoins.length);
+}
 export function useItem(g,itemIndex,payload={}){
  const p=g.players[g.current];
  if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=p.items.length)throw Error('找不到指定的道具');
@@ -222,6 +236,7 @@ export function useItem(g,itemIndex,payload={}){
   if(!Number.isInteger(targetId)||targetId<0||targetId>=g.players.length||targetId===g.current)throw Error('請選擇一位其他玩家一起加油。');
   const target=g.players[targetId],underdog=target.position<p.position||target.coins<p.coins,selfCoins=underdog?35:25,targetCoins=35;
   p.items.splice(itemIndex,1);target.coins+=targetCoins;p.coins+=selfCoins;
+  queuePeerCoins(g,targetId,targetCoins,'megaphone');
   log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助打平 ＋10）':''}。`);
   return {itemId,effect:'cheer',targetId,selfCoins,targetCoins,underdog};
  }
@@ -289,10 +304,20 @@ export function advance(g){
   }else{
    nextIndex=ROUTE.length-1;
   }
+  const lapHomeTile=Number.isInteger(p.spawnTile)?p.spawnTile:(BATTLE_SPAWNS.find(s=>s.id===p.spawnId)?.tileIndex??0);
   if(nextIndex===0&&p.position!==0&&g.loopMap){
-   p.laps=(p.laps||0)+1;
    p.completedBranches={};
    p.activeBranch=null;
+   if(lapHomeTile===0){
+    p.laps=(p.laps||0)+1;
+    p.coins+=100;
+    p.stars+=1;
+    log(g,`繞行大溪校園完成第 ${p.laps} 圈！獲得 ＋100 金幣與 ＋1 行動星！`);
+   }else{
+    log(g,'經過校門口・行政大樓！繼續前進回到自己的起點即可完成整圈繞校。');
+   }
+  }else if(lapHomeTile>0&&nextIndex===lapHomeTile&&p.position!==lapHomeTile&&g.loopMap){
+   p.laps=(p.laps||0)+1;
    p.coins+=100;
    p.stars+=1;
    log(g,`繞行大溪校園完成第 ${p.laps} 圈！獲得 ＋100 金幣與 ＋1 行動星！`);
@@ -322,15 +347,17 @@ export function advance(g){
     }else{
      const baseFee=10+prop.level*5,amount=Math.min(p.coins,prop.landmark==='wishing-well'?Math.floor(baseFee/2):baseFee);
      p.coins-=amount;g.players[prop.owner].coins+=amount;
+     queuePeerCoins(g,prop.owner,amount,'rent');
      log(g,`使用${ROOM_MAP[tile.roomId].name}，支付 ${amount} 枚遊戲使用費${prop.landmark==='wishing-well'?'（校園許願井減半）':''}。`);
     }
     // Fee protection does not cancel the independent, positive landmark reward.
     if(prop.landmark==='wishing-well'){
      p.coins+=15;g.players[prop.owner].coins+=15;
+     queuePeerCoins(g,prop.owner,15,'wishing-well');
      log(g,'校園許願井發光！雙方各獲 15 枚許願金幣。');
     }
-    if(prop.landmark==='vine-arch'){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'穿過藤中寶花拱門，雙方各獲 10 枚友善金幣！');}
-    if(prop.landmark==='wood-pavilion'&&prop.level>=3){p.coins+=10;g.players[prop.owner].coins+=10;log(g,'在滿級大溪木藝涼亭歇腳問候，雙方各獲 10 枚歇腳金幣！');}
+    if(prop.landmark==='vine-arch'){p.coins+=10;g.players[prop.owner].coins+=10;queuePeerCoins(g,prop.owner,10,'vine-arch');log(g,'穿過藤中寶花拱門，雙方各獲 10 枚友善金幣！');}
+    if(prop.landmark==='wood-pavilion'&&prop.level>=3){p.coins+=10;g.players[prop.owner].coins+=10;queuePeerCoins(g,prop.owner,10,'wood-pavilion');log(g,'在滿級大溪木藝涼亭歇腳問候，雙方各獲 10 枚歇腳金幣！');}
     g.phase='end';
    }else if(prop){
     if(prop.landmark==='vine-arch'){p.coins+=10;log(g,`回到自己的${ROOM_MAP[tile.roomId].name}藤中寶花拱門，獲得 10 枚友善金幣。`);}
@@ -528,6 +555,12 @@ export function restore(raw){
   if(g.permit!==null&&(!g.permit||g.phase!=='end'||!Object.hasOwn(ROOM_MAP,g.permit.roomId)||g.permit.player!==g.current||g.permit.turn!==g.turn||ROUTE[g.players[g.current].position].roomId!==g.permit.roomId||!g.players[g.current].completed.includes(`room-${g.permit.roomId}`)))return null;
   if(!g.decks||['chance','destiny'].some(k=>!Array.isArray(g.decks[k])||g.decks[k].length>8||g.decks[k].some(v=>!Number.isInteger(v)||v<0||v>7)))return null;
   if(!Array.isArray(g.history)||g.history.length>1500||g.history.some(h=>!h||typeof h.text!=='string'||typeof h.player!=='string'||!Number.isInteger(h.turn)))return null;
-  if(g.phase==='finished'&&!g.players.every(p=>p.position===ROUTE.length-1&&p.trackComplete&&Object.keys(ZONE_MAP).every(id=>p.visited.includes(id))))return null;return g;
+  const LEGACY_V4_END=406;
+  if(g.phase==='finished'){
+   const validEnd=p=>(p.position===ROUTE.length-1||p.position===LEGACY_V4_END)&&p.trackComplete&&Object.keys(ZONE_MAP).every(id=>p.visited.includes(id));
+   if(!g.players.every(validEnd))return null;
+   for(const p of g.players){if(p.position===LEGACY_V4_END)p.position=ROUTE.length-1;}
+  }
+  return g;
  }catch{return null;}
 }

@@ -495,3 +495,93 @@ test('host and joining players always receive distinct campus spawns aligned wit
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('grantBattlePeerCoins and recordBattleQuestion normalize and route through Supabase RPC and local fallback', async () => {
+  const normRoom = normalizeBattleRoomRow({
+    room_code: 'SYNC1',
+    host_user_id: 'u-1',
+    recent_questions: ['q-1', 'q-2', '', null, 'q-3'],
+  });
+  assert.deepEqual(normRoom.recentQuestions, ['q-1', 'q-2', 'q-3']);
+
+  const normPlayer = normalizeBattlePlayerRow({
+    user_id: 'u-2',
+    nickname: '地主',
+    coins: 180,
+    received_coins: 35,
+  });
+  assert.equal(normPlayer.receivedCoins, 35);
+
+  const mockSb = createMockSupabase({
+    rpcHandler: (fn, args) => {
+      if (fn === 'grant_battle_peer_coins') {
+        return { data: { ok: true, amount: args.p_amount, received_coins: 35 }, error: null };
+      }
+      if (fn === 'record_battle_question') {
+        return { data: { ok: true, recent_questions: [args.p_question_id] }, error: null };
+      }
+      return { data: { ok: true }, error: null };
+    },
+  });
+  configureBattleClientDeps({
+    getSupabaseClient: () => mockSb,
+    getOnlineMode: () => 'supabase',
+    getProfile: () => ({ userId: 'u-1', classCode: '801', nickname: '訪客', heroId: 'basketball-ace' }),
+  });
+  try {
+    const granted = await battleClient.grantBattlePeerCoins('sync1', 'u-2', 20, 'rent');
+    assert.equal(granted.ok, true);
+    assert.equal(granted.received_coins, 35);
+    const recorded = await battleClient.recordBattleQuestion('sync1', 'zone-admin-1');
+    assert.equal(recorded.ok, true);
+    assert.deepEqual(mockSb.rpcCalls.map(c => c.fn), ['grant_battle_peer_coins', 'record_battle_question']);
+    assert.deepEqual(mockSb.rpcCalls[0].params, {
+      p_room_code: 'SYNC1',
+      p_target_user_id: 'u-2',
+      p_amount: 20,
+      p_reason: 'rent',
+    });
+    assert.deepEqual(mockSb.rpcCalls[1].params, {
+      p_room_code: 'SYNC1',
+      p_question_id: 'zone-admin-1',
+    });
+  } finally {
+    configureBattleClientDeps(null);
+  }
+
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = createMemoryStorage();
+  let currentUser = { userId: 'u-host', classCode: '801', nickname: '地主', heroId: 'basketball-ace' };
+  configureBattleClientDeps({
+    getSupabaseClient: () => null,
+    getOnlineMode: () => 'local',
+    getProfile: () => currentUser,
+  });
+  try {
+    const created = await createBattleRoom({ mode: 'realtime', maxPlayers: 6, durationMinutes: 5 });
+    const code = created.room.roomCode;
+    currentUser = { userId: 'u-guest', classCode: '802', nickname: '訪客', heroId: 'code-maker' };
+    await battleClient.joinBattleRoom(code, { heroId: 'code-maker' });
+    currentUser = { userId: 'u-host', classCode: '801', nickname: '地主', heroId: 'basketball-ace' };
+    await startBattleRoom(code);
+
+    currentUser = { userId: 'u-guest', classCode: '802', nickname: '訪客', heroId: 'code-maker' };
+    const peerRes = await battleClient.grantBattlePeerCoins(code, 'u-host', 25, 'rent');
+    assert.equal(peerRes.ok, true);
+    assert.equal(peerRes.received_coins, 25);
+
+    for (let i = 1; i <= 25; i++) {
+      await battleClient.recordBattleQuestion(code, `q-${i}`);
+    }
+    const state = await battleClient.getBattleRoomState(code);
+    const host = state.players.find(p => p.userId === 'u-host');
+    assert.equal(host.receivedCoins, 25);
+    assert.equal(host.coins, 625);
+    assert.equal(state.room.recentQuestions.length, 20);
+    assert.equal(state.room.recentQuestions[0], 'q-6');
+    assert.equal(state.room.recentQuestions.at(-1), 'q-25');
+  } finally {
+    configureBattleClientDeps(null);
+    globalThis.localStorage = prevStorage;
+  }
+});

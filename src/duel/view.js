@@ -105,13 +105,13 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
       clearTimeout(impactTimer);
       if (mode !== 'duel' && (newEvent.correct || newEvent.kind === 'shot')) {
         onSound?.(mode === 'tug' ? 'tug-pull' : 'tank-fire');
-        if (mode === 'tank' && newEvent.correct) impactTimer = setTimeout(() => onSound?.('tank-hit'), 300);
+        if (mode === 'tank' && newEvent.correct) impactTimer = setTimeout(() => onSound?.('tank-hit'), 520);
       }
       const attacker = newEvent.player === challenger?.id ? challenger : opponent;
       const type = ['energy', 'punch', 'kick'][(seq - 1) % 3];
       currentEffect = { ...newEvent, type, profile: DD2P_ATTACKS[attacker?.hero]?.[type] };
       clearTimeout(effectTimer);
-      effectTimer = setTimeout(() => { currentEffect = null; if (root.isConnected && latest) update(...latest); }, 780);
+      effectTimer = setTimeout(() => { currentEffect = null; if (root.isConnected && latest) update(...latest); }, mode === 'tank' ? 1150 : 780);
     }
     const effect = currentEffect;
     const sceneUrl = new URL(`${base}duel/dd2p/scenes/daxi-gate.webp`, document.baseURI).href;
@@ -134,11 +134,16 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
       ? `<div class="duel-arena" aria-label="大溪校門口戰鬥舞台" style="--duel-scene:url('${sceneUrl}')">${heroCard(challenger, state.health?.[0] ?? DUEL_STARTING_HEALTH, state.scores?.[0] ?? 0, 'left', effect)}<span class="duel-versus">VS</span>${heroCard(opponent, state.health?.[1] ?? DUEL_STARTING_HEALTH, state.scores?.[1] ?? 0, 'right', effect)}${effect ? `<div class="duel-effect ${effect.correct ? 'duel-effect-hit' : 'duel-effect-miss'} attack-${effect.type} from-${effect.player === challenger?.id ? 'left' : 'right'}" style="--attack-accent:${escapeHtml(effect.profile?.color || '#ffe36b')}"><span class="duel-projectile">${escapeHtml(effect.profile?.glyph || '✦')}</span><b>${escapeHtml(effect.correct ? effect.profile?.callout || '答對攻擊！' : '再試一次！')}</b>${effect.correct ? '<em>−10 HP</em>' : ''}</div>` : ''}</div>`
       : buildMiniArena(mode, state, effect, base, HEROES, sceneUrl);
 
+    const prevScroll = root.querySelector('.duel-stage')?.scrollTop || 0;
     root.innerHTML = `<div class="duel-stage"><header><div><small>DD2P · 大溪校門對決</small><h1>${DUEL_MODES[mode].title}</h1><p>${state.kind === 'formal' ? '校園對決 · 勝者獲得 30 枚金幣' : '練習對決 · 不計入金幣與排行'}</p></div>
       <button type="button" id="duel-leave" aria-label="${active ? '認輸並返回' : '返回練習區或棋盤'}">${active ? '認輸返回' : '返回'}</button></header>
       ${arena}
       <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>${waiting}${aiming}${prompt}${result ? `<div class="duel-result"><h2>${escapeHtml(result)}</h2><p>${state.kind === 'formal' && state.winner ? '勝者取得 30 枚金幣，敗者不扣金幣。' : '謝謝一起練習！'}</p><button type="button" id="duel-done" class="duel-primary">返回${state.kind === 'formal' ? '棋盤' : '練習區'}</button></div>` : ''}
     </div>`;
+    if (prevScroll > 0) {
+      const stageEl = root.querySelector('.duel-stage');
+      if (stageEl) stageEl.scrollTop = prevScroll;
+    }
 
     syncStage(mode, state);
 

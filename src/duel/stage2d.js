@@ -5,7 +5,7 @@
  */
 
 const MAX_AMBIENT = 18;
-const FLIGHT_DURATION_MS = 270;
+const FLIGHT_DURATION_MS = 560;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -42,8 +42,10 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
 
   let aimState = null;
   let activeShot = null;
+  let screenFlash = null;
   const particles = [];
   const rings = [];
+  const starbursts = [];
   const ambient = [];
 
   function ensureSize() {
@@ -177,75 +179,175 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     const lerp = fIdx - i0;
     const x = pts[i0][0] + (pts[i1][0] - pts[i0][0]) * lerp;
     const y = pts[i0][1] + (pts[i1][1] - pts[i0][1]) * lerp;
+    const pPrev = pts[Math.max(0, i0 - 1)];
+    const pNext = pts[Math.min(pts.length - 1, i1)];
+    const heading = Math.atan2(pNext[1] - pPrev[1], pNext[0] - pPrev[0]);
 
-    // Emit smoke trail while flying
-    if (progress < 0.98 && Math.random() < 0.85) {
-      particles.push({
-        x,
-        y,
-        vx: (Math.random() - 0.5) * 18,
-        vy: -15 - Math.random() * 15,
-        size: 5 + Math.random() * 5,
-        life: 0,
-        maxLife: 0.35,
-        gravity: -20,
-        color: progress > 0.6 ? 'rgba(255, 224, 150, 0.7)' : 'rgba(255, 248, 232, 0.65)',
-      });
+    // 1. Continuous fiery smoke ribbon trail along traversed arc
+    const trailStart = Math.max(0, i0 - 14);
+    if (i0 > trailStart) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let tIdx = trailStart; tIdx < i0; tIdx++) {
+        const ratio = (tIdx - trailStart + 1) / Math.max(1, i0 - trailStart);
+        ctx.strokeStyle = ratio > 0.65
+          ? `rgba(255, 226, 118, ${0.78 * ratio})`
+          : `rgba(255, 132, 48, ${0.52 * ratio})`;
+        ctx.lineWidth = 3 + ratio * 13;
+        ctx.beginPath();
+        ctx.moveTo(pts[tIdx][0], pts[tIdx][1]);
+        ctx.lineTo(pts[tIdx + 1][0], pts[tIdx + 1][1]);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
-    // Glowing cannonball
+    // 2. Emit billowing smoke puffs & glowing embers while flying
+    if (progress < 0.98) {
+      particles.push({
+        x: x - Math.cos(heading) * 10,
+        y: y - Math.sin(heading) * 10,
+        vx: -Math.cos(heading) * 28 + (Math.random() - 0.5) * 22,
+        vy: -Math.sin(heading) * 28 - 18 - Math.random() * 14,
+        size: 7 + Math.random() * 7,
+        life: 0,
+        maxLife: 0.48,
+        gravity: -22,
+        color: progress > 0.55 ? 'rgba(255, 214, 136, 0.72)' : 'rgba(255, 248, 232, 0.72)',
+      });
+      if (Math.random() < 0.9) {
+        particles.push({
+          x: x - Math.cos(heading) * 8,
+          y: y - Math.sin(heading) * 8,
+          vx: -Math.cos(heading) * (70 + Math.random() * 60) + (Math.random() - 0.5) * 45,
+          vy: -Math.sin(heading) * (70 + Math.random() * 60) + (Math.random() - 0.5) * 45,
+          size: 2.5 + Math.random() * 3.5,
+          life: 0,
+          maxLife: 0.32,
+          gravity: 120,
+          color: Math.random() > 0.4 ? '#fff6a6' : '#ff7b29',
+          streak: true,
+        });
+      }
+    }
+
+    // 3. Glowing rocket/artillery shell oriented along ballistic velocity
     ctx.save();
-    const grad = ctx.createRadialGradient(x, y, 2, x, y, 16);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.4, '#ffe16b');
-    grad.addColorStop(1, 'rgba(255, 110, 24, 0)');
-    ctx.fillStyle = grad;
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+
+    // Outer fiery plasma aura
+    const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 30);
+    aura.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
+    aura.addColorStop(0.35, 'rgba(255, 214, 72, 0.75)');
+    aura.addColorStop(0.7, 'rgba(255, 102, 28, 0.34)');
+    aura.addColorStop(1, 'rgba(255, 80, 16, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#2c364b';
-    ctx.strokeStyle = '#fff5c8';
+    // Pulsing exhaust thruster flame cone behind the shell
+    const flicker = 1 + Math.sin(now * 0.06) * 0.22;
+    ctx.fillStyle = '#ff6b24';
+    ctx.beginPath();
+    ctx.moveTo(-8, -6);
+    ctx.lineTo(-28 * flicker, 0);
+    ctx.lineTo(-8, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff5a6';
+    ctx.beginPath();
+    ctx.moveTo(-7, -3.5);
+    ctx.lineTo(-18 * flicker, 0);
+    ctx.lineTo(-7, 3.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Artillery shell casing + nose cone + yellow hazard stripe
+    ctx.fillStyle = '#2b384f';
+    ctx.strokeStyle = '#fff8d4';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+    ctx.moveTo(15, 0);
+    ctx.quadraticCurveTo(9, -7.5, -2, -7.5);
+    ctx.lineTo(-10, -6.5);
+    ctx.lineTo(-10, 6.5);
+    ctx.lineTo(-2, 7.5);
+    ctx.quadraticCurveTo(9, 7.5, 15, 0);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Yellow stripe & glossy highlight
+    ctx.fillStyle = '#ffd54a';
+    ctx.fillRect(-4, -5.5, 4.5, 11);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.ellipse(4, -2.5, 4.5, 1.8, -0.15, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     if (progress >= 1 && !activeShot.impacted) {
       activeShot.impacted = true;
       const impact = pts[pts.length - 1];
       if (activeShot.damage >= 10) {
-        rings.push({ x: impact[0], y: impact[1], r: 8, maxR: 62, life: 0, maxLife: 0.45, color: '#ffcf5c' });
-        spawnBurst(impact[0], impact[1], 24, {
-          colors: ['#fff6bf', '#ffb13b', '#ff642e', '#6f7785'],
-          speed: 210,
-          upBias: 90,
+        // Direct hit: screen flash + anime comic starburst + triple shockwaves + massive fireball & debris
+        screenFlash = { life: 0, maxLife: 0.24, color: 'rgba(255, 240, 175, 0.42)' };
+        starbursts.push({ x: impact[0], y: impact[1], r: 16, maxR: 78, spikes: 14, life: 0, maxLife: 0.46, outer: '#ff5d22', inner: '#fff7b2' });
+        rings.push({ x: impact[0], y: impact[1], r: 10, maxR: 92, life: 0, maxLife: 0.52, color: '#fff4a8' });
+        rings.push({ x: impact[0], y: impact[1], r: 6, maxR: 68, life: 0, maxLife: 0.42, color: '#ff822e' });
+        rings.push({ x: impact[0], y: impact[1], r: 4, maxR: 48, life: 0, maxLife: 0.34, color: '#ffffff' });
+        spawnBurst(impact[0], impact[1], 36, {
+          colors: ['#ffffff', '#fff29c', '#ffaa2e', '#ff5424', '#4e5868'],
+          speed: 280,
+          upBias: 125,
           sizeMin: 5,
-          sizeMax: 13,
-          life: 0.68,
+          sizeMax: 16,
+          life: 0.82,
+          gravity: 260,
         });
+        for (let s = 0; s < 16; s++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 160 + Math.random() * 210;
+          particles.push({
+            x: impact[0],
+            y: impact[1],
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 95,
+            size: 3 + Math.random() * 3,
+            life: 0,
+            maxLife: 0.52,
+            gravity: 320,
+            color: s % 2 === 0 ? '#fff7b5' : '#ff7b24',
+            streak: true,
+          });
+        }
       } else if (activeShot.damage >= 5) {
-        rings.push({ x: impact[0], y: impact[1], r: 6, maxR: 42, life: 0, maxLife: 0.38, color: '#ffe588' });
-        spawnBurst(impact[0], impact[1], 14, {
-          colors: ['#fff4ba', '#ffa73b', '#8d96a3'],
-          speed: 155,
-          upBias: 65,
+        // Graze hit: punchy comic burst + dual shockwaves + sparks
+        screenFlash = { life: 0, maxLife: 0.16, color: 'rgba(255, 232, 165, 0.24)' };
+        starbursts.push({ x: impact[0], y: impact[1], r: 12, maxR: 54, spikes: 10, life: 0, maxLife: 0.38, outer: '#ff8a2e', inner: '#fff7c4' });
+        rings.push({ x: impact[0], y: impact[1], r: 8, maxR: 64, life: 0, maxLife: 0.44, color: '#ffe588' });
+        rings.push({ x: impact[0], y: impact[1], r: 4, maxR: 40, life: 0, maxLife: 0.34, color: '#ff9638' });
+        spawnBurst(impact[0], impact[1], 22, {
+          colors: ['#fff6c2', '#ffa73b', '#ff6d2e', '#7c8796'],
+          speed: 210,
+          upBias: 95,
           sizeMin: 4,
-          sizeMax: 9,
-          life: 0.5,
+          sizeMax: 12,
+          life: 0.65,
         });
       } else {
-        rings.push({ x: impact[0], y: impact[1], r: 4, maxR: 26, life: 0, maxLife: 0.35, color: '#e5d3a3' });
-        spawnBurst(impact[0], impact[1], 12, {
-          colors: ['#ebd9ac', '#c9b17b', '#fff5dc'],
-          speed: 95,
-          upBias: 55,
+        // Miss: dirt & pebble geyser fountain + dust ring
+        rings.push({ x: impact[0], y: impact[1], r: 5, maxR: 40, life: 0, maxLife: 0.42, color: '#ead8a6' });
+        spawnBurst(impact[0], impact[1], 20, {
+          colors: ['#efe0b6', '#c9ae72', '#a8844c', '#fff6df'],
+          speed: 145,
+          upBias: 115,
           sizeMin: 5,
-          sizeMax: 10,
-          life: 0.45,
-          gravity: 160,
+          sizeMax: 12,
+          life: 0.58,
+          gravity: 240,
         });
       }
       activeShot = null;
@@ -301,7 +403,46 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       ctx.restore();
     }
 
-    // 4. Particles (dust, sparks, smoke)
+    // 3b. Anime comic explosion starbursts
+    for (let i = starbursts.length - 1; i >= 0; i--) {
+      const sb = starbursts[i];
+      sb.life += dt;
+      const t = sb.life / sb.maxLife;
+      if (t >= 1) {
+        starbursts.splice(i, 1);
+        continue;
+      }
+      const ease = 1 - Math.pow(1 - t, 3);
+      const outerR = sb.r + (sb.maxR - sb.r) * ease;
+      const innerR = outerR * 0.48;
+      ctx.save();
+      ctx.translate(sb.x, sb.y);
+      ctx.rotate(t * 0.35);
+      ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
+      const drawPoly = (rOut, rIn, fill, stroke) => {
+        ctx.beginPath();
+        for (let k = 0; k < sb.spikes * 2; k++) {
+          const rad = k % 2 === 0 ? rOut : rIn;
+          const ang = (k / (sb.spikes * 2)) * Math.PI * 2;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      };
+      drawPoly(outerR, innerR, sb.outer, '#7d1e0c');
+      drawPoly(outerR * 0.68, innerR * 0.62, sb.inner, null);
+      ctx.restore();
+    }
+
+    // 4. Particles (dust, sparks, streaks, smoke)
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life += dt;
@@ -315,15 +456,40 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       const alpha = 1 - p.life / p.maxLife;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
-      ctx.fill();
+      if (p.streak) {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.5, p.size * alpha);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     // 5. Flying cannonball
     drawShotProjectile(w, h, now);
+
+    // 6. Brief warm impact screen flash
+    if (screenFlash) {
+      screenFlash.life += dt;
+      const t = screenFlash.life / screenFlash.maxLife;
+      if (t >= 1) {
+        screenFlash = null;
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 1 - t;
+        ctx.fillStyle = screenFlash.color;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+    }
 
     frameCount += 1;
     host.dataset.frames = String(frameCount);
@@ -346,8 +512,10 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       activeMode = nextMode;
       aimState = null;
       activeShot = null;
+      screenFlash = null;
       particles.length = 0;
       rings.length = 0;
+      starbursts.length = 0;
       const { w, h } = ensureSize();
       seedAmbient(w, h);
     },
@@ -389,16 +557,37 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       const { w, h } = ensureSize();
       const muzzleX = side === 'right' ? w * 0.71 : w * 0.29;
       const muzzleY = h * 0.59;
-      rings.push({ x: muzzleX, y: muzzleY, r: 4, maxR: 28, life: 0, maxLife: 0.22, color: '#fff3a8' });
-      spawnBurst(muzzleX, muzzleY, 10, {
-        colors: ['#ffffff', '#ffe47a', '#ff9933'],
-        speed: 110,
-        upBias: 30,
-        sizeMin: 4,
-        sizeMax: 9,
-        life: 0.35,
-        gravity: 60,
+      const dir = side === 'right' ? -1 : 1;
+      const rad = (angle * Math.PI) / 180;
+      // Dramatic multi-layer muzzle blast: shockwave rings + starburst + directional fire streaks + gunsmoke
+      starbursts.push({ x: muzzleX, y: muzzleY, r: 6, maxR: 34, spikes: 8, life: 0, maxLife: 0.22, outer: '#ff8a24', inner: '#ffffff' });
+      rings.push({ x: muzzleX, y: muzzleY, r: 5, maxR: 46, life: 0, maxLife: 0.28, color: '#fff3a8' });
+      rings.push({ x: muzzleX, y: muzzleY, r: 3, maxR: 28, life: 0, maxLife: 0.2, color: '#ff8a2b' });
+      spawnBurst(muzzleX, muzzleY, 16, {
+        colors: ['#ffffff', '#ffe47a', '#ff9933', '#eef4fc'],
+        speed: 145,
+        upBias: 35,
+        sizeMin: 5,
+        sizeMax: 12,
+        life: 0.42,
+        gravity: 50,
       });
+      for (let i = 0; i < 12; i++) {
+        const spread = (Math.random() - 0.5) * 0.55;
+        const sp = 190 + Math.random() * 170;
+        particles.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: dir * Math.cos(rad + spread) * sp,
+          vy: -Math.sin(rad + spread) * sp,
+          size: 2.5 + Math.random() * 3,
+          life: 0,
+          maxLife: 0.3,
+          gravity: 160,
+          color: i % 2 === 0 ? '#ffffff' : '#ffae34',
+          streak: true,
+        });
+      }
       activeShot = {
         side,
         angle,
@@ -418,7 +607,9 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       cancelAnimationFrame(rafId);
       particles.length = 0;
       rings.length = 0;
+      starbursts.length = 0;
       ambient.length = 0;
+      screenFlash = null;
       canvas.remove();
       host.dataset.ready = '';
       host.dataset.frames = '';

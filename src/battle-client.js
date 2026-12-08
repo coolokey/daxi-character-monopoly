@@ -78,6 +78,15 @@ export function mapBattleRpcError(reason, ctx = {}) {
       return '目前無法設定或進行雙人對決攤位。';
     case 'invalid_candidates':
       return '對決攤位候選格數量不足或超出地圖範圍。';
+    case 'invalid_tile':
+      return '這個位置不是可擺設攤位的校園空地。';
+    case 'invalid_booth_type':
+      return '無效的校園攤位類型。';
+    case 'tile_reserved':
+      return '這格是對決擂台專用格，不能擺設一般攤位。';
+    case 'invalid_level_jump':
+    case 'invalid_initial_level':
+      return '攤位等級變更異常，請重新整理後再試。';
     case 'stale_turn':
       return '回合狀態已更新，已為你同步最新戰況。';
     default:
@@ -157,6 +166,7 @@ export function normalizeBattleRoomRow(row) {
     turnNumber: Number(row.turn_number) || 1,
     turnDeadline: row.turn_deadline || null,
     properties: row.properties && typeof row.properties === 'object' ? row.properties : {},
+    booths: row.booths && typeof row.booths === 'object' ? row.booths : {},
     battleLog: Array.isArray(row.battle_log) ? row.battle_log : [],
     raceState: row.race_state && typeof row.race_state === 'object' ? row.race_state : null,
     duelId: row.duel_id || null,
@@ -757,6 +767,39 @@ export async function claimBattleProperty(roomCode, roomId, { level = 0, style =
   entry.room.properties[roomId] = { owner: seat, ownerUserId: profile.userId, level, style, landmark };
   writeLocalRooms(map);
   return { ok: true, properties: entry.room.properties };
+}
+
+export async function claimBattleBooth(roomCode, tileIndex, { type, level = 1 } = {}) {
+  const code = normalizeRoomCode(roomCode);
+  const idx = Number(tileIndex);
+  const supabase = deps.getSupabaseClient();
+  if (supabase && deps.getOnlineMode() === 'supabase') {
+    const { data, error } = await supabase.rpc('claim_battle_booth', {
+      p_room_code: code,
+      p_tile_index: idx,
+      p_booth_type: type,
+      p_level: level,
+    });
+    if (error) return { ok: false, reason: error.message };
+    return data || { ok: false, reason: 'unknown' };
+  }
+
+  const map = readLocalRooms();
+  const entry = map[code];
+  const profile = deps.getProfile();
+  if (!entry || !profile) return { ok: false, reason: 'not_found' };
+  if (entry.room.status !== 'playing') return { ok: false, reason: 'room_not_playing' };
+  if (!entry.room.booths || typeof entry.room.booths !== 'object') entry.room.booths = {};
+  const seat = entry.players.find(p => p.user_id === profile.userId)?.seat_index ?? 0;
+  const key = String(idx);
+  const existing = entry.room.booths[key];
+  if (existing && existing.ownerUserId !== profile.userId) {
+    return { ok: false, reason: 'already_owned', booths: entry.room.booths };
+  }
+  entry.room.booths[key] = { owner: seat, ownerUserId: profile.userId, type, level };
+  entry.room.updated_at = new Date().toISOString();
+  writeLocalRooms(map);
+  return { ok: true, booths: entry.room.booths };
 }
 
 export async function grantBattlePeerCoins(roomCode, targetUserId, amount, reason = null) {

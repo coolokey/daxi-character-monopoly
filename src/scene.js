@@ -3,7 +3,7 @@ import {hopHeight,elasticPop,celebrationZoom} from './game-feel.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {ZONES,ZONE_MAP,ROOM_MAP,ROOMS,ROUTE,ROUTE_EDGES,JUNCTIONS,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,PARCEL_BOUNDS} from './data.js';
-import {createCharacter,animateCharacter} from './characters.js';
+import {createCharacter,animateCharacter,HEROES} from './characters.js';
 import {createCameraState,resetCamera,zoomCamera,cameraPose,bindCameraInput,routeHeading,createFollowRig,snapFollowRig,stepFollowRig} from './camera-controls.js';
 import {createRoomBuilding} from './buildings.js';
 import {addCampusScenery} from './scene-scenery.js';
@@ -12,6 +12,7 @@ import {addCampusLighting} from './scene-lighting.js';
 import {createPropertyMarkers} from './scene-property-markers.js';
 import {curvedTube,organicCrown,vessel,curvedRoof,planBody} from './model-shapes.js';
 import {createLandmarkModel,animateLandmark} from './landmarks.js';
+import {createCampusBoothModel} from './booths.js';
 import {MARBLE_BOOTH_TILES} from './marble-physics.js';
 import {CARNIVAL_BOOTH_TILES,ENABLED_CARNIVAL_GAMES} from './minigames/booth-tiles.js';
 const S=MAP_SCALE/1.8;
@@ -32,10 +33,26 @@ function sign(text,sub,color,width=24){
  const tex=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.roundRect(5,5,w-10,h-10,35);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=10;ctx.stroke();ctx.textAlign='center';ctx.fillStyle=color;ctx.font='900 64px "Microsoft JhengHei"';ctx.fillText(text,w/2,107);ctx.fillStyle='#4b6c65';ctx.font='bold 39px "Microsoft JhengHei"';ctx.fillText(sub,w/2,185);});
  const s=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,toneMapped:false}));s.scale.set(width,width/3,1);s.renderOrder=4;return s;
 }
+function ownerBadgeSign(ownerName,heroName,level,color,styleName){
+ const tex=canvasTexture((ctx,w,h)=>{
+  ctx.fillStyle='#fffef5';ctx.beginPath();ctx.roundRect(8,8,w-16,h-16,38);ctx.fill();
+  ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(14,14,w-28,68,28);ctx.fill();
+  ctx.strokeStyle=color;ctx.lineWidth=12;ctx.beginPath();ctx.roundRect(8,8,w-16,h-16,38);ctx.stroke();
+  ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.font='900 46px "Microsoft JhengHei",sans-serif';
+  ctx.fillText(`👑 ${String(ownerName||'地主').slice(0,9)}`,w/2,64);
+  ctx.fillStyle='#1b3f66';ctx.font='900 44px "Microsoft JhengHei",sans-serif';
+  const stars=level>0?'★'.repeat(level):'已購地';
+  ctx.fillText(`${heroName} · ${stars}`,w/2,146);
+  ctx.fillStyle='#725220';ctx.font='bold 32px "Microsoft JhengHei",sans-serif';
+  ctx.fillText(styleName?`${styleName}專屬基地`:'玩家專屬教室基地',w/2,206);
+ },768,248);
+ const s=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,toneMapped:false}));
+ s.scale.set(11.5,3.7,1);s.renderOrder=6;s.userData.ownerBadge=true;return s;
+}
 function tree(p,x,z,color='#5eac80',s=1){const g=new T.Group();g.position.set(x,1,z);g.scale.setScalar(s);p.add(g);obj(g,treeTrunk,'#a27a51',0,0,0,1,1,1);obj(g,treeBranch,'#a27a51',0,0,0,1,1,1);obj(g,treeCrown,color,0,5.58,0,2.45,2.20,2.1);obj(g,treeCrown,color,1.48,4.88,.50,1.65,1.72,1.62);return g;}
 function line(parent,coords,color,width=.12){const path=new T.CatmullRomCurve3(coords.map(p=>new T.Vector3(p.x,p.y||.9,p.z)),false,'catmullrom',.02);const m=new T.Mesh(new T.TubeGeometry(path,Math.max(8,coords.length*3),width,4,false),material(color));parent.add(m);return m;}
 function classroomTexture(room,zone){return canvasTexture((ctx,w,h)=>{ctx.fillStyle='#fff7df';ctx.fillRect(0,0,w,h);ctx.fillStyle=zone.color;ctx.fillRect(0,0,w,24);ctx.fillStyle=zone.dark;ctx.font='900 65px "Microsoft JhengHei"';ctx.textAlign='center';const name=room.name.replace(/（.*?）/g,'');const chars=Array.from(name);if(chars.length>9){ctx.font='900 49px "Microsoft JhengHei"';ctx.fillText(chars.slice(0,9).join(''),w/2,112);ctx.fillText(chars.slice(9,18).join(''),w/2,174);}else ctx.fillText(name,w/2,143);ctx.font='bold 32px "Microsoft JhengHei"';ctx.fillStyle='#64817a';ctx.fillText(`${room.floor}F · ${room.code}`,w/2,225);},768,256);}
-export function createScene(canvas,onSelect,settings,onScenerySelect){
+export function createScene(canvas,onSelect,settings,onScenerySelect,onBoothSelect){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setClearColor('#b4e1e7');renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene();scene.fog=new T.Fog('#c3e6df',220,640);const lighting=addCampusLighting(scene);
  const bird=new T.OrthographicCamera(-300,300,220,-220,.1,1600);bird.position.set(-220*S,410*S,420*S);const follow=new T.PerspectiveCamera(48,1,.1,1000);let camera=bird,mode='bird',active=0,currentGame=null,alignCamera=true,snapSubjectOnly=false,disposed=false,frame;
@@ -324,24 +341,86 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
  const propertyMarkers=createPropertyMarkers(world);
  const finish=sign('友善校園慶典','每位夥伴・一起完成','#93703f',32);finish.position.set(ROUTE[0].x-16,16,ROUTE[0].z+6);world.add(finish);
  const floatingSigns=[];world.traverse(o=>{if(o.isSprite)floatingSigns.push(o);});
- let tokens=[],lastHeroes='',lastCurrent=-1,propertyCelebration=null;const activeBuildingPops=new Set();
+ let tokens=[],lastHeroes='',lastCurrent=-1,propertyCelebration=null;const activeBuildingPops=new Set(),boothGroups={};
  const halo=new T.Mesh(new T.TorusGeometry(2,.11,8,40),new T.MeshBasicMaterial({color:'#fff3a3'}));halo.rotation.x=Math.PI/2;world.add(halo);
  function syncTokens(g){const key=g.players.map(p=>`${p.id}:${p.heroId}`).join(',');if(key===lastHeroes)return;for(const t of tokens)world.remove(t);tokens=g.players.map((p,i)=>{const t=createCharacter(p.heroId);const pos=ROUTE[p.position]||ROUTE[0],off=tokenOffset(i),tx=pos.x+off.x,tz=pos.z+off.z;t.position.set(tx,TOKEN_Y,tz);t.rotation.y=routeHeading(ROUTE,p.position);t.userData.motion={routeIndex:p.position,fromX:tx,fromZ:tz,toX:tx,toZ:tz,elapsed:STEP_MS,duration:STEP_MS};world.add(t);return t;});lastHeroes=key;}
  function propertyVisual(id,prop,g){
   const r=ROOM_MAP[id],group=new T.Group();group.position.set(r.parcelX,1.6,r.parcelZ);group.rotation.y=r.yaw;world.add(group);
-  const ornaments=new T.Group();ornaments.position.set(0,0,r.lotDepth/2+.45);ornaments.scale.setScalar(.45);group.add(ornaments);
-  if(prop.style==='garden'){tree(ornaments,1.6,-1,'#79b27c',.28);for(let i=0;i<prop.level+1;i++){cyl(ornaments,'#d5a273',-2+i*.75,.3,1.9,.3,.5);ball(ornaments,['#f5ad9f','#f3cc78','#a593cb'][i%3],-2+i*.75,.85,1.9,.4);}}
-  if(prop.style==='library'){obj(ornaments,propertyShelf,'#a77e54',0,0,0,1,1,1);for(let i=0;i<prop.level+2;i++)box(ornaments,['#e3a876','#7db3c8','#97ba85'][i%3],1.35,.55+i*.35,0,.25,.26,2.2);obj(ornaments,propertySeat,'#debb7b',-1.8,.15,1.6,1,1,1);}
-  if(prop.style==='studio'){box(ornaments,'#b79269',1.5,.8,-.7,.12,1.6,.2);box(ornaments,'#fff3d6',1.5,1.6,-.7,1.3,1.3,.12);obj(ornaments,treeCrown,'#f4a08f',1.5,1.6,-.55,.4,.32,.15);for(let i=0;i<prop.level;i++)obj(ornaments,propertyVase,['#bca5dc','#79bcb7','#f0bd72'][i],-1.9+i*.6,.1,1.8,1,1,1);}
+  const ownerPlayer=g.players[prop.owner],hero=HEROES.find(h=>h.id===ownerPlayer?.heroId)||HEROES[0],ownerColor=hero.color||'#ff9848';
+  const roofH=Math.max(4.8,r.lotDepth*.55+3.2);
+  // 玩家專屬彩色屋頂飾帶與四角光柱，一眼辨識地主歸屬
+  const trimMat=new T.MeshStandardMaterial({color:ownerColor,emissive:ownerColor,emissiveIntensity:.32,roughness:.35});
+  const trim=new T.Mesh(boxGeo,trimMat);trim.position.set(0,roofH+.2,0);trim.scale.set(r.lotWidth*.78,.36,r.lotDepth*.72);group.add(trim);
+  const cornerPosts=[[-1,-1],[1,-1],[-1,1],[1,1]];
+  cornerPosts.forEach(([sx,sz])=>{
+   const post=cyl(group,'#fff5d8',sx*(r.lotWidth/2-.32),1.05,sz*(r.lotDepth/2-.32),.15,2.1);
+   const orb=new T.Mesh(sphereGeo,trimMat);orb.position.set(post.position.x,2.25,post.position.z);orb.scale.setScalar(.34);group.add(orb);
+  });
+  // 等級金星漂浮冠飾（Lv.1~3）
+  const goldStarMat=new T.MeshStandardMaterial({color:'#ffe066',emissive:'#ffae19',emissiveIntensity:.45,roughness:.28});
+  const starCount=Math.max(0,Math.min(3,Number(prop.level)||0));
+  for(let i=0;i<starCount;i++){
+   const star=new T.Mesh(new T.OctahedronGeometry(.44,0),goldStarMat);
+   star.position.set((i-(starCount-1)/2)*1.15,roofH+1.25,0);
+   group.add(star);
+  }
+  // 玩家專屬飄揚主旗與頭頂銘牌（第三人稱跟隨模式也可見！）
+  const styleLabel={garden:'綠意花園',library:'溫馨書坊',studio:'創意藝廊'}[prop.style]||null;
+  const badge=ownerBadgeSign(ownerPlayer?.name||`玩家 ${prop.owner+1}`,hero.name,starCount,ownerColor,styleLabel);
+  badge.position.set(0,roofH+3.6,0);group.add(badge);
+  // 放大版主題布置＋融入地主代表色裝飾
+  const ornaments=new T.Group();ornaments.position.set(0,0,r.lotDepth/2+.65);ornaments.scale.setScalar(.72);group.add(ornaments);
+  if(prop.style==='garden'){
+   tree(ornaments,1.8,-1,'#6cb879',.36);
+   const arch=new T.Mesh(new T.TorusGeometry(1.15,.14,8,18,Math.PI),trimMat);arch.position.set(0,.2,1.65);ornaments.add(arch);
+   for(let i=0;i<prop.level+2;i++){cyl(ornaments,'#d5a273',-2.1+i*.85,.32,1.9,.32,.55);ball(ornaments,i%2===0?ownerColor:['#f5ad9f','#f3cc78','#a593cb'][i%3],-2.1+i*.85,.92,1.9,.46);}
+  }
+  if(prop.style==='library'){
+   obj(ornaments,propertyShelf,'#a77e54',0,0,0,1.15,1.15,1.15);
+   for(let i=0;i<prop.level+3;i++)box(ornaments,i===0?ownerColor:['#e3a876','#7db3c8','#97ba85'][i%3],1.45,.58+i*.38,0,.32,.3,2.35);
+   obj(ornaments,propertySeat,ownerColor,-1.9,.18,1.6,1.15,1.15,1.15);
+  }
+  if(prop.style==='studio'){
+   box(ornaments,'#b79269',1.6,.95,-.65,.15,1.9,.22);box(ornaments,'#fff3d6',1.6,1.85,-.65,1.55,1.45,.14);
+   obj(ornaments,treeCrown,ownerColor,1.6,1.85,-.48,.5,.42,.2);
+   for(let i=0;i<prop.level+1;i++)obj(ornaments,propertyVase,i===0?ownerColor:['#bca5dc','#79bcb7','#f0bd72'][i%3],-2.0+i*.7,.12,1.8,1.15,1.15,1.15);
+  }
   if(prop.landmark){const lm=createLandmarkModel(prop.landmark);lm.position.set(r.lotWidth/2-.32,.06,r.lotDepth/2+.48);const ring=new T.Mesh(landmarkRingGeo,landmarkRingMat);ring.rotation.x=Math.PI/2;ring.position.set(0,.02,0);lm.add(ring);lm.scale.setScalar(settings.reduced?.76:.08);lm.userData.popPending=!settings.reduced;group.add(lm);group.userData.landmarkMesh=lm;}
-  group.userData.signature=JSON.stringify(prop)+'|'+(g.players[prop.owner]?.heroId||'none');return group;
+  group.userData.signature=JSON.stringify(prop)+'|'+(ownerPlayer?.heroId||'none')+'|'+(ownerPlayer?.name||'');return group;
+ }
+ function boothVisual(tileKey,booth,g){
+  const idx=Number(tileKey),tile=ROUTE[idx];
+  if(!tile)return null;
+  const ownerPlayer=g.players[booth.owner],heroId=ownerPlayer?.heroId,ownerColor=HEROES.find(h=>h.id===heroId)?.color||'#ffb74d';
+  const group=createCampusBoothModel(booth.type,ownerColor,booth.level||1,ownerPlayer?.name||'');
+  const h=routeHeading(ROUTE,idx);
+  const side=idx%2===0?1:-1;
+  const ox=Math.cos(h)*4.8*side,oz=-Math.sin(h)*4.8*side;
+  group.position.set(tile.x+ox,1.6,tile.z+oz);
+  group.rotation.y=h-(Math.PI/2)*side;
+  group.userData.boothTile=idx;
+  group.userData.signature=JSON.stringify(booth)+'|'+(heroId||'none')+'|'+(ownerPlayer?.name||'');
+  world.add(group);
+  clickable.push(group);
+  return group;
+ }
+ function removeBoothGroup(key){
+  const group=boothGroups[key];
+  if(!group)return;
+  world.remove(group);
+  const ci=clickable.indexOf(group);
+  if(ci>=0)clickable.splice(ci,1);
+  delete boothGroups[key];
  }
  function update(g){currentGame=g;active=g.current;syncTokens(g);propertyMarkers.update(g);if(lastCurrent!==active){lastCurrent=active;if(g.phase!=='finished')setMode('follow',true);}
   if(g?.mode==='battle-realtime'&&g?.duelTiles)setDuelTiles(g.duelTiles);else setDuelTiles(null);
-  for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+(g.players[g.properties[id].owner]?.heroId||'none')){world.remove(group);delete decorationGroups[id];}
+  for(const[id,group]of Object.entries(decorationGroups))if(!Object.hasOwn(g.properties,id)||group.userData.signature!==JSON.stringify(g.properties[id])+'|'+(g.players[g.properties[id].owner]?.heroId||'none')+'|'+(g.players[g.properties[id].owner]?.name||'')){world.remove(group);delete decorationGroups[id];}
   for(const[id,prop]of Object.entries(g.properties))if(!decorationGroups[id])decorationGroups[id]=propertyVisual(id,prop,g);
+  const booths=g?.booths||{};
+  for(const[key,group]of Object.entries(boothGroups))if(!Object.hasOwn(booths,key)||group.userData.signature!==JSON.stringify(booths[key])+'|'+(g.players[booths[key].owner]?.heroId||'none')+'|'+(g.players[booths[key].owner]?.name||''))removeBoothGroup(key);
+  for(const[key,booth]of Object.entries(booths))if(!boothGroups[key]){const mesh=boothVisual(key,booth,g);if(mesh)boothGroups[key]=mesh;}
  }
- function setMode(next,snap=false){input?.cancel();mode=next;if(mode==='follow'&&snap)resetCamera(followState);camera=mode==='follow'?follow:bird;scene.fog=mode==='bird'?null:new T.Fog('#cdeef2',260,960);controls.enabled=mode==='bird';if(mode==='follow'){if(snap){alignCamera=true;snapSubjectOnly=false;}else{snapSubjectOnly=true;}}canvas.dataset.view=mode;world.traverse(o=>{if(o.isSprite)o.visible=mode==='bird';});canvas.dispatchEvent(new CustomEvent('viewchange',{detail:mode}));emitCamera();}
+ function setMode(next,snap=false){input?.cancel();mode=next;if(mode==='follow'&&snap)resetCamera(followState);camera=mode==='follow'?follow:bird;scene.fog=mode==='bird'?null:new T.Fog('#cdeef2',260,960);controls.enabled=mode==='bird';if(mode==='follow'){if(snap){alignCamera=true;snapSubjectOnly=false;}else{snapSubjectOnly=true;}}canvas.dataset.view=mode;world.traverse(o=>{if(o.isSprite&&!o.userData.ownerBadge)o.visible=mode==='bird';});canvas.dispatchEvent(new CustomEvent('viewchange',{detail:mode}));emitCamera();}
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,span=Math.max(170,285/aspect)*S;bird.left=-span*aspect;bird.right=span*aspect;bird.top=span;bird.bottom=-span;bird.updateProjectionMatrix();follow.aspect=aspect;follow.fov=aspect<.8?68:48;follow.updateProjectionMatrix();}
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  let last=0;const camTarget=new T.Vector3(),lookTarget=new T.Vector3();
@@ -376,10 +455,11 @@ export function createScene(canvas,onSelect,settings,onScenerySelect){
   }else{
    canvas._cameraTelemetry={mode,position:bird.position.toArray(),target:controls.target.toArray(),zoom:bird.zoom,t};
   }
- }for(const building of activeBuildingPops){const pop=building.userData.celebrationPop;pop.elapsed=Math.min(pop.duration,pop.elapsed+dt);building.scale.y=Math.max(.04,elasticPop(pop.elapsed/pop.duration));if(pop.elapsed>=pop.duration){building.scale.y=1;delete building.userData.celebrationPop;activeBuildingPops.delete(building);}}for(const group of Object.values(decorationGroups)){const pop=group.userData.celebrationPop;if(pop){pop.elapsed=Math.min(pop.duration,pop.elapsed+dt);const u=pop.elapsed/pop.duration;group.scale.setScalar(Math.max(.02,elasticPop(u)));group.position.y=pop.y-2*(1-u)*(1-u);if(u>=1){group.scale.setScalar(1);group.position.y=pop.y;delete group.userData.celebrationPop;}}const lm=group.userData.landmarkMesh;if(!lm)continue;if(lm.userData.popPending){if(settings.reduced){lm.scale.setScalar(.76);lm.userData.popPending=false;}else{const elapsed=(lm.userData.popElapsed=(lm.userData.popElapsed||0)+dt),u=Math.min(1,elapsed/420),k=1+2.70158*Math.pow(u-1,3)+1.70158*Math.pow(u-1,2);lm.scale.setScalar(u>=1?.76:Math.max(.08,.76*k));if(u>=1)lm.userData.popPending=false;}}animateLandmark(lm,t,settings.reduced);}campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);canvas._renderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};}
+ }for(const building of activeBuildingPops){const pop=building.userData.celebrationPop;pop.elapsed=Math.min(pop.duration,pop.elapsed+dt);building.scale.y=Math.max(.04,elasticPop(pop.elapsed/pop.duration));if(pop.elapsed>=pop.duration){building.scale.y=1;delete building.userData.celebrationPop;activeBuildingPops.delete(building);}}for(const group of Object.values(boothGroups)){const pop=group.userData.celebrationPop;if(pop){pop.elapsed=Math.min(pop.duration,pop.elapsed+dt);const u=pop.elapsed/pop.duration;group.scale.setScalar(Math.max(.02,elasticPop(u)));group.position.y=pop.y-2*(1-u)*(1-u);if(u>=1){group.scale.setScalar(1);group.position.y=pop.y;delete group.userData.celebrationPop;}}if(!settings.reduced&&group.userData.topper){group.userData.topper.rotation.y=t*.0012+(group.userData.boothTile||0);group.userData.topper.position.y=3.75+Math.sin(t*.0028+(group.userData.boothTile||0))*.16;}}for(const group of Object.values(decorationGroups)){const pop=group.userData.celebrationPop;if(pop){pop.elapsed=Math.min(pop.duration,pop.elapsed+dt);const u=pop.elapsed/pop.duration;group.scale.setScalar(Math.max(.02,elasticPop(u)));group.position.y=pop.y-2*(1-u)*(1-u);if(u>=1){group.scale.setScalar(1);group.position.y=pop.y;delete group.userData.celebrationPop;}}const lm=group.userData.landmarkMesh;if(!lm)continue;if(lm.userData.popPending){if(settings.reduced){lm.scale.setScalar(.76);lm.userData.popPending=false;}else{const elapsed=(lm.userData.popElapsed=(lm.userData.popElapsed||0)+dt),u=Math.min(1,elapsed/420),k=1+2.70158*Math.pow(u-1,3)+1.70158*Math.pow(u-1,2);lm.scale.setScalar(u>=1?.76:Math.max(.08,.76*k));if(u>=1)lm.userData.popPending=false;}}animateLandmark(lm,t,settings.reduced);}campusScenery.update(t,settings.reduced);campusEnv.update(t,settings.reduced);controls.update();for(const title of floatingSigns)title.visible=mode==='bird'&&bird.zoom<=3.5;renderer.render(scene,camera);canvas._renderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};}
  frame=requestAnimationFrame(draw);
  const ray=new T.Raycaster(),pointer=new T.Vector2();
- input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId)o=o.parent;if(o)onSelect(o.userData.roomId);}}});
+ input=bindCameraInput(canvas,{state:followState,isFollow:()=>mode==='follow',onChange(){emitCamera();},onSelect(x,y){const rect=canvas.getBoundingClientRect();pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(clickable,true)[0];if(hit){const attraction=hit.object.userData.sceneryInstances?.[hit.instanceId];if(attraction){onScenerySelect?.(attraction);return;}let o=hit.object;while(o&&!o.userData.roomId&&o.userData.boothTile===undefined)o=o.parent;if(o?.userData.boothTile!==undefined){onBoothSelect?.(o.userData.boothTile);return;}if(o?.userData.roomId)onSelect(o.userData.roomId);}}});
  function celebrateProperty(id){const group=decorationGroups[id];if(!group||settings.reduced)return;group.userData.celebrationPop={elapsed:0,duration:650,y:group.position.y};group.scale.setScalar(.02);group.position.y-=2;const building=roomGroups[id];if(building){building.scale.y=.04;building.userData.celebrationPop={elapsed:0,duration:650};activeBuildingPops.add(building);}propertyCelebration={elapsed:0,duration:800};}
- return {update,setMode,setRaceTile,setDuelTiles,celebrateProperty,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();propertyMarkers.dispose();campusScenery.dispose();campusEnv.dispose();lighting.dispose();duelRingGeo.dispose();duelInnerRingGeo.dispose();duelGemGeo.dispose();tankStarGeo.dispose();[duelGoldMat,duelBladeMat,duelCoralMat,tugJadeMat,tugAmberMat,tankCobaltMat,tankSkyMat,tankDarkMat].forEach(m=>m.dispose());controls.dispose();renderer.dispose();}};
+ function celebrateBooth(tileIndex){const group=boothGroups[String(tileIndex)];if(!group||settings.reduced)return;group.userData.celebrationPop={elapsed:0,duration:650,y:group.position.y};group.scale.setScalar(.02);group.position.y-=2;propertyCelebration={elapsed:0,duration:800};}
+ return {update,setMode,setRaceTile,setDuelTiles,celebrateProperty,celebrateBooth,getMode:()=>mode,findAttraction(type){const at=currentGame?ROUTE[currentGame.players[currentGame.current].position]:ROUTE[0];return campusScenery.placements.filter(p=>p.type===type).sort((a,b)=>Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z))[0];},focusAttraction(id){const p=campusScenery.placements.find(p=>p.id===id);if(p){controls.target.set(p.x,3,p.z);bird.position.set(p.x-15,23,p.z+25);bird.zoom=Math.min(50,bird.top/13);bird.updateProjectionMatrix();setMode('bird');}},focus(id){if(ROOM_MAP[id]){const r=ROOM_MAP[id];controls.target.set(r.x,0,r.z);bird.position.set(r.x-35,70,r.z+65);bird.zoom=Math.min(50,bird.top/30);bird.updateProjectionMatrix();setMode('bird');}else{const z=ZONE_MAP[id];if(z){controls.target.set(z.x,0,z.z);bird.position.set(z.x-40,100,z.z+100);bird.zoom=Math.min(50,bird.top/45);bird.updateProjectionMatrix();setMode('bird');}}},neighborhood(){const r=currentGame&&ROUTE[currentGame.players[currentGame.current].position];if(!r)return;controls.target.set(r.x,0,r.z);bird.position.set(r.x-45,65,r.z+65);bird.zoom=Math.min(50,bird.top/38);bird.updateProjectionMatrix();setMode('bird');},home(){controls.target.set(-25*S,0,10*S);bird.position.set(-220*S,410*S,420*S);bird.zoom=1;bird.updateProjectionMatrix();setMode('bird');},zoom(delta){if(mode==='bird'){bird.zoom=T.MathUtils.clamp(bird.zoom+delta,.5,50);bird.updateProjectionMatrix();}else{zoomCamera(followState,-delta*400);emitCamera();}},dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();input.dispose();propertyMarkers.dispose();campusScenery.dispose();campusEnv.dispose();lighting.dispose();duelRingGeo.dispose();duelInnerRingGeo.dispose();duelGemGeo.dispose();tankStarGeo.dispose();[duelGoldMat,duelBladeMat,duelCoralMat,tugJadeMat,tugAmberMat,tankCobaltMat,tankSkyMat,tankDarkMat].forEach(m=>m.dispose());controls.dispose();renderer.dispose();}};
 }

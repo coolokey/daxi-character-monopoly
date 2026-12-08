@@ -598,6 +598,183 @@
   .fx-float.tone-landmark{font-size:20px}
   .lm-bag-badge{font-size:8px;padding:1px 5px;top:-10px;right:2px}
 }
+/* 校園空地買地擺攤選擇卡 */
+.booth-options{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin:12px 0 14px;
+}
+.booth-card{
+  text-align:left;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:12px;
+  border-radius:16px;
+  border:2.5px solid var(--booth-color,#e09a42);
+  background:linear-gradient(155deg,#fffef9 0%,var(--booth-accent,#fff4df) 100%);
+  box-shadow:0 4px 0 #173e721a;
+  color:#1c446b;
+  cursor:pointer;
+  transition:transform .14s ease,box-shadow .14s ease;
+}
+.booth-card:hover:not(:disabled){
+  transform:translateY(-2px);
+  box-shadow:0 6px 0 #173e7226;
+}
+.booth-card:disabled{
+  opacity:.56;
+  cursor:not-allowed;
+}
+.booth-card-head{
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.booth-card-icon{
+  font-size:22px;
+  line-height:1;
+}
+.booth-card-head b{
+  flex:1;
+  font-size:14px;
+  font-weight:900;
+  color:#173d66;
+}
+.booth-card-price{
+  font-size:12px;
+  font-weight:900;
+  padding:2px 8px;
+  border-radius:999px;
+  background:#fff;
+  border:1.5px solid var(--booth-color,#e09a42);
+  color:#8f4f12;
+  white-space:nowrap;
+}
+.booth-card p{
+  margin:0;
+  font-size:12px;
+  line-height:1.5;
+  color:#3c5e7a;
+}
+.booth-card-cta{
+  margin-top:auto;
+  padding-top:4px;
+  font-size:12px;
+  font-weight:900;
+  color:var(--booth-color,#c46c1c);
+}
+@media(max-width:600px){
+  .booth-options{grid-template-columns:1fr}
+}
+/* 闖入他人地盤：過路處罰與搞笑反制面板 */
+.penalty-owner-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 12px;
+  margin:10px 0;
+  border-radius:16px;
+  background:#fff7e6;
+  border:2px solid #f2c879;
+}
+.penalty-owner-row .hero-portrait{
+  width:56px;
+  height:58px;
+  flex:none;
+}
+.penalty-owner-row strong{
+  display:block;
+  font-size:14px;
+  color:#1a436e;
+  margin-bottom:3px;
+}
+.penalty-owner-row p{
+  margin:0;
+  font-size:12.5px;
+  line-height:1.45;
+  color:#5b4218;
+  font-weight:700;
+}
+.penalty-receipt{
+  padding:11px 14px;
+  border-radius:14px;
+  background:linear-gradient(135deg,#fff0f0,#ffe1e4);
+  border:2px solid #e6606f;
+  color:#8f1b2b;
+  margin:8px 0;
+}
+.penalty-receipt.is-shielded{
+  background:linear-gradient(135deg,#e9fcff,#d8f6fb);
+  border-color:#29a8bd;
+  color:#135c6b;
+}
+.penalty-receipt b{display:block;font-size:16px}
+.penalty-receipt span{display:block;font-size:12px;margin-top:2px;font-weight:700}
+.penalty-extras{
+  padding:8px 12px;
+  border-radius:12px;
+  background:#f4fbf6;
+  border:1.5px solid #9bd7b2;
+  color:#1e623d;
+  margin:8px 0;
+  font-size:12px;
+  font-weight:700;
+}
+.penalty-extras p{margin:2px 0}
+.penalty-counter-box{
+  margin:12px 0 8px;
+  padding:12px;
+  border-radius:16px;
+  background:#f2f8ff;
+  border:2px dashed #6fa8dc;
+}
+.penalty-counter-box h4{
+  margin:0 0 5px;
+  font-size:14px;
+  color:#1a4878;
+}
+.penalty-counter-box p{
+  margin:0 0 10px;
+  font-size:12px;
+  line-height:1.5;
+  color:#3b5d80;
+}
+.rps-buttons{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.rps-btn{
+  padding:10px 6px;
+  border-radius:12px;
+  border:2px solid #e4a93b;
+  background:linear-gradient(#fff3b8,#ffd15c);
+  color:#6c3d06;
+  font-size:14px;
+  font-weight:900;
+  box-shadow:0 3px 0 #c9861e;
+  cursor:pointer;
+}
+.rps-btn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+.penalty-umbrella-btn{
+  width:100%;
+  margin-top:9px;
+  font-size:12.5px;
+}
+.penalty-outcome{
+  padding:11px 13px;
+  border-radius:14px;
+  margin:10px 0;
+  border:2px solid #88c999;
+  background:#ecfdf1;
+  color:#185c34;
+}
+.penalty-outcome.is-draw{border-color:#d8b44c;background:#fffbe8;color:#6e5010}
+.penalty-outcome.is-lose{border-color:#e87373;background:#fff2f2;color:#8e1e26}
+.penalty-outcome b{display:block;font-size:15px;margin-bottom:3px}
+.penalty-outcome p{margin:0;font-size:12.5px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){
   .lm-bag-badge,.fx-float,.fx-particle,.fx-pulse,.fx-gacha-capsule,.fx-gacha-result{animation:none!important}
 }

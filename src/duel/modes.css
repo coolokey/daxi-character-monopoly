@@ -403,7 +403,8 @@
   font-weight: 1000;
   box-shadow: 0 4px 0 #701c10, 0 8px 18px rgba(0, 0, 0, .35);
   white-space: nowrap;
-  animation: tank-impact-badge .72s ease-out both;
+  opacity: 0;
+  animation: tank-impact-badge .82s .46s ease-out both;
 }
 .tank-shot.is-miss b {
   background: linear-gradient(135deg, #5d738d, #3b4f69);
@@ -521,6 +522,28 @@
   .aim-inputs label { font-size: 12px; }
   .tank-aim-panel { padding: 10px; }
   .tank-aim-panel h2 { font-size: 17px; }
+}
+
+/* iPad 橫向／矮螢幕平板與筆電：拔河、坦克與瞄準面板完整呈現免捲動 */
+@media (max-height: 820px) {
+  .duel-mode-note { margin: 2px 0 6px; font-size: 11px; }
+  .mini-arena { height: clamp(165px, 33dvh, 275px); margin: 8px 0 6px; border-radius: 18px; }
+  .mini-hud-bar { padding: 6px 8px 0; }
+  .mini-team-hud { padding: 5px 9px; }
+  .mini-tank { width: min(162px, 60%); bottom: 3%; }
+  .tank-aim-panel { padding: 10px 14px; border-radius: 16px; }
+  .tank-aim-panel h2 { font-size: 17px; margin: 4px 0; }
+  .aim-inputs { margin: 6px 0; gap: 14px; }
+  .aim-inputs input { min-height: 32px; }
+  #tank-fire { margin-top: 4px; min-height: 44px; padding: 8px 20px; }
+}
+@media (max-height: 580px) {
+  .duel-mode-note { display: none; }
+  .mini-arena { height: clamp(118px, 30dvh, 172px); margin: 5px 0; border-width: 2px; border-radius: 14px; }
+  .mini-tank { width: min(145px, 56%); }
+  .tank-aim-panel { padding: 7px 10px; }
+  .tank-aim-panel h2 { font-size: 15px; margin: 2px 0; }
+  .aim-inputs { margin: 4px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

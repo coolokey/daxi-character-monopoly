@@ -40,14 +40,14 @@ export function createPropertyMarkers(world){
   entries.forEach(([id,prop],i)=>{
    r=ROOM_MAP[id];rot.setFromAxisAngle(axis,r.yaw);
    color.set(HEROES.find(h=>h.id===game.players[prop.owner].heroId)?.color||HEROES[0].color);
-   put(fill,i,0,1.46,0,r.lotWidth-.36,.045,r.lotDepth-.36,true);
+   put(fill,i,0,1.48,0,r.lotWidth-.24,.06,r.lotDepth-.24,true);
    for(const side of [-1,1]){
-    put(border,i*4+(side===-1?0:1),side*r.lotWidth/2,1.68,0,.36,.24,r.lotDepth,true);
-    put(border,i*4+(side===-1?2:3),0,1.68,side*r.lotDepth/2,r.lotWidth,.24,.36,true);
+    put(border,i*4+(side===-1?0:1),side*r.lotWidth/2,1.76,0,.52,.38,r.lotDepth,true);
+    put(border,i*4+(side===-1?2:3),0,1.76,side*r.lotDepth/2,r.lotWidth,.38,.52,true);
    }
    const fx=r.lotWidth/2-.48,fz=r.lotDepth/2-.48;
-   put(poles,i,fx,3.76,fz,.16,4.2,.16,false);
-   put(flags,i,fx,5.52,fz,1,1,1,true);
+   put(poles,i,fx,4.4,fz,.22,5.6,.22,false);
+   put(flags,i,fx,6.6,fz,1.35,1.35,1.35,true);
   });
   for(const mesh of [fill,border,poles,flags]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();}
  }

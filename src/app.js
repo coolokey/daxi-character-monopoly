@@ -16,7 +16,7 @@ import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,consumePendingPeerCoins,buyLandmarkGacha,applyLandmarkCard,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,createPracticeGame,createBattleGame,computeBattleScores,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,consumePendingPeerCoins,buyLandmarkGacha,applyLandmarkCard,CAMPUS_BOOTHS,CAMPUS_BOOTH_MAP,isOpenBoothPlot,getBoothFee,getBoothOwnerBonus,getBoothUpgradeCost,canBuyBooth,buyBooth,canUpgradeBooth,upgradeBooth,resolveTerritoryAppeal,counterPenaltyWithUmbrella,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
 import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
@@ -41,7 +41,7 @@ import {SCHOOL_STANDARD_QUESTIONS} from './room-questions.js';
 import {migrateV2,migrateV3} from './save-migration.js';
 import {MIN_READ_MS,getTaipeiDateKey} from './online-logic.js';
 import {initOnline,getOnlineMode,getProfile,isGoogleAuthEnabled,signInWithGoogle,signInWithClassPin,signOut,getTodayBlitz,submitDailyBlitz,recordBoardActivity,fetchLeaderboards,saveCloudGame,loadCloudGame} from './online-client.js';
-import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,configureBattleDuelTiles,syncMyBattlePlayer,claimBattleProperty,grantBattlePeerCoins,recordBattleQuestion,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
+import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leaveBattleRoom,startBattleRoom,configureBattleDuelTiles,syncMyBattlePlayer,claimBattleProperty,claimBattleBooth,grantBattlePeerCoins,recordBattleQuestion,advanceBattleTurn,finishBattleRoom,subscribeBattleRoom,normalizeRoomCode,toBattleGamePlayers,mapBattleRpcError,startBattleRace,getBattleRaceQuestion,answerBattleRace} from './battle-client.js';
 
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
@@ -263,6 +263,18 @@ function applyRemoteBattleProperties(remoteProps){
  }
  game.properties=next;
 }
+function applyRemoteBattleBooths(remoteBooths){
+ if(!game||!remoteBooths||typeof remoteBooths!=='object')return;
+ const next={};
+ for(const [key,raw]of Object.entries(remoteBooths)){
+  const idx=Number(key);
+  if(String(idx)!==key||!Number.isInteger(idx)||idx<=0||idx>=ROUTE.length-1||!raw||!Object.hasOwn(CAMPUS_BOOTH_MAP,raw.type))continue;
+  let ownerIdx=game.players.findIndex(pl=>(raw.ownerUserId&&pl.userId===raw.ownerUserId)||pl.id===raw.owner);
+  if(ownerIdx<0)ownerIdx=Math.max(0,Math.min(Number(raw.owner)||0,game.players.length-1));
+  next[key]={owner:ownerIdx,type:raw.type,level:Math.max(1,Math.min(3,Number(raw.level)||1))};
+ }
+ game.booths=next;
+}
 function flushPendingPeerCoins(){
  if(!isBattleMode()||!game?.roomCode)return Promise.resolve();
  const pending=consumePendingPeerCoins(game);
@@ -452,7 +464,7 @@ modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=mo
 async function initializeScene(){
  try{
   const {createScene}=await import('./scene.js');
-  scene=createScene($('board'),showLand,settings,showAttraction);
+  scene=createScene($('board'),showLand,settings,showAttraction,showBoothModal);
   render();
   if(game)scene.setMode('follow',true);
  }catch(error){
@@ -496,7 +508,16 @@ function render(){
  $('roll-label').textContent=raceAway?'返回障礙賽':!game?'開始冒險':!canAct?'等待對手':game.phase==='end'&&game.mode==='battle-realtime'?'再擲一輪':({roll:'擲骰出發',moving:'正在走格',branch:'選擇分岔路線',event:'繼續事件',room:'挑戰生活情境',end:'換下一位',finished:'查看旅程回顧'}[game.phase]);
  $('roll-hint').textContent=raceAway?'全員競速中・先完成跑道再擲骰':!game?'練習 / 多人對戰 / 同機共玩':!canAct?`輪到 ${p.name}（${heroFor(view.current).name}）`:({roll:`輪到 ${heroFor(view.current).name}`,moving:`還有 ${game.remaining} 格`,branch:`剩餘 ${game.remaining} 格・請選方向`,event:game.mode==='battle-realtime'?'先完成這格互動，再繼續擲骰':'完成互動，再交棒給夥伴',room:game.mode==='battle-realtime'?'答題後可購地，再繼續擲骰':'答對後，可以購買這一格',end:game.mode==='battle-realtime'?'可先購地或直接繼續擲骰':'可先購地或布置，再換人',finished:'對戰已結算'}[game.phase]);
  $('roll-btn').disabled=animating||game?.phase==='moving'&&!raceAway||!canAct;$('roll-btn').setAttribute('aria-label',$('roll-label').textContent);
- const canBuild=canAct&&game?.phase==='end'&&room&&(canBuy(game,room.id)||game.properties[room.id]?.owner===game.current);$('build-btn').hidden=!canBuild;$('build-btn').disabled=false;$('build-btn').textContent=canBuild?(game.properties[room.id]?'布置我的教室土地':`${room.price} 金幣 · 購買這格土地`):'';
+ const canBuildRoom=canAct&&game?.phase==='end'&&room&&(canBuy(game,room.id)||game.properties[room.id]?.owner===game.current);
+ const curBooth=game?.booths?.[String(p.position)]||null;
+ const canBuildBoothHere=canAct&&game?.phase==='end'&&!room&&(canBuyBooth(game,p.position)||canUpgradeBooth(game,p.position));
+ const canBuild=Boolean(canBuildRoom||canBuildBoothHere);
+ $('build-btn').hidden=!canBuild;$('build-btn').disabled=false;
+ $('build-btn').textContent=canBuildRoom
+  ?(game.properties[room.id]?'布置我的教室土地':`${room.price} 金幣 · 購買這格土地`)
+  :canBuildBoothHere
+   ?(curBooth?`🏪 升級我的攤位（Lv.${curBooth.level+1}）`:'🏪 買下空地擺攤')
+   :'';
  const built=Object.keys(view.properties).length;$('shared-count').textContent=`${built}／95`;$('shared-meter').style.width=`${built/95*100}%`;
  $('recent-log').innerHTML=game?.history.length?game.history.slice(-3).reverse().map(h=>`<p>${esc(h.text)}</p>`).join(''):'<p>選一顆或兩顆骰子，開始一場有笑有暖的校園旅程。</p><p>經過每棟校舍，最後完整繞行操場。</p>';
  const barPlayers=view.players.map((player,i)=>({player,i})).slice(0,6);
@@ -813,6 +834,30 @@ async function continueMove(token){
    if(prop?.landmark==='vine-arch'){notify('🌿 穿過藤中寶花拱門，獲得 ＋10 友善金幣！');spawnFloatText('🌿 花拱門 ＋10 🪙',{tone:'gold',y:54,reduced:settings.reduced});if(isVisitor)void recordBoardActivityRanked({helperDelta:1});}
    if(isVisitor&&prop.landmark==='wood-pavilion'&&prop.level>=3){notify('🪵 滿級木藝涼亭歇腳問候，雙方各獲 ＋10 歇腳金幣！');spawnFloatText('🪵 涼亭問候 ＋10 🪙',{tone:'gold',y:58,reduced:settings.reduced});void recordBoardActivityRanked({helperDelta:1});}
   }
+  if(game.phase!=='moving'&&game.lastBoothVisit){
+   const visit=game.lastBoothVisit;game.lastBoothVisit=null;
+   const spec=CAMPUS_BOOTH_MAP[visit.type];
+   if(spec){
+    if(visit.isOwner){
+     play('correct',settings);say('good');
+     notify(`${spec.icon} 巡視自己的${spec.name}（Lv.${visit.level}），收穫 ＋${visit.bonus} 營業紅利！`);
+     spawnFloatText(`${spec.icon} 營業紅利 ＋${visit.bonus} 🪙`,{tone:'gold',reduced:settings.reduced});
+    }else{
+     play(visit.shielded?'upgrade':'card',settings);
+     const ownerName=game.players[visit.owner]?.name||'夥伴';
+     if(visit.shielded){
+      notify(`☂️ 泡泡晴天傘生效！光顧 ${ownerName} 的${spec.name}免付費並獲 ＋15 禮貌紅利；${visit.extraText}`);
+      spawnFloatText('☂️ 護盾免付 ＋15 🪙',{tone:'shield',reduced:settings.reduced});
+      pulseScreen('shield',{reduced:settings.reduced});
+     }else{
+      notify(`${spec.icon} 光顧 ${ownerName} 的${spec.name}（－${visit.feePaid} 🪙）！${visit.extraText}`);
+      spawnFloatText(`${spec.icon} －${visit.feePaid} 🪙`,{tone:'gold',y:42,reduced:settings.reduced});
+     }
+     if(visit.extraText)spawnFloatText(visit.extraText,{tone:'landmark',y:56,reduced:settings.reduced});
+     if(visit.type==='book-swap')void recordBoardActivityRanked({helperDelta:1});
+    }
+   }
+  }
  }
  if(token!==runId){animating=false;return;}
  const race=cachedBattleRoom?.raceState;
@@ -829,8 +874,89 @@ async function continueMove(token){
   animating=false;render();
   if(!modal.open)presentEvent();
  }else{
-  animating=false;render();notify('這回合完成了，可以查看土地布置，或換下一位。');
+  const penaltyVisit=game?.lastPenaltyVisit||null;
+  if(game)game.lastPenaltyVisit=null;
+  animating=false;render();
+  if(penaltyVisit&&!modal.open){
+   presentTerritoryPenaltyModal(penaltyVisit);
+  }else{
+   notify('這回合完成了，可以查看土地布置，或換下一位。');
+  }
  }
+}
+function presentTerritoryPenaltyModal(visit){
+ if(!game||!visit)return;
+ const p=game.players[game.current],ownerPlayer=game.players[visit.owner],ownerHero=heroFor(visit.owner);
+ const moveLabel={rock:'✊ 石頭',paper:'🖐️ 布',scissors:'✌️ 剪刀'};
+ const hasUmbrella=Boolean(visit.canAppeal&&p.items?.includes('umbrella'));
+ const tauntLines=[
+  '嘿嘿～歡迎光臨我的專屬地盤！請依校規支付過路支持費！',
+  '哈哈被我抓到了吧！這裡已經蓋上我的招牌囉，歡迎支持一下！',
+  '哇～貴客臨門！既然踩進我的基地，就大方贊助一下校園建設吧！',
+ ];
+ const taunt=tauntLines[(visit.tileIndex+game.turn)%tauntLines.length];
+ if(!visit.shielded&&visit.feePaid>0){
+  play('retry',settings);
+  pulseScreen('warn',{reduced:settings.reduced});
+ }
+ const drawModal=(outcomeHtml='')=>{
+  const canStillAct=Boolean(visit.canAppeal&&!visit.appealed);
+  const canUmbrella=Boolean(canStillAct&&game.players[game.current]?.items?.includes('umbrella'));
+  const badgeText=visit.kind==='booth'?`校慶攤位 Lv.${visit.level}`:`專屬教室基地 Lv.${visit.level}`;
+  const feeCard=visit.shielded
+   ?`<div class="penalty-receipt is-shielded"><b>☂️ 泡泡晴天傘護盾生效！</b><span>過路費全免，額外獲贈 ＋15 禮貌紅利！</span></div>`
+   :`<div class="penalty-receipt"><b>💸 已支付過路費 －${visit.feePaid} 金幣</b><span>由地主 ${esc(ownerPlayer?.name||'夥伴')} 收下這筆收益</span></div>`;
+  const extraHtml=visit.extraLines?.length?`<div class="penalty-extras">${visit.extraLines.map(line=>`<p>${esc(line)}</p>`).join('')}</div>`:'';
+  const counterHtml=canStillAct?`
+   <div class="penalty-counter-box">
+    <h4>🎲 不甘心被罰？發動搞笑反制！</h4>
+    <p>跟地主玩一場「禮貌猜拳求情」：<b>贏了退半價再賺 ＋10 🪙</b>、平手退 5 🪙、<b>輸了加碼賠罪 －15 🪙 給地主！</b></p>
+    <div class="rps-buttons">
+     <button type="button" class="rps-btn" data-rps="rock">✊ 出石頭</button>
+     <button type="button" class="rps-btn" data-rps="paper">🖐️ 出布</button>
+     <button type="button" class="rps-btn" data-rps="scissors">✌️ 出剪刀</button>
+    </div>
+    ${canUmbrella?`<button type="button" id="penalty-umbrella-btn" class="secondary penalty-umbrella-btn">☂️ 緊急掏出背包「泡泡晴天傘」反制（全額退回 ${visit.feePaid} 🪙 ＋ 15 禮貌紅利）</button>`:''}
+   </div>`:'';
+  panel(visit.shielded?`☂️ 護盾擋下 ${esc(visit.title)} 過路費！`:`🚨 闖入 ${esc(ownerPlayer?.name||'夥伴')} 的地盤！`,
+   `<span class="intro-badge">${esc(visit.title)} · ${badgeText}</span>
+    <div class="penalty-owner-row">${portrait(visit.owner)}<div><strong>${esc(ownerPlayer?.name||'夥伴')}（${esc(ownerHero.name)}）</strong><p>「${esc(taunt)}」</p></div></div>
+    ${feeCard}${extraHtml}${outcomeHtml}${counterHtml}
+    <div class="button-row"><button type="button" id="penalty-close-btn" class="primary">${canStillAct?'💸 乖乖認帳，回到棋盤':'回到棋盤'}</button></div>`,
+   {eyebrow:visit.shielded?'TERRITORY SHIELD COUNTER':'TERRITORY PENALTY · COUNTER CHALLENGE',boardPeek:true});
+  document.querySelectorAll('[data-rps]').forEach(btn=>btn.onclick=()=>{
+   try{
+    const res=resolveTerritoryAppeal(game,visit,btn.dataset.rps);
+    save();render();
+    let msgHtml='';
+    if(res.outcome==='win'){
+     play('correct',settings);say('good');spawnConfetti({reduced:settings.reduced});
+     spawnFloatText(`🎉 求情成功 ＋${res.refund+res.bonus} 🪙`,{tone:'gold',reduced:settings.reduced});
+     msgHtml=`<div class="penalty-outcome is-win"><b>🎉 猜拳求情大成功！</b><p>你出 ${moveLabel[res.playerMove]} vs 地主出 ${moveLabel[res.ownerMove]}！地主被你的誠意逗笑，退回 <b>＋${res.refund} 金幣</b> 還送上 <b>＋${res.bonus} 友善紅利</b>！</p></div>`;
+    }else if(res.outcome==='draw'){
+     play('click',settings);
+     spawnFloatText(`🤝 平手退 ＋${res.refund} 🪙`,{tone:'gold',reduced:settings.reduced});
+     msgHtml=`<div class="penalty-outcome is-draw"><b>🤝 猜拳打成平手！</b><p>雙方都出 ${moveLabel[res.playerMove]}，擊掌言和退回 <b>＋${res.refund} 金幣</b>！</p></div>`;
+    }else{
+     play('retry',settings);say('oops');pulseScreen('warn',{reduced:settings.reduced});
+     spawnFloatText(`😅 求情失敗 －${res.extraPaid} 🪙`,{tone:'warn',reduced:settings.reduced});
+     msgHtml=`<div class="penalty-outcome is-lose"><b>😅 求情太緊張出錯拳啦！</b><p>你出 ${moveLabel[res.playerMove]} vs 地主出 ${moveLabel[res.ownerMove]}！只好加碼賠罪 <b>－${res.extraPaid} 金幣</b> 給 ${esc(ownerPlayer?.name||'地主')}！</p></div>`;
+    }
+    drawModal(msgHtml);
+   }catch(err){notify(err.message);}
+  });
+  if($('penalty-umbrella-btn'))$('penalty-umbrella-btn').onclick=()=>{
+   try{
+    const res=counterPenaltyWithUmbrella(game,visit);
+    save();render();play('upgrade',settings);say('special');
+    spawnConfetti({reduced:settings.reduced});pulseScreen('shield',{reduced:settings.reduced});
+    spawnFloatText(`☂️ 退回 ＋${res.refunded+res.bonus} 🪙`,{tone:'shield',reduced:settings.reduced});
+    drawModal(`<div class="penalty-outcome is-win"><b>☂️ 泡泡晴天傘緊急反制成功！</b><p>全額退回過路費 <b>＋${res.refunded} 金幣</b>，再獲 <b>＋${res.bonus} 禮貌紅利</b>！</p></div>`);
+   }catch(err){notify(err.message);}
+  };
+  $('penalty-close-btn').onclick=()=>modal.close();
+ };
+ drawModal();
 }
 function presentBranchChoice(){
  if(!game||game.phase!=='branch')return;
@@ -924,14 +1050,19 @@ function presentEvent(){
   renderAssist();
   $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 金幣 ＋${expected.total}${expected.starDome?`（含 🔭 ＋${expected.starDome}）`:''}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
   if(!repeat){spawnParticles(12,{x:50,y:40,reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});}
-  $('collect-reward').textContent=room?'答對了，前往購地與布置':'收下鼓勵，繼續旅程';
+  const canOpenPlotAfter=!room&&isOpenBoothPlot(tile,game)&&!(game.booths&&Object.hasOwn(game.booths,String(tile.index)));
+  $('collect-reward').textContent=room?'答對了，前往購地與布置':canOpenPlotAfter?'收下鼓勵，選擇空地擺攤 🏪':'收下鼓勵，繼續旅程';
   $('collect-reward').onclick=()=>{
    const pBefore=game.players[game.current],prevLm=pBefore.landmarkCards.length,prevDome=pBefore.starDomeBonusEarned;
    log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);save();render();
    if(!repeat){spawnFloatText(`＋${expected.total} 🪙`,{tone:'gold',reduced:settings.reduced});void recordBoardActivityRanked({pointsDelta:20,solvedQuestionId:event.id,firstTryCorrect:!hadWrong,unlockedLandmarks:pBefore.unlockedLandmarks});}
    if(pBefore.landmarkCards.length>prevLm){const lm=LANDMARK_MAP[pBefore.landmarkCards.at(-1)];notify(`🏆 行動星里程碑達成！獲贈 ${lm.icon} ${lm.cardName}（${lm.name}）！`);spawnFloatText(`🏆 ${lm.icon} ${lm.cardName}！`,{tone:'landmark',y:35,reduced:settings.reduced});spawnParticles(16,{reduced:settings.reduced});}
    else if(pBefore.starDomeBonusEarned>prevDome){notify('🔭 星光觀測儀閃耀！額外獲得 ＋10 探索金幣。');}
-   lockedModal=false;modal.close();if(game.phase==='event')presentEvent();else if(room)showLand(room.id);else notify('謝謝你的行動！準備好就換下一位。');
+   lockedModal=false;modal.close();
+   if(game.phase==='event')presentEvent();
+   else if(room)showLand(room.id);
+   else if(canOpenPlotAfter&&canBuyBooth(game,tile.index))showBoothModal(tile.index);
+   else notify('謝謝你的行動！準備好就換下一位。');
   };
   requestAnimationFrame(()=>modal.scrollTo({top:modal.scrollHeight,behavior:settings.reduced?'auto':'smooth'}));
  };
@@ -1104,6 +1235,13 @@ function renderMinimap(g){
     marker.setAttribute('cx',tile.x);marker.setAttribute('cy',tile.z);marker.setAttribute('r','7');marker.setAttribute('fill','#b378e8');marker.setAttribute('stroke','#fff7c0');marker.setAttribute('stroke-width','2.5');svg.append(marker);
    }
   }
+  if(g.booths&&svg){
+   for(const [key,booth]of Object.entries(g.booths)){
+    const tile=ROUTE[Number(key)],spec=CAMPUS_BOOTH_MAP[booth.type];if(!tile||!spec)continue;
+    const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x',tile.x-5.5);rect.setAttribute('y',tile.z-5.5);rect.setAttribute('width','11');rect.setAttribute('height','11');rect.setAttribute('rx','2.5');rect.setAttribute('fill',spec.color);rect.setAttribute('stroke','#fffdf2');rect.setAttribute('stroke-width','2');svg.append(rect);
+   }
+  }
  }
 }
 async function mutateBattlePropertyWithSync(roomId,applyLocalFn,btn=null){
@@ -1141,6 +1279,103 @@ async function mutateBattlePropertyWithSync(roomId,applyLocalFn,btn=null){
  }finally{
   if(btn&&btn.isConnected)btn.disabled=false;
  }
+}
+async function mutateBattleBoothWithSync(tileIndex,applyLocalFn,btn=null){
+ if(btn)btn.disabled=true;
+ const curIdx=game.current;
+ const snapPlayer=structuredClone(game.players[curIdx]);
+ const snapBooths=structuredClone(game.booths||{});
+ const snapHistoryLen=game.history.length;
+ try{
+  const result=applyLocalFn();
+  if(isBattleMode()&&game.roomCode){
+   const booth=game.booths?.[String(tileIndex)];
+   let claim;
+   try{
+    claim=await claimBattleBooth(game.roomCode,tileIndex,{type:booth?.type,level:booth?.level||1});
+   }catch(err){
+    claim={ok:false,reason:err?.message||'network_error'};
+   }
+   if(!claim?.ok){
+    game.players[curIdx]=snapPlayer;
+    game.booths=snapBooths;
+    game.history.length=snapHistoryLen;
+    if(claim?.booths)applyRemoteBattleBooths(claim.booths);
+    render();
+    notify(claim?.reason==='already_owned'
+     ?'⚠️ 慢了一步！這塊空地剛被同學搶先擺攤囉！'
+     :`⚠️ 無法同步攤位變更：${mapBattleRpcError(claim?.reason)}`);
+    return {ok:false,claim};
+   }
+   if(claim.booths)applyRemoteBattleBooths(claim.booths);
+  }
+  return {ok:true,result};
+ }finally{
+  if(btn&&btn.isConnected)btn.disabled=false;
+ }
+}
+function showBoothModal(tileIndex){
+ const tile=ROUTE[tileIndex];
+ if(!game||!tile||animating)return;
+ const p=game.players[game.current],zone=ZONE_MAP[tile.zone],booth=game.booths?.[String(tileIndex)]||null;
+ if(booth){
+  const spec=CAMPUS_BOOTH_MAP[booth.type],owner=game.players[booth.owner],ownerHero=heroFor(booth.owner);
+  const isOwner=booth.owner===game.current,upCost=getBoothUpgradeCost(booth),canUp=canUpgradeBooth(game,tileIndex);
+  panel(`${spec.icon} ${esc(spec.name)} <small class="land-floor">Lv.${booth.level}</small>`,
+   `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex} 格校慶攤位</span>
+    <div class="land-deed" style="--land-color:${spec.color}">
+     <span>校園園遊會・特色攤位</span><b>${spec.icon} ${esc(spec.name)}</b>
+     <div><span>攤主</span><strong>${esc(owner?.name||'夥伴')}・${esc(ownerHero.name)}</strong></div>
+     <div><span>攤位等級</span><strong>Lv.${booth.level}／3</strong></div>
+     <div><span>訪客支持費</span><strong>${getBoothFee(booth)} 金幣</strong></div>
+     <div><span>攤主巡攤紅利</span><strong>＋${getBoothOwnerBonus(booth)} 金幣</strong></div>
+    </div>
+    <p class="story">${esc(spec.summary)}</p>
+    ${isOwner&&booth.level<3?`<button id="upgrade-booth-btn" class="primary" ${canUp?'':'disabled'}>✨ 花費 ${upCost} 金幣升級至 Lv.${booth.level+1}</button>`:''}
+    ${isOwner&&booth.level>=3?'<p class="shield-note">🏆 這個攤位已經升到最高級 Lv.3 囉！</p>':''}
+    <div class="button-row"><button id="booth-done" class="secondary">回到棋盤</button></div>`,
+   {eyebrow:'CAMPUS FAIR BOOTH · INTERACT & UPGRADE'});
+  if($('upgrade-booth-btn'))$('upgrade-booth-btn').onclick=async()=>{
+   try{
+    const sync=await mutateBattleBoothWithSync(tileIndex,()=>upgradeBooth(game,tileIndex),$('upgrade-booth-btn'));
+    if(!sync.ok){showBoothModal(tileIndex);return;}
+    save();render();scene?.celebrateBooth(tileIndex);play('upgrade',settings);say('special');
+    spawnConfetti({reduced:settings.reduced});
+    spawnFloatText(`${spec.icon} 升至 Lv.${sync.result.level}！`,{tone:'gold',reduced:settings.reduced});
+    showBoothModal(tileIndex);
+   }catch(err){notify(err.message);}
+  };
+  $('booth-done').onclick=()=>modal.close();
+  return;
+ }
+ if(!isOpenBoothPlot(tile,game)){notify('這格無法擺設一般校園攤位。');return;}
+ const standingHere=game.phase==='end'&&p.position===tileIndex;
+ panel('🏪 買下空地・擺設校慶攤位',
+  `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex} 格空地・目前金幣 ${p.coins}</span>
+   <p class="story">這是一塊熱鬧的校園空地！選擇一種你最喜歡的校慶品德攤位擺上去，其他同學經過就會光顧互動，讓你獲得金幣與人氣回饋！</p>
+   <div class="booth-options">${CAMPUS_BOOTHS.map(b=>{
+    const affordable=standingHere&&p.coins>=b.price;
+    return `<button type="button" class="booth-card" data-buy-booth="${b.id}" style="--booth-color:${b.color};--booth-accent:${b.accent}" ${affordable?'':'disabled'}>
+     <div class="booth-card-head"><span class="booth-card-icon">${b.icon}</span><b>${esc(b.name)}</b><strong class="booth-card-price">${b.price} 🪙</strong></div>
+     <p>${esc(b.summary)}</p>
+     <span class="booth-card-cta">${affordable?'點此買地擺攤 →':standingHere?'金幣不足':'需停在此格才能擺攤'}</span>
+    </button>`;
+   }).join('')}</div>
+   <div class="button-row"><button id="booth-skip" class="secondary">這次先不擺攤</button></div>`,
+  {eyebrow:'OPEN CAMPUS PLOT · CHOOSE YOUR BOOTH',boardPeek:true});
+ document.querySelectorAll('[data-buy-booth]').forEach(btn=>btn.onclick=async()=>{
+  const type=btn.dataset.buyBooth,spec=CAMPUS_BOOTH_MAP[type];
+  try{
+   const sync=await mutateBattleBoothWithSync(tileIndex,()=>buyBooth(game,tileIndex,type),btn);
+   if(!sync.ok){showBoothModal(tileIndex);return;}
+   save();render();scene?.celebrateBooth(tileIndex);play('purchase',settings);say('special');
+   spawnConfetti({reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});
+   spawnFloatText(`🏪 ${spec.icon} ${spec.shortName}開張！`,{tone:'gold',reduced:settings.reduced});
+   notify(`🏪 成功在${zone.name}買地擺設 ${spec.icon} ${spec.name}！`);
+   modal.close();
+  }catch(err){notify(err.message);}
+ });
+ $('booth-skip').onclick=()=>modal.close();
 }
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
@@ -1640,6 +1875,7 @@ async function finalizeAndShowBattleResults(latestState=null){
  if(snapshot?.room){
   cachedBattleRoom=snapshot.room;
   applyRemoteBattleProperties(snapshot.room.properties);
+  applyRemoteBattleBooths(snapshot.room.booths);
   mergeSharedRecentQuestions(game,snapshot.room.recentQuestions);
  }
  if(snapshot?.players){
@@ -1669,6 +1905,7 @@ function enterActiveBattle(state){
  game.turn=room.turnNumber||1;
  if(engineMode==='battle-turn')game.current=Math.max(0,Math.min(room.currentTurnIndex||0,game.players.length-1));
  applyRemoteBattleProperties(room.properties);
+ applyRemoteBattleBooths(room.booths);
  mergeSharedRecentQuestions(game,room.recentQuestions);
  fullscreen();startMusic(settings);runId++;modal.close();render();scene?.setMode('follow',true);say('turn');
  scene?.setDuelTiles?.(game.duelTiles);
@@ -1683,6 +1920,7 @@ function enterActiveBattle(state){
    cachedBattleRoom=nextRoom;
    if(game.mode==='battle-realtime'){game.endsAt=nextRoom.endsAt;if(nextRoom.duelTiles){game.duelTiles=nextRoom.duelTiles;scene?.setDuelTiles?.(game.duelTiles);}}
    applyRemoteBattleProperties(nextRoom.properties);
+   applyRemoteBattleBooths(nextRoom.booths);
    mergeSharedRecentQuestions(game,nextRoom.recentQuestions);
    handleRaceState(nextRoom);
    checkRoomDuel(nextRoom);
@@ -1699,6 +1937,7 @@ function enterActiveBattle(state){
    cachedBattleRoom=st.room;
    if(game.mode==='battle-realtime'){game.endsAt=st.room.endsAt;if(st.room.duelTiles){game.duelTiles=st.room.duelTiles;scene?.setDuelTiles?.(game.duelTiles);}}
    applyRemoteBattleProperties(st.room.properties);
+   applyRemoteBattleBooths(st.room.booths);
    mergeSharedRecentQuestions(game,st.room.recentQuestions);
    applyRemoteBattlePlayers(st.players,engineMode,myIdx);
    handleRaceState(st.room,st.players);
@@ -1783,7 +2022,7 @@ function showBattleResultsModal(){
  $('battle-back-home').onclick=()=>{stopBattleSession();game=null;render();setup();};
 }
 
-$('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(game&&!animating)showLand(ROUTE[game.players[game.current].position].roomId);};
+$('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(!game||animating)return;const pos=game.players[game.current].position,rid=ROUTE[pos]?.roomId;if(rid)showLand(rid);else showBoothModal(pos);};
 $('rescue-btn').onclick=rescueGame;
 $('account-btn').onclick=()=>showAccountModal('pin');
 $('blitz-btn').onclick=()=>showDailyBlitzModal();

@@ -8,8 +8,9 @@
 
 /* DD2P 校門口戰鬥舞台：原角色待機／攻擊姿勢與三種招式。 */
 .duel-empty-label{margin:auto;text-align:center;font-size:64px;font-weight:900;color:#fff;line-height:1.2;text-shadow:0 3px 10px #092040}.duel-empty-label small{display:block;font-size:14px;line-height:1.6}
-.duel-overlay{background:#071528e8;padding:10px}
-.duel-stage{width:min(1160px,100%);max-height:calc(100dvh - 20px);padding:14px clamp(12px,2vw,24px) 20px;background:linear-gradient(160deg,#173b62,#0a2347);border-color:#ffe2a4}
+.duel-overlay{background:#071528e8;padding:10px;overscroll-behavior:contain}
+.duel-stage{width:min(1160px,100%);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:14px clamp(12px,2vw,24px) 20px;background:linear-gradient(160deg,#173b62,#0a2347);border-color:#ffe2a4}
+.duel-stage>*{flex:0 0 auto}
 .duel-stage header{align-items:center}
 .duel-stage header h1{font-size:clamp(24px,3vw,36px)}
 .duel-arena{position:relative;display:grid;grid-template-columns:1fr 70px 1fr;align-items:stretch;gap:0;height:clamp(240px,43vh,440px);margin:12px 0 16px;overflow:hidden;border:3px solid #f6d995;border-radius:22px;background:#85cfff var(--duel-scene) center 53%/cover no-repeat;box-shadow:inset 0 -55px 55px #17244866,0 12px 28px #06152c88}
@@ -53,6 +54,44 @@
 @keyframes duel-shot-right{0%{right:29%;scale:.55;opacity:0}30%{opacity:1}68%{right:68%;scale:1.2;opacity:1}100%{right:72%;scale:1.6;opacity:0}}
 @keyframes duel-callout{0%{opacity:0;transform:translateY(18px) scale(.7)}34%{opacity:1;transform:translateY(0) scale(1.2)}85%{opacity:1}100%{opacity:0}}
 @media(max-width:650px){.duel-arena{grid-template-columns:1fr 35px 1fr;height:clamp(210px,34vh,300px);background-position:center bottom}.duel-fighter-hud{margin:5px 3px 0;padding:4px 5px;border-width:1px}.duel-fighter-hud>div:first-child{display:block}.duel-fighter-hud strong{display:block;font-size:12px}.duel-fighter-hud small{display:block;font-size:9px;overflow:hidden;text-overflow:ellipsis}.duel-fighter-floor img{height:min(88%,220px)}.duel-versus{font-size:17px;margin-top:69px}.duel-effect .duel-projectile{width:45px;height:45px;font-size:23px}.duel-question{padding:10px}}
+/* iPad 橫向／矮螢幕平板與筆電：完整呈現舞台與全部選項，不須捲動即可點擊 */
+@media(max-height:820px){
+  .duel-overlay{padding:6px 10px}
+  .duel-stage{max-height:calc(100dvh - 12px);padding:10px clamp(12px,2vw,20px) 12px;border-radius:20px}
+  .duel-stage header{gap:10px}
+  .duel-stage header small{font-size:10px}
+  .duel-stage header h1{margin:1px 0 0;font-size:clamp(20px,2.6vw,28px)}
+  .duel-stage header p{margin:2px 0 0;font-size:11px}
+  .duel-stage #duel-leave{padding:7px 13px;font-size:13px}
+  .duel-arena{height:clamp(165px,33dvh,275px);margin:8px 0 6px;border-radius:18px}
+  .duel-fighter-hud{margin:6px 6px 0;padding:5px 9px}
+  .duel-health{height:10px;margin:4px 0 2px}
+  .duel-versus{margin-top:clamp(34px,7dvh,72px);font-size:clamp(22px,3vw,30px)}
+  .duel-question,.duel-waiting,.duel-result{padding:10px 14px;border-radius:18px}
+  .duel-question>span{padding:3px 12px;font-size:12px}
+  .duel-question h2{font-size:clamp(22px,3.2vw,34px);margin:4px 0 8px}
+  .duel-choices-group>b{margin:0 0 6px;font-size:13px}
+  .duel-choices{gap:8px}
+  .duel-choices button{min-height:48px;padding:9px 8px;font-size:clamp(17px,2vw,22px)}
+  .duel-question p{margin:6px 0 0;font-size:12px}
+  .duel-local-choices{gap:8px}
+  .duel-local-choices .duel-choices-group{padding:7px}
+}
+@media(max-height:580px){
+  .duel-overlay{padding:4px 8px}
+  .duel-stage{max-height:calc(100dvh - 8px);padding:7px 12px 9px;border-width:2px;border-radius:16px}
+  .duel-stage header small,.duel-stage header p,.duel-question>p{display:none}
+  .duel-stage header h1{font-size:clamp(17px,2.4vw,22px)}
+  .duel-arena{height:clamp(112px,29dvh,168px);margin:5px 0;border-width:2px;border-radius:14px}
+  .duel-fighter-hud{margin:4px 4px 0;padding:4px 7px;border-width:1.5px}
+  .duel-fighter-hud strong{font-size:12px}
+  .duel-fighter-hud small,.duel-fighter-hud b{font-size:10px}
+  .duel-versus{margin-top:clamp(18px,5dvh,42px);font-size:18px}
+  .duel-question,.duel-waiting,.duel-result{padding:7px 10px;border-radius:14px}
+  .duel-question h2{font-size:clamp(18px,2.8vw,25px);margin:3px 0 6px}
+  .duel-choices-group>b{display:none}
+  .duel-choices button{min-height:44px;padding:7px 6px;font-size:clamp(15px,2vw,19px);box-shadow:0 3px #da8e27}
+}
 @media(prefers-reduced-motion:reduce){.duel-fighter img,.duel-effect *{animation:none!important}}
 
 /* 踩中隨機對決格：限定小遊戲挑戰卡（大溪繪本嘉年華風格） */

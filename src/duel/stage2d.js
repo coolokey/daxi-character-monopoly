@@ -89,18 +89,20 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
 
   function computeBallisticPoints(w, h, { side = 'left', angle = 45, power = 45, distance = 240 }) {
     const safeDist = Math.max(100, Number(distance) || 240);
-    const rad = clamp(Number(angle) || 45, 10, 80) * (Math.PI / 180);
-    const v = Math.max(15, Number(power) || 45);
+    const rad = clamp(Number(angle) || 45, 15, 75) * (Math.PI / 180);
+    const v = clamp(Number(power) || 45, 20, 90);
     const vx = v * Math.cos(rad);
     const vy = v * Math.sin(rad);
     const flight = (2 * vy) / 9.8;
+    const landingMeters = vx * flight;
 
     const dir = side === 'right' ? -1 : 1;
-    const startX = side === 'right' ? w * 0.71 : w * 0.29;
+    const startX = side === 'right' ? w * 0.76 : w * 0.24;
+    const targetCenterX = side === 'right' ? w * 0.18 : w * 0.82;
     const muzzleY = h * 0.59;
-    const groundY = h * 0.80;
-    const spanX = w * 0.42;
-    const heightScale = (h * 0.34) / safeDist;
+    const groundY = h * 0.81;
+    const spanX = Math.abs(targetCenterX - startX);
+    const heightScale = (groundY - h * 0.14) / 268;
 
     const points = [];
     const steps = 28;
@@ -109,62 +111,106 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       const t = flight * frac;
       const rangeSoFar = vx * t;
       const heightMeters = vy * t - 4.9 * t * t;
-      const px = clamp(startX + dir * (rangeSoFar / safeDist) * spanX, w * 0.04, w * 0.96);
+      const rawX = startX + dir * (rangeSoFar / safeDist) * spanX;
+      const px = clamp(rawX, w * 0.05, w * 0.95);
       const py = clamp(
         muzzleY + frac * (groundY - muzzleY) - heightMeters * heightScale,
-        h * 0.19,
-        groundY + 4
+        h * 0.12,
+        groundY + 2
       );
       points.push([px, py]);
     }
-    return points;
+    const rawLandingX = startX + dir * (landingMeters / safeDist) * spanX;
+    return {
+      points,
+      landingMeters,
+      safeDist,
+      startX,
+      targetCenterX,
+      spanX,
+      groundY,
+      clampedBeyond: rawLandingX > w * 0.95 || rawLandingX < w * 0.05,
+    };
   }
 
   function drawAimPreview(w, h, timeSec) {
     if (activeMode !== 'tank' || !aimState) return;
-    const pts = computeBallisticPoints(w, h, aimState);
+    const { points: pts, landingMeters, safeDist, targetCenterX, spanX, groundY, clampedBeyond } = computeBallisticPoints(w, h, aimState);
     if (pts.length < 2) return;
     const target = pts[pts.length - 1];
+    const miss = Math.abs(landingMeters - safeDist);
+    const hitKind = miss <= 14 ? 'direct' : miss <= 32 ? 'graze' : 'miss';
+    const arcColor = hitKind === 'direct' ? '#70ffbc' : hitKind === 'graze' ? '#ffe985' : '#ffd8b5';
+    const reticleColor = hitKind === 'direct' ? '#1de986' : hitKind === 'graze' ? '#ffcb2f' : '#ff6b4a';
 
     ctx.save();
+
+    // Target hit & graze zone brackets beneath enemy tank
+    const grazePx = Math.max(10, (32 / safeDist) * spanX);
+    const directPx = Math.max(5, (14 / safeDist) * spanX);
+    ctx.fillStyle = 'rgba(255, 212, 71, 0.24)';
+    ctx.fillRect(targetCenterX - grazePx, groundY - 3, grazePx * 2, 6);
+    ctx.fillStyle = 'rgba(34, 230, 138, 0.72)';
+    ctx.fillRect(targetCenterX - directPx, groundY - 4, directPx * 2, 8);
+
+    // Ballistic dashed preview arc
     ctx.lineCap = 'round';
     ctx.lineDashOffset = -(timeSec * 38);
     ctx.setLineDash([8, 8]);
-
-    // Outer warm glow
-    ctx.strokeStyle = 'rgba(255, 145, 36, 0.36)';
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(12, 28, 56, 0.42)';
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.stroke();
 
-    // Inner bright dashed arc
-    ctx.strokeStyle = '#fff5b8';
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = arcColor;
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.stroke();
 
-    // Pulsing target reticle on ground
+    // Pulsing ground landing reticle aligned 1:1 with calculated landing meters
     ctx.setLineDash([]);
     const pulse = 1 + Math.sin(timeSec * 7) * 0.14;
-    const rx = 16 * pulse;
-    const ry = 7 * pulse;
-    ctx.fillStyle = 'rgba(255, 118, 48, 0.25)';
+    const rx = 14 * pulse;
+    const ry = 5.5 * pulse;
+    ctx.fillStyle = hitKind === 'direct' ? 'rgba(29, 233, 134, 0.28)' : hitKind === 'graze' ? 'rgba(255, 203, 47, 0.26)' : 'rgba(255, 107, 74, 0.24)';
     ctx.beginPath();
     ctx.ellipse(target[0], target[1], rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#ff6532';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = reticleColor;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.ellipse(target[0], target[1], rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#fff4ba';
+    ctx.fillStyle = '#fff9d6';
     ctx.beginPath();
     ctx.arc(target[0], target[1], 4, 0, Math.PI * 2);
     ctx.fill();
+
+    // Exact ground meter + status tag pill right above reticle
+    const statusWord = hitKind === 'direct' ? '✓ 正中' : hitKind === 'graze' ? '⚡ 擦邊' : landingMeters > safeDist ? '✗ 偏遠' : '✗ 偏近';
+    const tagText = `${Math.round(landingMeters)}m ${statusWord}${clampedBeyond ? ' ▸' : ''}`;
+    ctx.font = '900 12px "Noto Sans TC", sans-serif';
+    const textW = ctx.measureText(tagText).width;
+    const pillW = textW + 16;
+    const pillH = 22;
+    const pillX = clamp(target[0] - pillW / 2, 8, w - pillW - 8);
+    const pillY = clamp(target[1] - 36, 8, h - pillH - 22);
+    ctx.fillStyle = 'rgba(10, 29, 58, 0.92)';
+    ctx.strokeStyle = reticleColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+
     ctx.restore();
   }
 
@@ -172,7 +218,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     if (!activeShot) return;
     const elapsed = now - activeShot.startTime;
     const progress = reduced ? 1 : clamp(elapsed / FLIGHT_DURATION_MS, 0, 1);
-    const pts = computeBallisticPoints(w, h, activeShot);
+    const { points: pts } = computeBallisticPoints(w, h, activeShot);
     const fIdx = progress * (pts.length - 1);
     const i0 = Math.floor(fIdx);
     const i1 = Math.min(pts.length - 1, i0 + 1);
@@ -506,18 +552,23 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
   }
 
   return {
-    setMode(nextMode) {
-      activeMode = nextMode;
-      aimState = null;
+    clearEffects() {
       activeShot = null;
       screenFlash = null;
       particles.length = 0;
       rings.length = 0;
       starbursts.length = 0;
+      if (reduced) renderFrame(performance.now());
+    },
+    setMode(nextMode) {
+      activeMode = nextMode;
+      aimState = null;
+      this.clearEffects();
       const { w, h } = ensureSize();
       seedAmbient(w, h);
     },
     setAim(angle, power, side = 'left', distance = 240) {
+      this.clearEffects();
       aimState = { side, angle, power, distance };
       if (reduced) renderFrame(performance.now());
     },
@@ -553,7 +604,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     triggerTankShot({ side = 'left', angle = 45, power = 45, distance = 240, damage = 0 } = {}) {
       aimState = null;
       const { w, h } = ensureSize();
-      const muzzleX = side === 'right' ? w * 0.71 : w * 0.29;
+      const muzzleX = side === 'right' ? w * 0.76 : w * 0.24;
       const muzzleY = h * 0.59;
       const dir = side === 'right' ? -1 : 1;
       const rad = (angle * Math.PI) / 180;
@@ -615,6 +666,8 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
+      activeShot = null;
+      aimState = null;
       particles.length = 0;
       rings.length = 0;
       starbursts.length = 0;

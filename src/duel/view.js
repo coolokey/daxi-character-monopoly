@@ -1,50 +1,104 @@
 import { HEROES } from '../characters.js';
 import { DUEL_STARTING_HEALTH } from './state.js';
 import { DD2P_ATTACKS } from './dd2p-attacks.js';
-import { DUEL_MODES, modeForMatch, validMode, buildMiniArena } from './modes.js';
+import { DUEL_MODES, modeForMatch, validMode, buildMiniArena, buildSharedStatusBar } from './modes.js';
 import './modes.css';
 import { calculateTankShot, tankDistance } from './tank.js';
 import { createMiniStage2D } from './stage2d.js';
+import { buildDuelFeedback, buildMatchHighlights, DUEL_TOTAL_QUESTIONS } from './feedback.js';
+import { recordMinigameCompletion, loadMinigameProgress, DAILY_MINIGAME_GOAL } from './progress.js';
 
 const base = import.meta.env?.BASE_URL ?? './';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
-function heroCard(player, health, score, side, effect) {
-  if (!player?.id) return `<section class="duel-fighter duel-fighter-${side} duel-empty-seat"><div class="duel-fighter-hud"><strong>等待夥伴加入</strong></div><div class="duel-empty-label">？<small>分享下方房號<br>邀請一位夥伴</small></div></section>`;
+function heroFighterStage(player, side, effect) {
+  if (!player?.id) {
+    return `<section class="duel-fighter duel-fighter-${side} duel-empty-seat"><div class="duel-empty-label">？<small>分享下方房號<br>邀請一位夥伴</small></div></section>`;
+  }
   const hero = HEROES.find(item => item.id === player?.hero) || HEROES[0];
   const attacking = Boolean(effect && effect.player === player.id);
-  const hit = effect?.correct && effect?.player !== player?.id;
+  const hit = Boolean(effect?.correct && effect?.player !== player?.id);
   const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
   return `<section class="duel-fighter duel-fighter-${side}${attacking ? ` is-attacking attack-${effect.type}` : ''}${hit ? ' is-hit' : ''}${attacking && !effect.correct ? ' is-missing' : ''}" style="--hero-color:${hero.color}">
-    <div class="duel-fighter-hud"><div><strong>${escapeHtml(player?.name || '等待玩家')}</strong><small>${escapeHtml(hero.name)} · ${score} 分</small></div>
-      <div class="duel-health" aria-label="生命值 ${health}"><span style="width:${Math.max(0, Math.min(100, health / DUEL_STARTING_HEALTH * 100))}%"></span></div><b>${health} HP</b></div>
     <div class="duel-fighter-floor"><img src="${sprite}" alt="${escapeHtml(hero.name)}角色"></div>
   </section>`;
 }
 
-export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, onFire } = {}) {
+function emptyStats() {
+  return {
+    questionsSeen: 0,
+    myCorrect: 0,
+    curStreak: 0,
+    maxStreak: 0,
+    maxLead: 0,
+    directHits: 0,
+    bestMiss: null,
+  };
+}
+
+export function createDuelView({
+  onAnswer,
+  onAccept,
+  onCancel,
+  onExit,
+  onSound,
+  onFire,
+  onReplay,
+  onSwitchMode,
+  onHoldChange,
+  profileId = 'guest',
+} = {}) {
   const root = document.createElement('div');
   root.className = 'duel-overlay';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '不打不相識數學對決');
   document.body.append(root);
+
+  let matchKey = null;
   let lastEventSeq = -1;
-  let currentEffect = null;
-  let effectTimer = null;
+  let prevCommittedState = null;
   let latest = null;
+  let pendingUpdate = null;
   let lastStatus = null;
+  let activeHold = null;
+  let holdTimer = null;
   let impactTimer = null;
   let shakeTimer = null;
   let aimAngle = 45;
-  let aimPower = 45;
+  let aimPower = 48;
   let stage2d = null;
   let stageMode = null;
+  let stats = emptyStats();
+  let completionRecord = null;
+  let resultRecorded = false;
+  let switchMenuOpen = false;
+  let lastClickedChoice = null;
 
   const fxHost = document.createElement('div');
   fxHost.className = 'mini-fx-host';
+
+  function resetMatchTracking(nextKey) {
+    matchKey = nextKey;
+    lastEventSeq = -1;
+    prevCommittedState = null;
+    pendingUpdate = null;
+    activeHold = null;
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    clearTimeout(impactTimer);
+    clearTimeout(shakeTimer);
+    lastStatus = null;
+    stats = emptyStats();
+    completionRecord = null;
+    resultRecorded = false;
+    switchMenuOpen = false;
+    lastClickedChoice = null;
+    stage2d?.clearEffects?.();
+    onHoldChange?.(false);
+  }
 
   function syncStage(mode, state) {
     if (mode === 'duel') {
@@ -80,68 +134,318 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
     shakeTimer = setTimeout(() => arena.classList.remove('is-shaking'), 420);
   }
 
-  function update(state, myUserId, { localMode = false, gameMode = null } = {}) {
+  function clearHoldAndContinue() {
+    if (!activeHold) return;
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    const heldState = activeHold.nextState;
+    activeHold = null;
+    stage2d?.clearEffects?.();
+    prevCommittedState = heldState;
+    onHoldChange?.(false);
+    if (!root.isConnected) return;
+    if (pendingUpdate) {
+      const queued = pendingUpdate;
+      pendingUpdate = null;
+      update(...queued);
+    } else if (latest) {
+      renderCurrent(latest[0], latest[1], latest[2], null);
+    }
+  }
+
+  function recordStatsFromEvent(state, event, myUserId, localMode) {
+    if (!state || !event) return;
+    const challenger = state.challenger;
+    const opponent = state.opponent;
+    const mySeat = myUserId === challenger?.id ? 0 : myUserId === opponent?.id ? 1 : 0;
+    const trackedPlayerId = localMode ? challenger?.id : (myUserId || challenger?.id);
+    const isTracked = Boolean(trackedPlayerId && event.player === trackedPlayerId);
+
+    stats.questionsSeen = Math.max(
+      stats.questionsSeen,
+      Math.min(DUEL_TOTAL_QUESTIONS, Number(event.questionIndex ?? 0) + 1)
+    );
+
+    if (event.kind === 'aim') {
+      if (isTracked) {
+        stats.myCorrect += 1;
+        stats.curStreak += 1;
+        stats.maxStreak = Math.max(stats.maxStreak, stats.curStreak);
+      }
+    } else if (event.kind === 'shot') {
+      if (isTracked) {
+        const miss = Math.abs((Number(event.landing) || 0) - (Number(event.distance) || tankDistance(event.questionIndex || 0)));
+        stats.bestMiss = stats.bestMiss === null ? miss : Math.min(stats.bestMiss, miss);
+        if ((Number(event.damage) || 0) >= 10) stats.directHits += 1;
+      }
+    } else if (isTracked) {
+      if (event.correct) {
+        stats.myCorrect += 1;
+        stats.curStreak += 1;
+        stats.maxStreak = Math.max(stats.maxStreak, stats.curStreak);
+      } else {
+        stats.curStreak = 0;
+      }
+    }
+    const leadNow = (state.scores?.[mySeat] || 0) - (state.scores?.[1 - mySeat] || 0);
+    stats.maxLead = Math.max(stats.maxLead, leadNow);
+  }
+
+  function renderFeedbackBannerHtml(feedback) {
+    if (!feedback) return '';
+    return `<div class="duel-feedback-banner tone-${escapeHtml(feedback.tone)}" role="status" aria-live="assertive" style="--hold-ms:${feedback.holdMs || 1200}ms">
+      <div class="feedback-badge" aria-hidden="true">${escapeHtml(feedback.icon)}</div>
+      <div class="feedback-copy">
+        <div class="feedback-head">
+          <strong>${escapeHtml(feedback.title)}</strong>
+          ${feedback.correctAnswer && feedback.icon === '✗' ? `<span class="feedback-ans-pill">正確答案：<b>${escapeHtml(feedback.correctAnswer)}</b></span>` : ''}
+        </div>
+        <p class="feedback-encourage">${escapeHtml(feedback.encourage)}</p>
+        <div class="feedback-delta-row">
+          <span class="feedback-delta">${escapeHtml(feedback.statusDelta)}</span>
+          <button type="button" id="duel-feedback-skip" class="feedback-skip-btn">點擊繼續 ⏭</button>
+        </div>
+      </div>
+      <i class="feedback-timer-bar" aria-hidden="true"></i>
+    </div>`;
+  }
+
+  function renderResultHtml(state, mode, mySeat, { localMode }) {
+    const challenger = state.challenger;
+    const opponent = state.opponent;
+    const scores = state.scores || [0, 0];
+    const myUserId = mySeat === 0 ? challenger?.id : mySeat === 1 ? opponent?.id : challenger?.id;
+    const iWon = Boolean(state.winner && state.winner === myUserId);
+    const isDraw = !state.winner && state.status === 'ended';
+
+    let headline = '';
+    let subline = '';
+    if (state.status === 'cancelled') {
+      headline = '對決先結束了';
+      subline = '隨時可以再回來挑戰一場！';
+    } else if (localMode) {
+      headline = state.winner
+        ? `🏆 ${escapeHtml(state.winner === challenger?.id ? challenger?.name : opponent?.name)} 獲勝！`
+        : '🤝 精彩平手！勢均力敵！';
+      subline = state.kind === 'formal' && state.winner ? '🪙 勝者贏得 30 枚金幣，敗者不扣金幣！' : '同場切磋最棒了，一起再挑戰一局吧！';
+    } else if (iWon) {
+      headline = '🏆 太棒了！贏得本場勝利！';
+      subline = state.kind === 'formal' ? '🪙 本場獲得 30 枚金幣獎勵，繼續保持專注！' : '答題節奏很穩喔，表現太精彩了！';
+    } else if (isDraw) {
+      headline = '🤝 勢均力敵・精彩平手！';
+      subline = '雙方實力不相上下，再來一局分高下吧！';
+    } else {
+      headline = '🌟 表現很棒，差一點就贏囉！';
+      subline = state.kind === 'formal'
+        ? '這場不扣金幣，每一次作答都讓你越來越熟悉！'
+        : '每一次思考都在累積實力，穩穩再來一局！';
+    }
+
+    if (!resultRecorded && state.status === 'ended') {
+      resultRecorded = true;
+      completionRecord = recordMinigameCompletion({
+        profileId: profileId || 'guest',
+        mode,
+        won: localMode ? Boolean(state.winner) : iWon,
+        maxAnswerStreak: stats.maxStreak,
+        directTankHit: stats.directHits > 0,
+      });
+    }
+    const record = completionRecord || {
+      progress: loadMinigameProgress(profileId || 'guest'),
+      newlyUnlocked: [],
+    };
+    const prog = record.progress;
+    const newlyIds = new Set((record.newlyUnlocked || []).map(b => b.id));
+    const highlights = buildMatchHighlights({ mode, stats, state, mySeat });
+    const goalTarget = prog.goalTarget || DAILY_MINIGAME_GOAL;
+    const dailyPct = Math.min(100, Math.round((prog.todayPlays / goalTarget) * 100));
+
+    const badgesHtml = prog.badgeCatalog.map(b => {
+      const unlocked = prog.badges.includes(b.id);
+      const isNew = newlyIds.has(b.id);
+      return `<span class="result-badge-chip${unlocked ? ' is-unlocked' : ''}${isNew ? ' is-new' : ''}" title="${escapeHtml(b.hint)}">
+        <i>${b.icon}</i><b>${escapeHtml(b.name)}</b>${isNew ? '<u>NEW</u>' : ''}
+      </span>`;
+    }).join('');
+
+    const otherModesHtml = Object.entries(DUEL_MODES).map(([id, m]) =>
+      `<button type="button" data-switch-target="${id}" class="${id === mode ? 'is-current' : ''}">${m.icon} ${escapeHtml(m.title)}</button>`
+    ).join('');
+
+    return `<div class="duel-result">
+      <div class="result-scoreboard">
+        <span class="result-player-side${state.winner === challenger?.id ? ' is-win' : ''}">${escapeHtml(challenger?.name || '左方')}</span>
+        <div class="result-big-score" aria-label="最終比分 ${scores[0]} 比 ${scores[1]}"><b>${scores[0]}</b><span>：</span><b>${scores[1]}</b></div>
+        <span class="result-player-side${state.winner === opponent?.id ? ' is-win' : ''}">${escapeHtml(opponent?.name || '右方')}</span>
+      </div>
+      <h2>${headline}</h2>
+      <p class="result-subline">${escapeHtml(subline)}</p>
+      <div class="result-highlights">
+        ${highlights.map(h => `<div class="result-highlight-chip"><span>${h.icon} ${escapeHtml(h.label)}</span><strong>${escapeHtml(h.value)}</strong></div>`).join('')}
+      </div>
+      <div class="result-progress-card">
+        <div class="result-progress-top">
+          <strong>🌱 今日小行動進度 ${prog.todayPlays}／${goalTarget} 場</strong>
+          <span class="result-streak-pill">🔥 連續 ${Math.max(1, prog.streakDays || 1)} 天</span>
+        </div>
+        <div class="result-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${goalTarget}" aria-valuenow="${Math.min(goalTarget, prog.todayPlays)}">
+          <i style="width:${dailyPct}%"></i>
+        </div>
+        <div class="result-badges-row">${badgesHtml}</div>
+      </div>
+      <div class="result-actions">
+        <button type="button" id="duel-replay" class="duel-primary">🔄 再玩一次</button>
+        <button type="button" id="duel-switch" class="duel-secondary" aria-expanded="${switchMenuOpen}">🎲 換一款</button>
+        <button type="button" id="duel-done" class="duel-secondary">← 返回${state.kind === 'formal' ? '棋盤' : '練習區'}</button>
+      </div>
+      <div class="duel-switch-tray" ${switchMenuOpen ? '' : 'hidden'}>
+        <small>挑選接下來想玩的小遊戲：</small>
+        <div class="duel-switch-grid">${otherModesHtml}</div>
+      </div>
+    </div>`;
+  }
+
+  function renderCurrent(state, myUserId, { localMode = false, gameMode = null } = {}, hold = null) {
     if (!state) return;
-    latest = [state, myUserId, { localMode, gameMode }];
     const mode = validMode(gameMode || state.gameMode || modeForMatch(state.id));
     root.dataset.gameMode = mode;
+    root.dataset.ended = String(!hold && (state.status === 'ended' || state.status === 'cancelled'));
     root.setAttribute('aria-label', DUEL_MODES[mode].title);
+
     const challenger = state.challenger;
     const opponent = state.opponent;
     const mySeat = myUserId === challenger?.id ? 0 : myUserId === opponent?.id ? 1 : -1;
     const active = state.status === 'playing';
-    if (mode !== 'duel' && state.status !== lastStatus) {
-      if (active) onSound?.(`${mode}-start`);
-      if (state.status === 'ended' && state.winner) onSound?.(`${mode}-win`);
-    }
-    lastStatus = state.status;
-    const eligible = Array.isArray(state.eligible) && state.eligible.includes(myUserId);
-    const seq = Number(state.eventSeq) || 0;
-    const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
-    if (state.pendingShot && seq === lastEventSeq && active) return;
-    if (newEvent?.kind === 'aim') { currentEffect = null; clearTimeout(effectTimer); }
-    if (currentEffect && seq === lastEventSeq && !newEvent && active) return;
-    if (!active) { currentEffect = null; clearTimeout(effectTimer); }
-    lastEventSeq = seq;
-    if (newEvent && newEvent.kind !== 'aim' && root.isConnected) {
-      clearTimeout(impactTimer);
-      if (mode !== 'duel' && (newEvent.correct || newEvent.kind === 'shot')) {
-        onSound?.(mode === 'tug' ? 'tug-pull' : 'tank-fire');
-        if (mode === 'tank' && newEvent.correct) impactTimer = setTimeout(() => onSound?.('tank-hit'), 520);
-      }
-      const attacker = newEvent.player === challenger?.id ? challenger : opponent;
-      const type = ['energy', 'punch', 'kick'][(seq - 1) % 3];
-      currentEffect = { ...newEvent, type, profile: DD2P_ATTACKS[attacker?.hero]?.[type] };
-      clearTimeout(effectTimer);
-      effectTimer = setTimeout(() => { currentEffect = null; if (root.isConnected && latest) update(...latest); }, mode === 'tank' ? 1150 : 780);
-    }
-    const effect = currentEffect;
+    const effect = hold?.effect || null;
     const sceneUrl = new URL(`${base}duel/dd2p/scenes/daxi-gate.webp`, document.baseURI).href;
-    const result = state.status === 'ended'
-      ? state.winner === myUserId ? '你贏了！' : state.winner ? '這場由對手勝出！' : '平手！再來一場吧！'
-      : state.status === 'cancelled' ? '這場對決已結束。' : '';
-    const choicesFor = (seat, player) => `<div class="duel-choices-group"><b>${escapeHtml(player?.name || '玩家')} 作答</b><div class="duel-choices">${state.question.choices.map((choice, index) =>
-      `<button type="button" data-duel-choice="${index}" data-duel-seat="${seat}"${localMode ? (state.eligible?.includes(player?.id) ? '' : ' disabled') : (eligible ? '' : ' disabled')}>${escapeHtml(choice)}</button>`).join('')}</div></div>`;
-    const prompt = active && state.question && !state.pendingShot ? `<div class="duel-question"><span>第 ${Math.min(5, state.questionIndex + 1)}／5 題</span>
-      <h2>${escapeHtml(state.question.prompt)}</h2>${localMode ? `<div class="duel-local-choices">${choicesFor(0, challenger)}${choicesFor(1, opponent)}</div>` : choicesFor(mySeat, mySeat === 0 ? challenger : opponent)}
-      <p>${localMode ? '兩位玩家各按自己的答案；先按的人取得作答權。' : eligible ? mode === 'tug' ? '搶先答對，往自己這側用力拉！' : mode === 'tank' ? '搶先答對，裝填發射！' : '搶先選出答案，答對就發動攻擊！' : '等待對手作答或下一題……'}</p></div>` : '';
-    const canFire = state.pendingShot && (localMode || state.pendingShot.player === myUserId);
-    const aiming = active && state.pendingShot ? `<section class="tank-aim-panel"><span class="aim-label">${canFire ? '答對了！輪到你瞄準' : '對手瞄準中，準備迎擊'}</span><h2>目標距離 ${tankDistance(state.questionIndex)} 公尺</h2>${canFire ? `<div class="aim-inputs"><label>砲管角度 <output id="aim-angle-value">${aimAngle}°</output><input id="tank-angle" type="range" min="15" max="75" step="1" value="${aimAngle}"></label><label>發射火力 <output id="aim-power-value">${aimPower}</output><input id="tank-power" type="range" min="30" max="75" step="1" value="${aimPower}"></label></div><p id="tank-aim-readout" aria-live="polite"></p><button type="button" id="tank-fire" class="duel-primary">發射！</button>` : '<p>對手答對取得一發砲彈，發射後會自動進入下一題。</p>'}</section>` : '';
-    const waiting = state.status === 'waiting'
-      ? `<div class="duel-waiting"><h2>等待另一位玩家上場</h2><p>${state.kind === 'practice'
+    const targetDist = tankDistance((hold ? hold.feedback?.questionIndex : state.questionIndex) || 0);
+
+    const isShotHold = hold?.feedback?.kind === 'shot';
+    const displayQuestion = hold && !isShotHold ? (hold.frozenQuestion || state.question) : state.question;
+    const displayQIndex = hold ? (hold.feedback?.questionIndex ?? state.questionIndex) : state.questionIndex;
+    const feedback = hold?.feedback || null;
+    const eligible = Array.isArray(state.eligible) && state.eligible.includes(myUserId);
+
+    const duelAttackerSide = effect?.player === challenger?.id ? 'left' : 'right';
+    const duelDamageLabel = effect?.correct ? '↓ −10 HP' : '';
+
+    const arena = mode === 'duel'
+      ? `<div class="arena-shell arena-shell-duel">
+          ${buildSharedStatusBar({ mode: 'duel', state, myUserId, base, heroes: HEROES, localMode, effect })}
+          <div class="duel-arena" aria-label="大溪校門口戰鬥舞台" style="--duel-scene:url('${sceneUrl}')">
+            ${heroFighterStage(challenger, 'left', effect)}
+            <span class="duel-versus">VS</span>
+            ${heroFighterStage(opponent, 'right', effect)}
+            ${effect ? `<div class="duel-effect ${effect.correct ? 'duel-effect-hit' : 'duel-effect-miss'} attack-${effect.type} from-${duelAttackerSide}" style="--attack-accent:${escapeHtml(effect.profile?.color || '#ffe36b')}">
+              <span class="duel-projectile">${escapeHtml(effect.profile?.glyph || '✦')}</span>
+              <b class="duel-attack-callout">${escapeHtml(effect.correct ? (effect.profile?.callout || '答對攻擊！') : '再接再厲！')}</b>
+              ${effect.correct ? `<em class="duel-hp-delta">${duelDamageLabel}</em>` : ''}
+            </div>` : ''}
+          </div>
+        </div>`
+      : buildMiniArena(mode, state, effect, base, HEROES, sceneUrl, {
+          myUserId,
+          localMode,
+          aimAngle,
+          targetDistance: targetDist,
+        });
+
+    const choicesFor = (seat, player) => {
+      const seatAllowed = !hold && (localMode ? state.eligible?.includes(player?.id) : eligible);
+      const qChoices = displayQuestion?.choices || [];
+      return `<div class="duel-choices-group">${localMode ? `<b>${escapeHtml(player?.name || '玩家')} 作答</b>` : ''}<div class="duel-choices">${qChoices.map((choice, index) => {
+        const isCorrectChoice = Boolean(hold && feedback?.correctAnswer && String(choice) === String(feedback.correctAnswer));
+        const isWrongPicked = Boolean(hold && !feedback?.correct && feedback?.actorSeat === seat && index === hold.chosenIndex);
+        const isRightPicked = Boolean(hold && feedback?.correct && feedback?.actorSeat === seat && index === hold.chosenIndex);
+        const cls = `${isCorrectChoice ? 'is-choice-correct' : ''}${isWrongPicked ? ' is-choice-wrong' : ''}${isRightPicked ? ' is-choice-picked' : ''}`;
+        const mark = isCorrectChoice ? ' ✓' : isWrongPicked ? ' ✗' : '';
+        return `<button type="button" class="${cls.trim()}" data-duel-choice="${index}" data-duel-seat="${seat}"${seatAllowed ? '' : ' disabled'}>${escapeHtml(choice)}${mark}</button>`;
+      }).join('')}</div></div>`;
+    };
+
+    const showFeedbackOnly = Boolean(hold && isShotHold);
+    const showQuestionBlock = Boolean(
+      (hold && !isShotHold && displayQuestion)
+      || (!hold && active && displayQuestion && !state.pendingShot)
+    );
+
+    const promptHtml = showFeedbackOnly
+      ? `<div class="duel-question is-holding-feedback">${renderFeedbackBannerHtml(feedback)}</div>`
+      : showQuestionBlock
+        ? `<div class="duel-question${hold ? ' is-holding-feedback' : ''}">
+            ${hold ? renderFeedbackBannerHtml(feedback) : ''}
+            <div class="question-prompt-row">
+              <span class="q-index-badge">第 ${Math.min(DUEL_TOTAL_QUESTIONS, displayQIndex + 1)}／5 題</span>
+              <h2>${escapeHtml(displayQuestion.prompt)}</h2>
+            </div>
+            ${localMode ? `<div class="duel-local-choices">${choicesFor(0, challenger)}${choicesFor(1, opponent)}</div>` : choicesFor(mySeat, mySeat === 0 ? challenger : opponent)}
+            ${hold ? '' : `<p class="duel-turn-hint">${localMode ? '兩位玩家各按自己的答案；看清楚算式穩穩選！' : eligible ? (mode === 'tug' ? '選出答案，對了就用力往自己方向拉近一步！' : mode === 'tank' ? '答對即可裝填砲彈，準備調角度瞄準！' : '選出正確答案，答對就發動專屬招式！') : '等待夥伴作答或準備下一題……'}</p>`}
+          </div>`
+        : '';
+
+    const canFire = Boolean(!hold && active && state.pendingShot && (localMode || state.pendingShot.player === myUserId));
+    const aimingHtml = !hold && active && state.pendingShot
+      ? `<section class="tank-aim-panel">
+          <div class="aim-top-row">
+            <span class="aim-label">${canFire ? '✓ 已裝填砲彈！調角度與火力' : '對手瞄準發射中…'}</span>
+            <h2>🎯 目標距離 ${tankDistance(state.questionIndex)} 公尺</h2>
+          </div>
+          ${canFire ? `<div class="aim-inputs">
+            <div class="aim-control">
+              <div class="aim-label-row">
+                <label for="tank-angle">砲管角度</label>
+                <output id="aim-angle-value" class="aim-val-badge">${aimAngle}°</output>
+              </div>
+              <div class="aim-slider-row">
+                <button type="button" class="aim-step-btn" data-aim-step="angle:-2" aria-label="減少角度">−</button>
+                <input id="tank-angle" type="range" min="15" max="75" step="1" value="${aimAngle}">
+                <button type="button" class="aim-step-btn" data-aim-step="angle:2" aria-label="增加角度">＋</button>
+              </div>
+            </div>
+            <div class="aim-control">
+              <div class="aim-label-row">
+                <label for="tank-power">發射火力</label>
+                <output id="aim-power-value" class="aim-val-badge">${aimPower}</output>
+              </div>
+              <div class="aim-slider-row">
+                <button type="button" class="aim-step-btn" data-aim-step="power:-2" aria-label="減少火力">−</button>
+                <input id="tank-power" type="range" min="30" max="75" step="1" value="${aimPower}">
+                <button type="button" class="aim-step-btn" data-aim-step="power:2" aria-label="增加火力">＋</button>
+              </div>
+            </div>
+          </div>
+          <p id="tank-aim-readout" aria-live="polite"></p>
+          <button type="button" id="tank-fire" class="duel-primary">🚀 發射砲彈！</button>` : '<p class="aim-wait-note">對手正在瞄準發射，發射後將自動進入下一題。</p>'}
+        </section>`
+      : '';
+
+    const waitingHtml = state.status === 'waiting'
+      ? `<div class="duel-waiting"><h2>等待另一位夥伴上場</h2><p>${state.kind === 'practice'
         ? `分享練習房號 <strong>${escapeHtml(state.code)}</strong> 給朋友。`
         : `${escapeHtml(opponent?.name)} 收到挑戰後即可開始。`}</p>${mySeat === 1
-        ? '<button type="button" id="duel-accept" class="duel-primary">接受挑戰，開始 5 題快打</button>' : ''}</div>` : '';
-    const arena = mode === 'duel'
-      ? `<div class="duel-arena" aria-label="大溪校門口戰鬥舞台" style="--duel-scene:url('${sceneUrl}')">${heroCard(challenger, state.health?.[0] ?? DUEL_STARTING_HEALTH, state.scores?.[0] ?? 0, 'left', effect)}<span class="duel-versus">VS</span>${heroCard(opponent, state.health?.[1] ?? DUEL_STARTING_HEALTH, state.scores?.[1] ?? 0, 'right', effect)}${effect ? `<div class="duel-effect ${effect.correct ? 'duel-effect-hit' : 'duel-effect-miss'} attack-${effect.type} from-${effect.player === challenger?.id ? 'left' : 'right'}" style="--attack-accent:${escapeHtml(effect.profile?.color || '#ffe36b')}"><span class="duel-projectile">${escapeHtml(effect.profile?.glyph || '✦')}</span><b>${escapeHtml(effect.correct ? effect.profile?.callout || '答對攻擊！' : '再試一次！')}</b>${effect.correct ? '<em>−10 HP</em>' : ''}</div>` : ''}</div>`
-      : buildMiniArena(mode, state, effect, base, HEROES, sceneUrl);
+        ? '<button type="button" id="duel-accept" class="duel-primary">接受挑戰，開始 5 題對決</button>' : ''}</div>`
+      : '';
+
+    const resultHtml = !hold && (state.status === 'ended' || state.status === 'cancelled')
+      ? renderResultHtml(state, mode, mySeat, { localMode })
+      : '';
 
     const prevScroll = root.querySelector('.duel-stage')?.scrollTop || 0;
-    root.innerHTML = `<div class="duel-stage"><header><div><small>DD2P · 大溪校門對決</small><h1>${DUEL_MODES[mode].title}</h1><p>${state.kind === 'formal' ? '校園對決 · 勝者獲得 30 枚金幣' : '練習對決 · 不計入金幣與排行'}</p></div>
-      <button type="button" id="duel-leave" aria-label="${active ? '認輸並返回' : '返回練習區或棋盤'}">${active ? '認輸返回' : '返回'}</button></header>
+    root.innerHTML = `<div class="duel-stage">
+      <header>
+        <div>
+          <small>大溪校門趣味挑戰 · 5 題小行動</small>
+          <h1>${DUEL_MODES[mode].icon} ${DUEL_MODES[mode].title}</h1>
+          <p>${state.kind === 'formal' ? '同房對決 · 勝者獲得 30 枚金幣' : '趣味練習 · 完成就有徽章與今日累積紀錄'}</p>
+        </div>
+        <button type="button" id="duel-leave" aria-label="${active ? '離開對決並返回' : '返回練習區或棋盤'}">${active ? '離開返回' : '返回'}</button>
+      </header>
       ${arena}
-      <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>${waiting}${aiming}${prompt}${result ? `<div class="duel-result"><h2>${escapeHtml(result)}</h2><p>${state.kind === 'formal' && state.winner ? '勝者取得 30 枚金幣，敗者不扣金幣。' : '謝謝一起練習！'}</p><button type="button" id="duel-done" class="duel-primary">返回${state.kind === 'formal' ? '棋盤' : '練習區'}</button></div>` : ''}
+      <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>
+      ${waitingHtml}${aimingHtml}${promptHtml}${resultHtml}
     </div>`;
+
     if (prevScroll > 0) {
       const stageEl = root.querySelector('.duel-stage');
       if (stageEl) stageEl.scrollTop = prevScroll;
@@ -149,58 +453,194 @@ export function createDuelView({ onAnswer, onAccept, onCancel, onExit, onSound, 
 
     syncStage(mode, state);
 
-    if (newEvent && mode !== 'duel' && root.isConnected) {
-      const actorSide = newEvent.player === challenger?.id ? 'left' : 'right';
-      if (mode === 'tug' && newEvent.correct) {
+    if (hold) {
+      const skip = () => clearHoldAndContinue();
+      root.querySelector('.duel-feedback-banner')?.addEventListener('click', skip);
+      root.querySelector('#duel-feedback-skip')?.addEventListener('click', ev => {
+        ev.stopPropagation();
+        skip();
+      });
+    }
+
+    if (hold && effect && mode !== 'duel' && root.isConnected && !effect._stageTriggered) {
+      effect._stageTriggered = true;
+      const actorSide = effect.player === challenger?.id ? 'left' : 'right';
+      if (mode === 'tug' && effect.correct) {
         stage2d?.triggerTugPull(actorSide);
         triggerArenaShake();
-      } else if (mode === 'tank' && (newEvent.kind === 'shot' || newEvent.correct)) {
+      } else if (mode === 'tank' && (effect.kind === 'shot' || effect.correct)) {
         stage2d?.triggerTankShot({
           side: actorSide,
-          angle: newEvent.angle ?? 45,
-          power: newEvent.power ?? 45,
-          distance: newEvent.distance ?? tankDistance(state.questionIndex),
-          damage: newEvent.damage ?? 0,
+          angle: effect.angle ?? 45,
+          power: effect.power ?? 45,
+          distance: effect.distance ?? tankDistance(displayQIndex),
+          damage: effect.damage ?? 0,
         });
-        if ((newEvent.damage ?? 0) > 0) triggerArenaShake();
+        if ((effect.damage ?? 0) > 0) triggerArenaShake();
       }
     }
 
     root.querySelectorAll('[data-duel-choice]').forEach(button => button.addEventListener('click', () => {
+      const choiceIdx = Number(button.dataset.duelChoice);
+      const seatIdx = Number(button.dataset.duelSeat);
+      lastClickedChoice = { questionIndex: state.questionIndex, choiceIndex: choiceIdx };
       root.querySelectorAll('[data-duel-choice]').forEach(choice => { choice.disabled = true; });
-      onAnswer?.(state.questionIndex, Number(button.dataset.duelChoice), Number(button.dataset.duelSeat));
+      onAnswer?.(state.questionIndex, choiceIdx, seatIdx);
     }));
 
-    if (canFire && active) {
+    if (canFire) {
       const preview = () => {
         const shot = calculateTankShot(aimAngle, aimPower, state.questionIndex);
         const right = state.pendingShot.player === opponent?.id;
         stage2d?.setAim(aimAngle, aimPower, right ? 'right' : 'left', shot.distance);
         root.querySelector('#aim-angle-value').textContent = `${aimAngle}°`;
         root.querySelector('#aim-power-value').textContent = aimPower;
-        root.querySelector('#tank-aim-readout').textContent = `預估落點 ${Math.round(shot.landing)} 公尺 · ${shot.damage === 10 ? '瞄準中心！' : shot.damage === 5 ? '可能擦邊，再調整一下！' : '距離還不準，試試角度與火力。'}`;
+        const missM = Math.round(Math.abs(shot.landing - shot.distance));
+        const verdict = shot.damage === 10
+          ? '✓ 正中靶心（−10 盾）'
+          : shot.damage === 5
+            ? '⚡ 擦邊命中（−5 盾）'
+            : shot.landing > shot.distance
+              ? '✗ 會飛過頭，調低一點'
+              : '✗ 距離太近，加高或加火力';
+        root.querySelector('#tank-aim-readout').textContent = `預估落點 ${Math.round(shot.landing)}m（目標 ${shot.distance}m・誤差 ${missM}m）→ ${verdict}`;
         root.querySelector('.mini-arena-tank')?.style.setProperty('--aim-angle', `${aimAngle}deg`);
+        const chip = root.querySelector('.tank-angle-chip');
+        if (chip) chip.textContent = `📐 ${Math.round(aimAngle)}°`;
       };
       root.querySelector('#tank-angle').addEventListener('input', e => { aimAngle = Number(e.target.value); preview(); });
       root.querySelector('#tank-power').addEventListener('input', e => { aimPower = Number(e.target.value); preview(); });
+      root.querySelectorAll('[data-aim-step]').forEach(btn => btn.addEventListener('click', () => {
+        const [field, stepStr] = String(btn.dataset.aimStep || '').split(':');
+        const delta = Number(stepStr) || 0;
+        if (field === 'angle') {
+          aimAngle = Math.max(15, Math.min(75, aimAngle + delta));
+          const slider = root.querySelector('#tank-angle');
+          if (slider) slider.value = String(aimAngle);
+        } else if (field === 'power') {
+          aimPower = Math.max(30, Math.min(75, aimPower + delta));
+          const slider = root.querySelector('#tank-power');
+          if (slider) slider.value = String(aimPower);
+        }
+        preview();
+      }));
       root.querySelector('#tank-fire').onclick = e => { e.currentTarget.disabled = true; onFire?.(aimAngle, aimPower); };
       preview();
-    } else if (mode === 'tank') {
+    } else if (mode === 'tank' && !hold) {
       stage2d?.clearAim();
     }
 
     root.querySelector('#duel-accept')?.addEventListener('click', () => onAccept?.());
     root.querySelector('#duel-leave')?.addEventListener('click', () => active ? onCancel?.() : onExit?.());
     root.querySelector('#duel-done')?.addEventListener('click', () => onExit?.());
+    root.querySelector('#duel-replay')?.addEventListener('click', () => onReplay?.(mode));
+    root.querySelector('#duel-switch')?.addEventListener('click', () => {
+      switchMenuOpen = !switchMenuOpen;
+      const tray = root.querySelector('.duel-switch-tray');
+      const btn = root.querySelector('#duel-switch');
+      if (tray) tray.hidden = !switchMenuOpen;
+      if (btn) btn.setAttribute('aria-expanded', String(switchMenuOpen));
+    });
+    root.querySelectorAll('[data-switch-target]').forEach(btn => btn.addEventListener('click', () => {
+      const targetMode = btn.dataset.switchTarget;
+      if (targetMode) onSwitchMode?.(targetMode);
+    }));
+  }
+
+  function update(state, myUserId, { localMode = false, gameMode = null } = {}) {
+    if (!state) return;
+    const mode = validMode(gameMode || state.gameMode || modeForMatch(state.id));
+    const seq = Number(state.eventSeq) || 0;
+    const incomingKey = state.id || `${mode}:${state.kind || 'local'}`;
+
+    if (matchKey !== null && (incomingKey !== matchKey || (lastEventSeq > 0 && seq === 0 && (state.questionIndex || 0) === 0))) {
+      resetMatchTracking(incomingKey);
+    } else if (matchKey === null) {
+      matchKey = incomingKey;
+    }
+
+    latest = [state, myUserId, { localMode, gameMode }];
+
+    if (activeHold) {
+      if (state.status === 'cancelled') {
+        clearHoldAndContinue();
+      } else {
+        pendingUpdate = [state, myUserId, { localMode, gameMode }];
+        return;
+      }
+    }
+
+    const active = state.status === 'playing';
+    if (mode !== 'duel' && state.status !== lastStatus) {
+      if (active) onSound?.(`${mode}-start`);
+      if (state.status === 'ended' && state.winner) onSound?.(`${mode}-win`);
+    }
+    lastStatus = state.status;
+
+    const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
+    if (state.pendingShot && seq === lastEventSeq && active) return;
+    lastEventSeq = seq;
+
+    if (newEvent && root.isConnected) {
+      clearTimeout(impactTimer);
+      if (mode !== 'duel' && (newEvent.correct || newEvent.kind === 'shot')) {
+        onSound?.(mode === 'tug' ? 'tug-pull' : 'tank-fire');
+        if (mode === 'tank' && newEvent.correct) impactTimer = setTimeout(() => onSound?.('tank-hit'), 520);
+      }
+
+      const attacker = newEvent.player === state.challenger?.id ? state.challenger : state.opponent;
+      const type = ['energy', 'punch', 'kick'][Math.max(0, seq - 1) % 3];
+      const profile = DD2P_ATTACKS[attacker?.hero]?.[type];
+      const eventEnriched = {
+        ...newEvent,
+        type,
+        profile,
+        callout: profile?.callout,
+        answerIndex: Number.isInteger(newEvent.answerIndex)
+          ? newEvent.answerIndex
+          : (lastClickedChoice && lastClickedChoice.questionIndex === newEvent.questionIndex ? lastClickedChoice.choiceIndex : null),
+      };
+      if (lastClickedChoice && lastClickedChoice.questionIndex !== state.questionIndex) lastClickedChoice = null;
+
+      recordStatsFromEvent(state, eventEnriched, myUserId, localMode);
+      const feedback = buildDuelFeedback({
+        mode,
+        prevState: prevCommittedState || state,
+        nextState: state,
+        event: eventEnriched,
+        myUserId,
+        localMode,
+      });
+
+      if (feedback) {
+        activeHold = {
+          seq,
+          feedback,
+          effect: eventEnriched,
+          frozenQuestion: prevCommittedState?.question || state.question,
+          chosenIndex: eventEnriched.answerIndex,
+          nextState: state,
+        };
+        onHoldChange?.(true);
+        renderCurrent(state, myUserId, { localMode, gameMode }, activeHold);
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(clearHoldAndContinue, feedback.holdMs);
+        return;
+      }
+    }
+
+    prevCommittedState = state;
+    renderCurrent(state, myUserId, { localMode, gameMode }, null);
   }
 
   return {
     root,
     update,
     dispose: () => {
-      clearTimeout(effectTimer);
+      clearTimeout(holdTimer);
       clearTimeout(impactTimer);
       clearTimeout(shakeTimer);
+      onHoldChange?.(false);
       stage2d?.dispose();
       stageMode = 'duel';
       root.remove();

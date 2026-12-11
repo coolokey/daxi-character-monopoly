@@ -1,10 +1,22 @@
+import { tugAthlete } from './athletes.js';
+import { computeTugProgress, DUEL_TOTAL_QUESTIONS } from './feedback.js';
+import { tankDistance } from './tank.js';
+
 export const DUEL_MODES = Object.freeze({
-  duel: { title: '不打不相識', note: '答對發動專屬招式，5 題搶答快打', icon: '⚔' },
-  tug: { title: '校園拔河比賽', note: '答對就拉繩，5 題後答對較多的一方獲勝', icon: '⚑' },
-  tank: { title: '校門坦克大戰', note: '答對取得砲彈，調角度與火力，親手瞄準發射', icon: '▰' },
+  duel: { title: '不打不相識', note: '答對發動專屬招式，5 題輕鬆數學對決', icon: '⚔' },
+  tug: { title: '校園拔河比賽', note: '答對就往自己方向拉繩，5 題累積領先獲勝', icon: '⚑' },
+  tank: { title: '校門坦克大戰', note: '答對裝填砲彈，調角度與火力親手瞄準發射', icon: '▰' },
 });
 const ids = Object.keys(DUEL_MODES);
-const TUG_POSE_HEROES = new Set(['track-sprinter', 'science-maker', 'street-dancer']);
+const TUG_POSE_HEROES = new Set([
+  'basketball-ace',
+  'track-sprinter',
+  'science-maker',
+  'street-dancer',
+  'kendo-captain',
+  'code-maker',
+  'math-strategist',
+]);
 const LEFT_FACING_IDLE = new Set(['track-sprinter', 'astronomy-observer', 'nature-researcher']);
 
 // 只依不可變的對決識別抽選。房主／房客／重連使用同一值，不送客戶端答案或改伺服器判題。
@@ -33,26 +45,6 @@ function braidedRopeSvg() {
     </defs>
     <rect x="2" y="7" width="596" height="14" rx="7" fill="url(#hemp-twist)" stroke="#4f2d14" stroke-width="3.5"/>
     <line x1="8" y1="10.5" x2="592" y2="10.5" stroke="#fff4c4" stroke-width="1.5" opacity=".65"/>
-  </svg>`;
-}
-
-function tugGripHandsSvg(hero) {
-  const cuff = escape(hero.color || '#f47935');
-  const trim = escape(hero.accent || '#fff4df');
-  return `<svg class="tug-grip-hands" viewBox="0 0 100 64" aria-hidden="true">
-    <path d="M4 33L26 30" stroke="${cuff}" stroke-width="11" stroke-linecap="round"/>
-    <path d="M12 44L39 41" stroke="#ffd8b4" stroke-width="12" stroke-linecap="round"/>
-    <rect x="18" y="21" width="12" height="16" rx="4" fill="${cuff}" stroke="#3b2014" stroke-width="3"/>
-    <rect x="21" y="23" width="4" height="12" rx="2" fill="${trim}"/>
-    <g transform="translate(28,16)">
-      <rect x="0" y="2" width="26" height="23" rx="9" fill="#ffd8b4" stroke="#3b2014" stroke-width="3.2"/>
-      <path d="M7 4V23M14 4V23M20 5V22" stroke="#c8825a" stroke-width="2.2" stroke-linecap="round"/>
-    </g>
-    <g transform="translate(52,18)">
-      <rect x="0" y="2" width="26" height="23" rx="9" fill="#ffd8b4" stroke="#3b2014" stroke-width="3.2"/>
-      <path d="M7 4V23M14 4V23M20 5V22" stroke="#c8825a" stroke-width="2.2" stroke-linecap="round"/>
-    </g>
-    <path d="M84 11L94 5M86 24L96 24" stroke="#fff6b8" stroke-width="3" stroke-linecap="round"/>
   </svg>`;
 }
 
@@ -85,40 +77,139 @@ function tankCockpitControlsSvg(variant) {
 function tankBarrelSvg(variant) {
   const accent = variant === 'orange' ? '#ffd985' : '#bceeff';
   const body = variant === 'orange' ? '#f59f3c' : '#43a9e6';
-  return `<svg class="tank-barrel" viewBox="0 0 110 34" aria-hidden="true">
-    <rect x="6" y="10" width="84" height="14" rx="5" fill="${body}" stroke="#331d14" stroke-width="3.5"/>
-    <rect x="10" y="12.5" width="76" height="4" rx="2" fill="${accent}" opacity=".8"/>
-    <rect x="82" y="6" width="22" height="22" rx="6" fill="${accent}" stroke="#331d14" stroke-width="3.5"/>
-    <rect x="86" y="9" width="7" height="16" rx="2" fill="${body}" opacity=".45"/>
+  return `<svg class="tank-barrel" viewBox="0 0 124 38" aria-hidden="true">
+    <circle cx="16" cy="19" r="13" fill="${body}" stroke="#331d14" stroke-width="3.5"/>
+    <circle cx="16" cy="19" r="6" fill="${accent}" stroke="#331d14" stroke-width="2.4"/>
+    <rect x="18" y="11.5" width="84" height="15" rx="5" fill="${body}" stroke="#331d14" stroke-width="3.5"/>
+    <rect x="22" y="14" width="76" height="4.5" rx="2" fill="${accent}" opacity=".85"/>
+    <rect x="94" y="7" width="24" height="24" rx="6" fill="${accent}" stroke="#331d14" stroke-width="3.5"/>
+    <rect x="98" y="10" width="7" height="18" rx="2" fill="${body}" opacity=".5"/>
   </svg>`;
 }
 
-export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl) {
-  const players = [state.challenger, state.opponent];
-  const playingActor = effect?.player === players[0]?.id ? 'left' : 'right';
-  const scores = state.scores || [0, 0];
+/**
+ * Shared top status bar across all three minigames:
+ * shortened, thickened proportional bars + prominent Name / "你" badge + big scoreboard & remaining questions.
+ */
+export function buildSharedStatusBar({ mode, state, myUserId = null, base = './', heroes = [], localMode = false, effect = null } = {}) {
+  const players = [state?.challenger, state?.opponent];
+  const scores = state?.scores || [0, 0];
+  const health = state?.health || [50, 50];
   const sides = ['left', 'right'];
+  const qIndex = Math.max(0, Number(state?.questionIndex) || 0);
+  const currentNum = Math.min(DUEL_TOTAL_QUESTIONS, qIndex + 1);
+  const remaining = Math.max(0, DUEL_TOTAL_QUESTIONS - qIndex);
 
-  const hudCards = players.map((player, index) => {
-    const hero = heroes.find(item => item.id === player?.hero) || heroes[index] || heroes[0];
+  const cards = players.map((player, index) => {
     const side = sides[index];
-    const barPercent = mode === 'tank'
-      ? Math.max(0, Math.min(100, (state.health?.[index] ?? 50) * 2))
-      : Math.max(0, Math.min(100, (scores[index] || 0) * 20));
-    const subline = `${escape(hero.name)} · ${scores[index]} 分${mode === 'tank' ? ` · ${state.health?.[index] ?? 50} 盾值` : ''}`;
-    return `<div class="mini-team-hud mini-hud-${side}" style="--team-color:${hero.color}">
-      <strong>${escape(player?.name || '等待夥伴')}</strong>
-      <span>${subline}</span>
-      <div class="mini-team-bar"><i style="width:${barPercent}%"></i></div>
+    if (!player?.id) {
+      const reserveVal = Math.max(0, Math.min(50, Number(health[index] ?? 50)));
+      return `<div class="shared-hud-team shared-hud-${side} is-empty">
+        <strong class="hud-player-name">等待加入</strong>
+        <span class="hud-empty-note">${mode === 'tank' ? `${reserveVal} 盾值 · ` : ''}分享下方房號邀請夥伴</span>
+      </div>`;
+    }
+    const hero = heroes.find(item => item.id === player?.hero) || heroes[index] || heroes[0] || { id: 'basketball-ace', name: '英雄', color: '#f47935', portrait: '' };
+    const isMe = !localMode && Boolean(myUserId && player.id === myUserId);
+    const badgeHtml = isMe
+      ? '<em class="hud-role-badge is-me" aria-label="你自己">★ 你</em>'
+      : localMode
+        ? `<em class="hud-role-badge is-seat">${index === 0 ? '1P' : '2P'}</em>`
+        : player.id === 'cpu'
+          ? '<em class="hud-role-badge is-cpu">電腦</em>'
+          : '<em class="hud-role-badge is-rival">對手</em>';
+
+    let val = 0;
+    let max = 50;
+    let pct = 0;
+    let valueHtml = '';
+    if (mode === 'tug') {
+      val = Math.max(0, Math.min(DUEL_TOTAL_QUESTIONS, Number(scores[index]) || 0));
+      max = DUEL_TOTAL_QUESTIONS;
+      pct = Math.round((val / max) * 100);
+      valueHtml = `<span>得分 ${val}／${max}</span>`;
+    } else if (mode === 'tank') {
+      val = Math.max(0, Math.min(50, Number(health[index] ?? 50)));
+      max = 50;
+      pct = Math.round((val / max) * 100);
+      valueHtml = `<span>${val} 盾值／${max}</span>`;
+    } else {
+      val = Math.max(0, Math.min(50, Number(health[index] ?? 50)));
+      max = 50;
+      pct = Math.round((val / max) * 100);
+      valueHtml = `<span>HP ${val}／${max}</span>`;
+    }
+
+    let deltaHtml = '';
+    if (effect && player?.id) {
+      const hitThisSide = (mode === 'duel' && effect.correct && effect.player !== player.id)
+        || (mode === 'tank' && (effect.kind === 'shot' || effect.correct) && Number(effect.damage) > 0 && effect.player !== player.id);
+      const scoredThisSide = mode === 'tug' && effect.correct && effect.player === player.id;
+      if (hitThisSide) {
+        const dmg = mode === 'tank' ? Number(effect.damage) || 10 : 10;
+        deltaHtml = `<b class="hud-delta is-down">↓ −${dmg}</b>`;
+      } else if (scoredThisSide) {
+        deltaHtml = '<b class="hud-delta is-up">↑ ＋1 步</b>';
+      }
+    }
+
+    const avatarSrc = hero.portrait ? `${base}${hero.portrait}` : '';
+    const isActiveTurn = Boolean(state?.pendingShot?.player === player.id);
+
+    return `<div class="shared-hud-team shared-hud-${side}${isMe ? ' is-me-card' : ''}${isActiveTurn ? ' is-aim-turn' : ''}" style="--team-color:${escape(hero.color || '#f47935')}">
+      <div class="hud-team-head">
+        ${avatarSrc ? `<img class="hud-mini-avatar" src="${escape(avatarSrc)}" alt="">` : ''}
+        <div class="hud-name-block">
+          <div class="hud-name-line">${badgeHtml}<strong class="hud-player-name">${escape(player.name || '玩家')}</strong></div>
+          <small class="hud-hero-sub">${escape(hero.name)} · ${scores[index] ?? 0} 分</small>
+        </div>
+        ${deltaHtml}
+      </div>
+      <div class="hud-meter-line">
+        <div class="hud-meter-track" role="progressbar" aria-label="${mode === 'tug' ? '得分進度' : mode === 'tank' ? '護盾比例' : '體力比例'}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}">
+          <i class="${pct <= 30 && mode !== 'tug' ? 'is-low' : ''}" style="width:${pct}%"></i>
+          <span class="hud-meter-ticks" aria-hidden="true"><b></b><b></b><b></b><b></b></span>
+        </div>
+        <b class="hud-meter-readout">${valueHtml}</b>
+      </div>
     </div>`;
   });
 
-  const hudBar = `<div class="mini-hud-bar">${hudCards[0]}<div class="arena-round">ROUND ${Math.min(5, state.questionIndex + 1)}<small>／5</small></div>${hudCards[1]}</div>`;
+  const centerSub = state?.status === 'ended'
+    ? '對決完成'
+    : state?.status === 'waiting'
+      ? '準備開始'
+      : state?.pendingShot
+        ? `第 ${currentNum}／5 題 · 瞄準中`
+        : `第 ${currentNum}／5 題 · 剩 ${remaining} 題`;
+
+  return `<div class="shared-arena-hud">
+    ${cards[0]}
+    <div class="hud-center-pill">
+      <div class="hud-center-score" aria-label="目前比分 ${scores[0]} 比 ${scores[1]}">
+        <b>${scores[0] ?? 0}</b><span>：</span><b>${scores[1] ?? 0}</b>
+      </div>
+      <div class="hud-center-remain">${centerSub}</div>
+    </div>
+    ${cards[1]}
+  </div>`;
+}
+
+export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, options = {}) {
+  const { myUserId = null, localMode = false, aimAngle = 45, targetDistance = tankDistance(state?.questionIndex || 0) } = options;
+  const players = [state.challenger, state.opponent];
+  const playingActor = effect?.player === players[0]?.id ? 'left' : 'right';
+  const mySeat = !localMode && myUserId ? (players[0]?.id === myUserId ? 0 : players[1]?.id === myUserId ? 1 : -1) : -1;
+  const scores = state.scores || [0, 0];
+  const sides = ['left', 'right'];
+
+  const statusBar = buildSharedStatusBar({ mode, state, myUserId, base, heroes, localMode, effect });
 
   const fighters = players.map((player, index) => {
     const hero = heroes.find(item => item.id === player?.hero) || heroes[index] || heroes[0];
     const side = sides[index];
     const attacking = Boolean(effect?.correct && player?.id && effect.player === player.id);
+    const wrongMiss = Boolean(effect && !effect.correct && player?.id && effect.player === player.id);
     const hit = Boolean(effect?.correct && player?.id && effect.player !== player.id);
     const aiming = Boolean(state.pendingShot?.player === player?.id && player?.id);
     if (!player?.id) {
@@ -131,6 +222,7 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl) {
       const hullSrc = `${base}duel/dd2p/props/tank-${variant}.webp`;
       return `<div class="mini-team mini-team-${side}${aiming ? ' is-aiming' : ''}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}" style="--team-color:${hero.color}">
         <div class="mini-tank mini-tank-${variant}" role="img" aria-label="${escape(hero.name)}坐在艙內操作卡通坦克">
+          ${aiming ? `<span class="tank-angle-chip">📐 ${Math.round(aimAngle)}°</span>` : ''}
           <img class="mini-tank-pilot${flipSprite ? ' is-flipped-source' : ''}" src="${escape(sprite)}" alt="${escape(hero.name)}角色">
           ${tankBarrelSvg(variant)}
           <img class="mini-tank-hull" src="${escape(hullSrc)}" alt="${variant === 'orange' ? '橘色' : '藍色'}卡通坦克">
@@ -139,44 +231,74 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl) {
       </div>`;
     }
     const hasTugPose = TUG_POSE_HEROES.has(hero.id);
-    const sprite = hasTugPose
-      ? `${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`
-      : `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
-    return `<div class="mini-team mini-team-${side}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}" style="--team-color:${hero.color}">
-      <div class="mini-puller${hasTugPose ? ' has-tug-pose' : ''}" role="img" aria-label="${escape(hero.name)}雙手緊握麻繩奮力拔河">
-        <img class="mini-hero-img${!hasTugPose && flipSprite ? ' is-flipped-source' : ''}" src="${escape(sprite)}" alt="${escape(hero.name)}角色">
-        ${!hasTugPose ? tugGripHandsSvg(hero) : ''}
-        ${attacking ? '<em class="mini-badge mini-badge-pull">用力拉！</em>' : hit ? '<em class="mini-badge mini-badge-slip">💦 撐住！</em>' : ''}
+    const poseHtml = hasTugPose
+      ? `<img class="mini-hero-img" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色" onerror="this.hidden=true;this.nextElementSibling.hidden=false;"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
+      : `<div class="tug-svg-wrap">${tugAthlete(hero)}</div>`;
+
+    const badgeText = attacking
+      ? '<em class="mini-badge mini-badge-pull">💪 用力拉！</em>'
+      : wrongMiss
+        ? '<em class="mini-badge mini-badge-slip">💦 穩住重心！</em>'
+        : hit
+          ? '<em class="mini-badge mini-badge-slip">💦 撐住！</em>'
+          : '';
+    return `<div class="mini-team mini-team-${side}${attacking ? ' is-performing' : ''}${hit || wrongMiss ? ' is-struck' : ''}" style="--team-color:${hero.color}">
+      ${badgeText}
+      <div class="mini-puller has-tug-pose" role="img" aria-label="${escape(hero.name)}雙手緊握麻繩奮力拔河">
+        ${poseHtml}
       </div>
     </div>`;
   }).join('');
 
   const before = [...scores];
   if (effect?.correct) before[playingActor === 'left' ? 0 : 1] = Math.max(0, before[playingActor === 'left' ? 0 : 1] - 1);
+  const tugProg = computeTugProgress(scores, state.questionIndex, mySeat);
+  const beforeProg = computeTugProgress(before, state.questionIndex, mySeat);
+  const isWrongSlip = mode === 'tug' && Boolean(effect && !effect.correct && effect.player);
+  const slipOffset = isWrongSlip ? (playingActor === 'left' ? 3.8 : -3.8) : 0;
+  const targetOffset = tugProg.visualOffsetPct + slipOffset;
+  const fromOffset = beforeProg.visualOffsetPct;
 
-  const tug = `<div class="tug-lane" aria-hidden="true"></div>
+  const tug = `<div class="tug-steps-pill" aria-live="polite">${escape(tugProg.stepsText)}</div>
+    <div class="tug-lane" aria-hidden="true">
+      <div class="tug-scale">
+        <span class="tug-end left">左勝</span>
+        <i>3</i><i>2</i><i>1</i>
+        <b>中線</b>
+        <i>1</i><i>2</i><i>3</i>
+        <span class="tug-end right">右勝</span>
+      </div>
+    </div>
     <div class="tug-centerline" aria-hidden="true"></div>
-    <div class="tug-rope${effect?.correct ? ' is-pulling' : ''}" style="--pull:${tugPosition(scores)}%;--pull-from:${tugPosition(before)}%">
+    <div class="tug-rope${effect?.correct ? ' is-pulling' : isWrongSlip ? ' is-slipping' : ''}" style="--pull-visual:${targetOffset}%;--pull-from-visual:${fromOffset}%">
       ${braidedRopeSvg()}
       <span class="tug-flag" aria-hidden="true">⚑</span>
     </div>`;
 
   const shotText = effect?.damage === 0
-    ? '落空！差一點點'
+    ? `💨 落空！偏差 ${Math.round(Math.abs((Number(effect?.landing) || 0) - (Number(effect?.distance) || targetDistance)))}m`
     : effect?.damage === 5
-      ? '擦邊！−5 盾值'
-      : '命中！−10 盾值';
+      ? '⚡ 擦邊命中！護盾 −5'
+      : '💥 直接命中！護盾 −10';
   const shot = mode === 'tank' && effect && (effect.kind === 'shot' || effect.correct)
-    ? `<div class="tank-shot from-${playingActor}${effect.damage === 0 ? ' is-miss' : ''}"><b>${shotText}</b></div>`
+    ? `<div class="tank-shot from-${playingActor}${effect.damage === 0 ? ' is-miss' : effect.damage === 5 ? ' is-graze' : ''}"><b>${shotText}</b></div>`
     : '';
+  const rightAiming = state.pendingShot?.player && state.pendingShot.player === players[1]?.id;
+  const midDist = Math.round(targetDistance / 2);
   const tankFloor = mode === 'tank'
-    ? `<div class="tank-lane" aria-hidden="true"><span>0m</span><span>120m</span><span>240m</span></div>`
+    ? `<div class="tank-lane" aria-hidden="true">${
+        rightAiming
+          ? `<span>🎯 目標 ${targetDistance}m</span><span>${midDist}m</span><span>0m 砲口</span>`
+          : `<span>0m 砲口</span><span>${midDist}m</span><span>🎯 目標 ${targetDistance}m</span>`
+      }</div>`
     : '';
 
-  return `<div class="mini-arena mini-arena-${mode}" aria-label="${DUEL_MODES[mode].title}舞台" style="--mini-scene:url('${escape(sceneUrl)}')">
-    ${hudBar}
-    ${mode === 'tug' ? tug : tankFloor}
-    ${fighters}
-    ${shot}
+  return `<div class="arena-shell arena-shell-${mode}">
+    ${statusBar}
+    <div class="mini-arena mini-arena-${mode}" aria-label="${DUEL_MODES[mode].title}舞台" style="--mini-scene:url('${escape(sceneUrl)}');--aim-angle:${Math.round(aimAngle)}deg">
+      ${mode === 'tug' ? tug : tankFloor}
+      ${fighters}
+      ${shot}
+    </div>
   </div>`;
 }

@@ -123,7 +123,7 @@ const duelAudio=createDuelVoice({settings,onSpeak:({heroId,text})=>showSpeechBub
 function duelAnswerVoice(actor,target,correct,winner=null){void duelAudio.play({actor,target,correct,winner});}
 function clearDuelTimers(){clearTimeout(duelPollTimer);duelPollTimer=null;clearTimeout(duelLocalTimer);duelLocalTimer=null;duelAudio.cancel();}
 function disposeDuel(){clearDuelTimers();duelView?.dispose();duelView=null;duelMatchId=null;duelLatest=null;duelBusy=false;settings.presentationActive=false;}
-async function finishDuel(){
+async function finishDuel({returnHome=true}={}){
  const snapshot=duelLatest;
  if(duelMatchId)duelDismissedIds.add(duelMatchId);
  disposeDuel();
@@ -134,8 +134,8 @@ async function finishDuel(){
  if(game?.phase==='event'&&game.queue?.[0]?.kind==='duel'&&
     (!snapshot?.kind||snapshot.kind!=='formal'||snapshot.challenger?.id===getProfile()?.userId)){
   resolveDuel(game,{serverAwarded:game.mode==='battle-realtime'});save();render();
-  if(game.phase==='event')presentEvent();
- }else if(!game)setup();
+  if(returnHome&&game.phase==='event')presentEvent();
+ }else if(returnHome&&!game)setup();
 }
 const duelDismissedIds=new Set();
 function isStaleDuelState(prev,next){
@@ -155,7 +155,7 @@ function renderDuelState(state){
  if(!duelView){
   if(modal.open)modal.close();
   settings.presentationActive=true;
-  duelView=createDuelView({onSound:cue=>play(cue,settings),
+  duelView=createDuelView({onSound:cue=>play(cue,settings),profileId:me||'guest',
    onFire:async(angle,power)=>{
     if(duelBusy||!duelMatchId)return;
     const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
@@ -176,6 +176,22 @@ function renderDuelState(state){
     try{const next=await duelClient.acceptFormal(id);if(duelMatchId===id)renderDuelState(next);}
     catch(err){notify(err.message);}
     finally{duelBusy=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+   },
+   onReplay:async mode=>{
+    if(duelBusy)return;
+    duelSyncEpoch++;
+    const wasPractice=duelLatest?.kind==='practice';
+    await finishDuel({returnHome:false});
+    if(wasPractice&&getProfile())await createPracticeDuel(mode);
+    else launchLocalDuel({practice:true,fromBoard:false,gameMode:mode});
+   },
+   onSwitchMode:async nextMode=>{
+    if(duelBusy)return;
+    duelSyncEpoch++;
+    const wasPractice=duelLatest?.kind==='practice';
+    await finishDuel({returnHome:false});
+    if(wasPractice&&getProfile())await createPracticeDuel(nextMode);
+    else launchLocalDuel({practice:true,fromBoard:false,gameMode:nextMode});
    },
    onCancel:async()=>{if(duelBusy)return;duelBusy=true;duelSyncEpoch++;try{await duelClient.cancel(duelMatchId);}catch(err){notify(err.message);}finally{duelBusy=false;await finishDuel();}},
    onExit:async()=>{if(duelBusy)return;duelSyncEpoch++;if(duelLatest?.status==='waiting'&&duelMatchId){try{await duelClient.cancel(duelMatchId);}catch{}}await finishDuel();},
@@ -224,43 +240,66 @@ function launchLocalDuel({practice=false,fromBoard=false,targetIndex=1,gameMode=
  const opponent=practice?{id:'cpu',name:'練習電腦',hero:HEROES.find(h=>h.id!==challenger.hero)?.id||HEROES[1].id}:{id:'local-opponent',name:game.players[targetIndex].name,hero:heroFor(targetIndex).id};
  let state=createDuelState(createDuelQuestionSet(Date.now()),{gameMode});
  let localEventSeq=0;
+ let holdingFeedback=false;
+ let boardSettled=false;
+ const matchId=`local-${gameMode}-${Date.now()}-${Math.floor(Math.random()*9999)}`;
  const localMode=!practice;
- const viewState=()=>({kind:practice?'practice':'formal',status:state.status,
+ const viewState=()=>({id:matchId,kind:practice?'practice':'formal',status:state.status,
   challenger,opponent,gameMode,pendingShot:state.pendingShot?{player:state.pendingShot.seat===0?challenger.id:opponent.id}:null,questionIndex:state.questionIndex,question:state.questions[state.questionIndex]||null,
   eligible:state.eligible.flatMap((flag,index)=>flag?[index===0?challenger.id:opponent.id]:[]),
   scores:state.scores,health:state.health,winner:state.winner===null?null:state.winner===0?challenger.id:opponent.id,
   lastEvent:state.lastAnswer?{...state.lastAnswer,player:state.lastAnswer.seat===0?challenger.id:opponent.id,seq:localEventSeq}:null,
   eventSeq:localEventSeq});
- const finish=()=>{clearDuelTimers();duelView?.dispose();duelView=null;settings.presentationActive=false;
+ const settleBoardOnce=()=>{
   const onBoard=Boolean(fromBoard||(!practice&&game?.phase==='event'&&game.queue[0]?.kind==='duel'));
-  if(onBoard&&game?.phase==='event'&&game.queue[0]?.kind==='duel'){
+  if(!boardSettled&&onBoard&&game?.phase==='event'&&game.queue[0]?.kind==='duel'){
+   boardSettled=true;
    const winnerPlayerIndex=state.status==='ended'&&state.winner!==null?(state.winner===0?game.current:(practice?null:targetIndex)):null;
    resolveDuel(game,{winnerPlayerIndex});
-   save();render();if(game.phase==='event')presentEvent();
-  }else if(practice&&!onBoard)setup();};
+   save();render();
+  }
+  return onBoard;
+ };
+ const cleanup=()=>{clearDuelTimers();duelView?.dispose();duelView=null;settings.presentationActive=false;};
+ const finish=()=>{cleanup();const onBoard=settleBoardOnce();
+  if(onBoard&&game?.phase==='event')presentEvent();
+  else if(practice&&!onBoard&&!game)openPracticeArcadeModal();
+  else if(game)render();};
+ const relaunchMode=nextMode=>{settleBoardOnce();cleanup();launchLocalDuel({practice:true,fromBoard:false,gameMode:nextMode});};
  const fireLocal=(angle,power,seat=state.pendingShot?.seat)=>{
   const next=fireLocalTank(state,seat,angle,power);if(next===state)return;state=next;localEventSeq++;
   const answer=state.lastAnswer;duelAnswerVoice(seat===0?challenger.hero:opponent.hero,seat===0?opponent.hero:challenger.hero,answer.hit,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
   duelView.update(viewState(),challenger.id,{localMode,gameMode});if(state.status!=='ended')scheduleCpu();
  };
- duelView=createDuelView({onSound:cue=>play(cue,settings),onFire:(angle,power)=>fireLocal(angle,power,localMode?state.pendingShot?.seat:0),onAnswer:(_,choice,seat)=>{
-  state=submitDuelAnswer(state,localMode?seat:0,choice);
-  const answer=state.lastAnswer;
-  if(answer)localEventSeq++;
-  if(answer?.kind==='aim'){play('correct',settings);duelVoice(answer.seat===0?challenger.hero:opponent.hero,'good');}
-  else if(answer){play(answer.correct?'correct':'retry',settings);duelAnswerVoice(answer.seat===0?challenger.hero:opponent.hero,answer.seat===0?opponent.hero:challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);}
-  duelView.update(viewState(),challenger.id,{localMode,gameMode});
-  if(state.status==='ended')return;
-  scheduleCpu();
- },onCancel:finish,onExit:finish});
- const scheduleCpu=()=>{clearTimeout(duelLocalTimer);if(practice&&state.status==='playing'&&state.pendingShot?.seat===1){duelLocalTimer=setTimeout(()=>fireLocal(45,Math.round(Math.sqrt(tankDistance(state.questionIndex)*9.8))),1500);return;}if(!practice||state.status!=='playing'||!state.eligible[1])return;
-  duelLocalTimer=setTimeout(()=>{if(!duelView||state.status!=='playing'||!state.eligible[1])return;
+ const scheduleCpu=()=>{
+  clearTimeout(duelLocalTimer);duelLocalTimer=null;
+  if(holdingFeedback||!practice||state.status!=='playing')return;
+  if(state.pendingShot?.seat===1){duelLocalTimer=setTimeout(()=>fireLocal(45,Math.round(Math.sqrt(tankDistance(state.questionIndex)*9.8))),1500);return;}
+  if(!state.eligible[1])return;
+  duelLocalTimer=setTimeout(()=>{if(!duelView||holdingFeedback||state.status!=='playing'||!state.eligible[1])return;
    const index=Math.random()<.55?state.questions[state.questionIndex].answerIndex:(state.questions[state.questionIndex].answerIndex+1)%4;
    state=submitDuelAnswer(state,1,index);
    if(state.lastAnswer)localEventSeq++;
    const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);if(answer.kind==='aim')duelVoice(opponent.hero,'good');else duelAnswerVoice(opponent.hero,challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
    duelView.update(viewState(),challenger.id,{localMode,gameMode});if(state.status!=='ended')scheduleCpu();
-  },state.eligible[0]?4500:900);};
+  },state.eligible[0]?4500:550);
+ };
+ duelView=createDuelView({onSound:cue=>play(cue,settings),profileId:getProfile()?.userId||'guest',
+  onHoldChange:holding=>{holdingFeedback=holding;if(holding){clearTimeout(duelLocalTimer);duelLocalTimer=null;}else{scheduleCpu();}},
+  onFire:(angle,power)=>fireLocal(angle,power,localMode?state.pendingShot?.seat:0),
+  onAnswer:(_,choice,seat)=>{
+   state=submitDuelAnswer(state,localMode?seat:0,choice);
+   const answer=state.lastAnswer;
+   if(answer)localEventSeq++;
+   if(answer?.kind==='aim'){play('correct',settings);duelVoice(answer.seat===0?challenger.hero:opponent.hero,'good');}
+   else if(answer){play(answer.correct?'correct':'retry',settings);duelAnswerVoice(answer.seat===0?challenger.hero:opponent.hero,answer.seat===0?opponent.hero:challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);}
+   duelView.update(viewState(),challenger.id,{localMode,gameMode});
+   if(state.status==='ended')return;
+   scheduleCpu();
+  },
+  onReplay:mode=>relaunchMode(mode),
+  onSwitchMode:nextMode=>relaunchMode(nextMode),
+  onCancel:finish,onExit:finish});
  if(modal.open)modal.close();settings.presentationActive=true;duelView.update(viewState(),challenger.id,{localMode,gameMode});scheduleCpu();
 }
 function isBattleMode(){return Boolean(game&&(game.mode==='battle-realtime'||game.mode==='battle-turn'));}

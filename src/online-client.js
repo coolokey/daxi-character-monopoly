@@ -18,101 +18,11 @@ import {
   computeWeeklyLeague,
   computeHelperBoard,
   computeExplorerBoard,
-  isTestLeaderboardEntry,
 } from './online-logic.js';
 
 const STORAGE_KEY = 'daxi-online-v1';
 const PENDING_OAUTH_KEY = 'daxi-online-pending-oauth';
 const VALID_HERO_IDS = new Set(HEROES.map(h => h.id));
-
-async function hashLocalPin(userId, pin) {
-  const input = `daxi-local-pin-v1:${userId}:${pin}`;
-  try {
-    if (globalThis.crypto?.subtle && typeof TextEncoder !== 'undefined') {
-      const bytes = new TextEncoder().encode(input);
-      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch {
-    // 略過，改用備援雜湊
-  }
-  let h1 = 2166136261;
-  let h2 = 33554467;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 16777619);
-    h2 = Math.imul(h2 ^ (ch + i), 2246822519);
-  }
-  return `f-${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
-}
-
-export function validateClassPinInput({ classCode, seatNo, pin, nickname } = {}) {
-  const fields = {};
-  const missingLabels = [];
-  const formatErrors = [];
-  const rawCls = String(classCode ?? '').trim();
-  const rawSeat = String(seatNo ?? '').trim();
-  const rawPin = String(pin ?? '').trim();
-  const rawNick = String(nickname ?? '').trim();
-
-  const cls = validateClassCode(rawCls);
-  if (!cls) {
-    if (!rawCls) {
-      missingLabels.push('班級');
-      fields.classCode = '請填寫 3 碼班級';
-    } else {
-      fields.classCode = '班級須為 7xx／8xx／9xx 的 3 碼數字（例：803）';
-      formatErrors.push(fields.classCode);
-    }
-  }
-
-  const seat = validateSeatNo(rawSeat);
-  if (!seat) {
-    if (!rawSeat) {
-      missingLabels.push('座號');
-      fields.seatNo = '請填寫 1～45 座號';
-    } else {
-      fields.seatNo = '座號請填入 1～45 之間的整數';
-      formatErrors.push(fields.seatNo);
-    }
-  }
-
-  const validPin = validatePin(rawPin);
-  if (!validPin) {
-    if (!rawPin) {
-      missingLabels.push('4 碼 PIN');
-      fields.pin = '請設定 4 位數字 PIN';
-    } else {
-      fields.pin = 'PIN 碼須為 4 位數字（例：2468）';
-      formatErrors.push(fields.pin);
-    }
-  }
-
-  const nick = validateNickname(rawNick);
-  if (!nick) {
-    if (!rawNick) {
-      missingLabels.push('排行榜暱稱');
-      fields.nickname = '請填寫排行榜暱稱';
-    } else {
-      fields.nickname = '暱稱請輸入 1～16 個有效字元';
-      formatErrors.push(fields.nickname);
-    }
-  }
-
-  const messages = [];
-  if (missingLabels.length) messages.push(`請填寫以下必填欄位：${missingLabels.join('、')}`);
-  for (const msg of formatErrors) messages.push(msg);
-
-  return {
-    ok: messages.length === 0,
-    cls,
-    seat,
-    validPin,
-    nick,
-    fields,
-    message: messages.join('；'),
-  };
-}
 
 const SEEDED_PEERS = [
   { userId: 'peer-803-01', classCode: '803', nickname: '溪羽隊長', heroId: 'basketball-ace', streakDays: 6, weeklyPoints: 340, helperPoints: 14, uniqueCorrectCount: 78, unlockedLandmarks: ['wishing-well', 'balloon', 'star-dome'], leagueGroup: 1 },
@@ -140,39 +50,6 @@ const supabase = SUPABASE_URL && SUPABASE_KEY
       auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce' },
     })
   : null;
-
-const PIN_MAX_ATTEMPTS = 5;
-const PIN_LOCK_MS = 15 * 60 * 1000;
-
-let onlineDepsOverride = null;
-export function configureOnlineClientDeps(overrides = null) {
-  onlineDepsOverride = overrides;
-}
-function activeSupabase() {
-  return onlineDepsOverride && 'supabase' in onlineDepsOverride ? onlineDepsOverride.supabase : supabase;
-}
-function activeProfile() {
-  return onlineDepsOverride && 'profile' in onlineDepsOverride ? onlineDepsOverride.profile : currentProfile;
-}
-function setActiveProfile(next) {
-  if (onlineDepsOverride && 'profile' in onlineDepsOverride) {
-    onlineDepsOverride.profile = next;
-  } else {
-    currentProfile = next;
-  }
-}
-function isMissingRpcOrFnError(error) {
-  if (!error) return false;
-  const code = String(error.code || '');
-  const msg = String(error.message || '');
-  const status = Number(error.status || error?.context?.status || 0);
-  return (
-    code === 'PGRST202'
-    || code === '42883'
-    || status === 404
-    || /Could not find the function|does not exist|not found/i.test(msg)
-  );
-}
 
 let currentProfile = null;
 let activityQueue = Promise.resolve();
@@ -202,7 +79,7 @@ export function isGoogleAuthEnabled() {
 }
 
 export function getSupabaseClient() {
-  return activeSupabase();
+  return supabase;
 }
 
 function sanitizeHeroId(heroId) {
@@ -213,10 +90,8 @@ function defaultLocalStore() {
   return {
     activeUserId: null,
     accounts: {},
-    pinAttempts: {},
     weeklyStats: {},
     blitzRuns: {},
-    guestBlitzRuns: {},
     solvedQuestions: {},
   };
 }
@@ -229,10 +104,8 @@ function readLocalStore() {
     return {
       activeUserId: parsed.activeUserId || null,
       accounts: parsed.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {},
-      pinAttempts: parsed.pinAttempts && typeof parsed.pinAttempts === 'object' ? parsed.pinAttempts : {},
       weeklyStats: parsed.weeklyStats && typeof parsed.weeklyStats === 'object' ? parsed.weeklyStats : {},
       blitzRuns: parsed.blitzRuns && typeof parsed.blitzRuns === 'object' ? parsed.blitzRuns : {},
-      guestBlitzRuns: parsed.guestBlitzRuns && typeof parsed.guestBlitzRuns === 'object' ? parsed.guestBlitzRuns : {},
       solvedQuestions: parsed.solvedQuestions && typeof parsed.solvedQuestions === 'object' ? parsed.solvedQuestions : {},
     };
   } catch {
@@ -283,42 +156,22 @@ function ensureLocalWeeklyRow(store, profile, weekKey) {
 }
 
 export function getOnlineMode() {
-  return activeSupabase() ? 'supabase' : 'local';
+  return supabase ? 'supabase' : 'local';
 }
 
 export function getProfile() {
-  const prof = activeProfile();
-  return prof ? { ...prof } : null;
+  return currentProfile ? { ...currentProfile } : null;
 }
 
 async function ensureSupabaseProfile(user, fallbackMeta = {}) {
-  const sb = activeSupabase();
-  const weekKey = getTaipeiWeekKey();
-  const desiredClass = validateClassCode(fallbackMeta.classCode);
-  const desiredNick = validateNickname(fallbackMeta.nickname || user.user_metadata?.full_name || '');
-  const desiredHero = fallbackMeta.heroId ? sanitizeHeroId(fallbackMeta.heroId) : null;
-
-  if (fallbackMeta.explicitUpdate || desiredClass || desiredNick) {
-    const { data: rpcData, error: rpcErr } = await sb.rpc('ensure_student_profile_atomic', {
-      p_class_code: desiredClass || '803',
-      p_seat_no: validateSeatNo(fallbackMeta.seatNo) || 1,
-      p_nickname: desiredNick || '大溪探險家',
-      p_hero_id: desiredHero || 'basketball-ace',
-      p_auth_mode: fallbackMeta.authMode || 'google',
-    });
-    if (!rpcErr && rpcData?.ok && rpcData.profile) {
-      return normalizeRemoteProfile(rpcData.profile, fallbackMeta.authMode || rpcData.auth_mode || 'google');
-    }
-    if (rpcErr && !isMissingRpcOrFnError(rpcErr)) throw rpcErr;
-  }
-
-  const { data: existing, error } = await sb
+  const { data: existing, error } = await supabase
     .from('public_profiles')
     .select('*')
     .eq('user_id', user.id)
     .maybeSingle();
   if (error) throw error;
 
+  const weekKey = getTaipeiWeekKey();
   if (existing) {
     let row = existing;
     if (fallbackMeta.explicitUpdate) {
@@ -326,7 +179,7 @@ async function ensureSupabaseProfile(user, fallbackMeta = {}) {
       const nextNick = validateNickname(fallbackMeta.nickname) || existing.nickname;
       const nextHero = fallbackMeta.heroId ? sanitizeHeroId(fallbackMeta.heroId) : existing.hero_id;
       if (nextClass !== existing.class_code || nextNick !== existing.nickname || nextHero !== existing.hero_id) {
-        const { data: updated, error: upErr } = await sb
+        const { data: updated, error: upErr } = await supabase
           .from('public_profiles')
           .update({ class_code: nextClass, nickname: nextNick, hero_id: nextHero, updated_at: new Date().toISOString() })
           .eq('user_id', user.id)
@@ -335,34 +188,34 @@ async function ensureSupabaseProfile(user, fallbackMeta = {}) {
         if (!upErr && updated) row = updated;
       }
     }
-    await sb.from('weekly_stats').upsert(
+    await supabase.from('weekly_stats').upsert(
       { week_key: weekKey, user_id: user.id, class_code: row.class_code, league_group: 1 },
       { onConflict: 'week_key,user_id', ignoreDuplicates: true }
     );
     return normalizeRemoteProfile(row, fallbackMeta.authMode || 'google');
   }
 
-  const classCode = desiredClass || '803';
-  const nickname = desiredNick || '大溪探險家';
-  const heroId = desiredHero || HEROES[0].id;
+  const classCode = validateClassCode(fallbackMeta.classCode) || '803';
+  const nickname = validateNickname(fallbackMeta.nickname || user.user_metadata?.full_name || '大溪探險家') || '大溪探險家';
+  const heroId = sanitizeHeroId(fallbackMeta.heroId);
   const payload = {
     user_id: user.id,
     class_code: classCode,
     nickname,
     hero_id: heroId,
   };
-  const { data: created, error: insertErr } = await sb
+  const { data: created, error: insertErr } = await supabase
     .from('public_profiles')
     .upsert(payload, { onConflict: 'user_id' })
     .select('*')
     .single();
   if (insertErr) throw insertErr;
 
-  await sb.from('private_student_meta').upsert(
+  await supabase.from('private_student_meta').upsert(
     { user_id: user.id, seat_no: fallbackMeta.seatNo || 1, auth_mode: fallbackMeta.authMode || 'google' },
     { onConflict: 'user_id' }
   );
-  await sb.from('weekly_stats').upsert(
+  await supabase.from('weekly_stats').upsert(
     { week_key: weekKey, user_id: user.id, class_code: classCode, league_group: 1 },
     { onConflict: 'week_key,user_id', ignoreDuplicates: true }
   );
@@ -491,91 +344,45 @@ export async function signInWithGoogle({ classCode = '803', nickname = '', heroI
   return { redirected: false, profile: getProfile() };
 }
 
-async function parseFunctionError(error) {
-  const ctx = error?.context;
-  if (ctx && typeof ctx.json === 'function') {
-    try {
-      const body = await ctx.json();
-      if (body && typeof body === 'object') {
-        return { status: ctx.status || error?.status || 0, ...body };
-      }
-    } catch {
-      // ignore non-json response
-    }
-  }
-  return { status: error?.status || 0, message: error?.message || null, reason: null };
-}
-
 /**
- * 班級＋座號＋4 碼 PIN 雙軌免信箱登入 / 自動建檔（支援 Edge Function 5 次錯鎖 15 分鐘與本機雜湊）。
+ * 班級＋座號＋4 碼 PIN 雙軌免信箱登入 / 自動建檔。
  */
 export async function signInWithClassPin({ classCode, seatNo, pin, nickname, heroId = HEROES[0].id } = {}) {
-  const checked = validateClassPinInput({ classCode, seatNo, pin, nickname });
-  if (!checked.ok) {
-    const err = new Error(checked.message || '請檢查班級、座號、4 碼 PIN 與暱稱。');
-    err.fieldErrors = checked.fields;
-    throw err;
-  }
-  const { cls, seat, validPin, nick } = checked;
+  const cls = validateClassCode(classCode);
+  const seat = validateSeatNo(seatNo);
+  const validPin = validatePin(pin);
+  const nick = validateNickname(nickname);
+  if (!cls) throw new Error('班級格式為 3 碼數字（例如 701、803、905）。');
+  if (!seat) throw new Error('座號請填入 1～45 之間的整數。');
+  if (!validPin) throw new Error('請設定 4 位數字 PIN 碼（例如 2468）。');
+  if (!nick) throw new Error('請輸入 1～16 字的排行榜暱稱（不可使用真實全名也 OK）。');
 
   const cleanHero = sanitizeHeroId(heroId);
-  const sb = activeSupabase();
 
-  if (sb) {
+  if (supabase) {
+    const creds = buildClassPinCredentials(cls, seat, validPin);
     let authUser = null;
-    let handledByEdge = false;
-    if (sb.functions && typeof sb.functions.invoke === 'function') {
-      const { data: fnData, error: fnErr } = await sb.functions.invoke('class-pin-auth', {
-        body: { action: 'signin', classCode: cls, seatNo: seat, pin: validPin, nickname: nick, heroId: cleanHero },
-      });
-      if (!fnErr && fnData?.ok && fnData.session?.access_token) {
-        handledByEdge = true;
-        await sb.auth.setSession({
-          access_token: fnData.session.access_token,
-          refresh_token: fnData.session.refresh_token,
-        });
-        authUser = fnData.user || fnData.session.user;
-      } else if (!fnErr && fnData && fnData.ok === false) {
-        const err = new Error(fnData.message || '登入失敗，請確認 PIN 碼。');
-        err.reason = fnData.reason;
-        throw err;
-      } else if (fnErr) {
-        const parsed = await parseFunctionError(fnErr);
-        const isNotDeployed = parsed.status === 404
-          || /Requested function was not found|Failed to send a request to the Edge Function/i.test(String(fnErr.message || ''));
-        if (!isNotDeployed) {
-          const err = new Error(parsed.message || 'PIN 驗證失敗，請稍後再試。');
-          err.reason = parsed.reason;
-          throw err;
+    const signInRes = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password });
+    if (!signInRes.error && signInRes.data?.user) {
+      authUser = signInRes.data.user;
+    } else {
+      const signUpRes = await supabase.auth.signUp({ email: creds.email, password: creds.password });
+      if (signUpRes.error) {
+        if (signUpRes.error.code === 'user_already_exists') {
+          throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
         }
+        if (signUpRes.error.code === 'over_email_send_rate_limit') {
+          throw new Error('Supabase 目前仍開啟寄信驗證且達每小時寄信上限，請管理員到 Dashboard → Auth → Providers → Email 關閉「Confirm email」即可免寄信 3 秒速登！');
+        }
+        throw new Error(`無法建立帳號（${signUpRes.error.code || signUpRes.error.message}）`);
       }
-    }
-
-    if (!handledByEdge) {
-      const creds = buildClassPinCredentials(cls, seat, validPin);
-      const signInRes = await sb.auth.signInWithPassword({ email: creds.email, password: creds.password });
-      if (!signInRes.error && signInRes.data?.user) {
-        authUser = signInRes.data.user;
-      } else {
-        const signUpRes = await sb.auth.signUp({ email: creds.email, password: creds.password });
-        if (signUpRes.error) {
-          if (signUpRes.error.code === 'user_already_exists') {
-            throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
-          }
-          if (signUpRes.error.code === 'over_email_send_rate_limit') {
-            throw new Error('Supabase 目前仍開啟寄信驗證且達每小時寄信上限，請管理員到 Dashboard → Auth → Providers → Email 關閉「Confirm email」即可免寄信 3 秒速登！');
-          }
-          throw new Error(`無法建立帳號（${signUpRes.error.code || signUpRes.error.message}）`);
-        }
-        if (!signUpRes.data?.session) {
-          throw new Error('Supabase 專案預設仍開啟「Confirm email」，請管理員到 Dashboard → Authentication → Providers → Email 關閉「Confirm email」後，即可 3 秒免信箱速登！');
-        }
-        authUser = signUpRes.data?.user;
+      if (!signUpRes.data?.session) {
+        throw new Error('Supabase 專案預設仍開啟「Confirm email」，請管理員到 Dashboard → Authentication → Providers → Email 關閉「Confirm email」後，即可 3 秒免信箱速登！');
       }
+      authUser = signUpRes.data?.user;
     }
-
     if (!authUser) throw new Error('無法建立帳號，請稍後再試。');
-    const prof = await ensureSupabaseProfile(authUser, {
+    currentProfile = await ensureSupabaseProfile(authUser, {
       classCode: cls,
       seatNo: seat,
       nickname: nick,
@@ -583,51 +390,22 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
       explicitUpdate: true,
       authMode: 'class-pin',
     });
-    setActiveProfile(prof);
     return getProfile();
   }
 
   const store = readLocalStore();
   const userId = `local-c${cls}s${String(seat).padStart(2, '0')}`;
-  const attempt = store.pinAttempts[userId];
-  const nowMs = Date.now();
-  if (attempt?.lockedUntil && attempt.lockedUntil > nowMs) {
-    const mins = Math.max(1, Math.ceil((attempt.lockedUntil - nowMs) / 60000));
-    const err = new Error(`PIN 碼連續錯誤 ${PIN_MAX_ATTEMPTS} 次，帳號已暫時鎖定（約剩 ${mins} 分鐘），請稍後再試或請老師協助重設。`);
-    err.reason = 'pin_locked';
-    throw err;
-  }
-
-  const pinHash = await hashLocalPin(userId, validPin);
   const existing = store.accounts[userId];
-  if (existing) {
-    const matchesHash = existing.pinHash ? existing.pinHash === pinHash : true;
-    const matchesLegacy = existing.pin ? existing.pin === validPin : true;
-    if ((existing.pinHash && !matchesHash) || (!existing.pinHash && existing.pin && !matchesLegacy)) {
-      const prevFails = (attempt?.lockedUntil && attempt.lockedUntil <= nowMs) ? 0 : (Number(attempt?.failCount) || 0);
-      const nextFails = prevFails + 1;
-      const lockedUntil = nextFails >= PIN_MAX_ATTEMPTS ? nowMs + PIN_LOCK_MS : null;
-      store.pinAttempts[userId] = { failCount: nextFails, lockedUntil, lastAttemptAt: nowMs };
-      writeLocalStore(store);
-      if (lockedUntil) {
-        const err = new Error(`PIN 碼連續錯誤 ${PIN_MAX_ATTEMPTS} 次，帳號已暫時鎖定 15 分鐘，請稍後再試或請老師協助重設 PIN。`);
-        err.reason = 'pin_locked';
-        throw err;
-      }
-      const left = PIN_MAX_ATTEMPTS - nextFails;
-      const err = new Error(`此班級座號已經註冊過，PIN 碼不相符喔！（還可嘗試 ${left} 次）`);
-      err.reason = 'wrong_pin';
-      throw err;
-    }
+  if (existing && existing.pin && existing.pin !== validPin) {
+    throw new Error('此班級座號已經註冊過，PIN 碼不相符喔！');
   }
-  delete store.pinAttempts[userId];
-  const baseAccount = existing
-    ? { ...existing, pinHash, nickname: nick, heroId: cleanHero, classCode: cls, seatNo: seat, authMode: 'class-pin' }
+  const account = existing
+    ? { ...existing, nickname: nick, heroId: cleanHero, classCode: cls, seatNo: seat, authMode: 'class-pin' }
     : {
         userId,
         classCode: cls,
         seatNo: seat,
-        pinHash,
+        pin: validPin,
         nickname: nick,
         heroId: cleanHero,
         streakDays: 0,
@@ -637,103 +415,27 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
         unlockedLandmarks: [],
         authMode: 'class-pin',
       };
-  delete baseAccount.pin;
-  const account = baseAccount;
   store.accounts[userId] = account;
   store.activeUserId = userId;
   ensureLocalWeeklyRow(store, account, getTaipeiWeekKey());
   writeLocalStore(store);
-  setActiveProfile({ ...account });
+  currentProfile = { ...account };
   return getProfile();
 }
 
-export async function checkIsTeacher() {
-  const prof = activeProfile();
-  if (!prof) return false;
-  const sb = activeSupabase();
-  if (sb) {
-    try {
-      const { data, error } = await sb.rpc('check_teacher_role');
-      if (error) return false;
-      return Boolean(data);
-    } catch {
-      return false;
-    }
-  }
-  return Boolean(prof.isTeacher);
-}
-
-export async function teacherResetStudentPin({ classCode, seatNo, newPin } = {}) {
-  const cls = validateClassCode(classCode);
-  const seat = validateSeatNo(seatNo);
-  const validPin = validatePin(newPin);
-  if (!cls || !seat || !validPin) {
-    throw new Error('請輸入正確的學生班級（如 803）、座號（1～45）與新 4 碼 PIN。');
-  }
-  const sb = activeSupabase();
-  if (sb) {
-    if (!sb.functions || typeof sb.functions.invoke !== 'function') {
-      throw new Error('目前環境未啟用 Edge Function 教師重設服務。');
-    }
-    const { data, error } = await sb.functions.invoke('class-pin-auth', {
-      body: { action: 'teacher_reset', classCode: cls, seatNo: seat, newPin: validPin },
-    });
-    if (error) {
-      const parsed = await parseFunctionError(error);
-      throw new Error(parsed.message || error.message || '無法重設學生 PIN');
-    }
-    if (!data?.ok) {
-      throw new Error(data?.message || '無法重設學生 PIN');
-    }
-    return data;
-  }
-
-  const prof = activeProfile();
-  if (!prof?.isTeacher) {
-    throw new Error('只有授權教師帳號可以重設學生 PIN。');
-  }
-  const store = readLocalStore();
-  const targetId = `local-c${cls}s${String(seat).padStart(2, '0')}`;
-  const acct = store.accounts[targetId];
-  if (!acct) {
-    throw new Error(`找不到 ${cls} 班 ${seat} 號的已註冊帳號。`);
-  }
-  acct.pinHash = await hashLocalPin(targetId, validPin);
-  delete acct.pin;
-  delete store.pinAttempts[targetId];
-  writeLocalStore(store);
-  return { ok: true, classCode: cls, seatNo: seat, message: `已重設 ${cls} 班 ${seat} 號 PIN 碼並解除登入鎖定` };
-}
-
 export async function signOut() {
-  const sb = activeSupabase();
-  if (sb) {
-    await sb.auth.signOut();
+  if (supabase) {
+    await supabase.auth.signOut();
   } else {
     const store = readLocalStore();
     store.activeUserId = null;
     writeLocalStore(store);
   }
-  setActiveProfile(null);
-}
-
-export function hasCompletedTodayBlitz(dateKey = getTaipeiDateKey()) {
-  const prof = activeProfile();
-  const sb = activeSupabase();
-  if (prof) {
-    if (prof.lastBlitzDate === dateKey) return true;
-    if (!sb) {
-      const store = readLocalStore();
-      return Boolean(store.blitzRuns[`${dateKey}:${prof.userId}`]);
-    }
-    return false;
-  }
-  const store = readLocalStore();
-  return Boolean(store.guestBlitzRuns[dateKey]);
+  currentProfile = null;
 }
 
 /**
- * 取得今日 3 題快閃賽題目與當日打卡狀態（訪客改從 localStorage 讀取同日進度）。
+ * 取得今日 3 題快閃賽題目與當日打卡狀態。
  */
 export async function getTodayBlitz() {
   const now = new Date();
@@ -741,25 +443,20 @@ export async function getTodayBlitz() {
   const weekKey = getTaipeiWeekKey(now);
   const questions = pickDailyBlitzQuestions(dateKey, QUESTION_BANK);
   let completedRun = null;
-  const prof = activeProfile();
-  const sb = activeSupabase();
 
-  if (prof) {
-    if (sb) {
-      const { data } = await sb
+  if (currentProfile) {
+    if (supabase) {
+      const { data } = await supabase
         .from('daily_blitz_runs')
         .select('*')
-        .eq('user_id', prof.userId)
+        .eq('user_id', currentProfile.userId)
         .eq('blitz_date', dateKey)
         .maybeSingle();
       if (data) completedRun = data;
     } else {
       const store = readLocalStore();
-      completedRun = store.blitzRuns[`${dateKey}:${prof.userId}`] || null;
+      completedRun = store.blitzRuns[`${dateKey}:${currentProfile.userId}`] || null;
     }
-  } else {
-    const store = readLocalStore();
-    completedRun = store.guestBlitzRuns[dateKey] || null;
   }
 
   return {
@@ -779,24 +476,8 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
   const dateKey = getTaipeiDateKey(now);
   const weekKey = getTaipeiWeekKey(now);
   const scored = evaluateBlitzRun({ firstTryCount, totalElapsedMs });
-  const prof = activeProfile();
-  const sb = activeSupabase();
 
-  if (!prof) {
-    const store = readLocalStore();
-    if (store.guestBlitzRuns[dateKey]) {
-      throw new Error('今天已經完成每日 3 題快閃打卡囉！明天再來挑戰新題目！');
-    }
-    store.guestBlitzRuns[dateKey] = {
-      blitzDate: dateKey,
-      questionIds,
-      firstTryCorrect: scored.firstTryCount,
-      elapsedMs: scored.totalElapsedMs,
-      pointsAwarded: scored.points,
-      coinsAwarded: scored.coins,
-      completedAt: now.toISOString(),
-    };
-    writeLocalStore(store);
+  if (!currentProfile) {
     return {
       guest: true,
       dateKey,
@@ -809,48 +490,14 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     };
   }
 
-  const streakNext = advanceStreak(prof, dateKey, weekKey);
+  const streakNext = advanceStreak(currentProfile, dateKey, weekKey);
   if (streakNext.alreadyDone) {
     throw new Error('今天已經完成每日 3 題快閃打卡囉！');
   }
 
-  if (sb) {
-    const { data: rpcData, error: rpcErr } = await sb.rpc('submit_daily_blitz_atomic', {
-      p_question_ids: questionIds,
-      p_first_try_count: scored.firstTryCount,
-      p_elapsed_ms: scored.totalElapsedMs,
-      p_first_try_results: Array.isArray(firstTryResults) ? firstTryResults.map(Boolean) : null,
-    });
-    if (!rpcErr) {
-      if (!rpcData?.ok) {
-        if (rpcData?.reason === 'already_completed_today') {
-          throw new Error('今天已經完成每日 3 題快閃打卡囉！');
-        }
-        throw new Error(`無法結算今日快閃（${rpcData?.reason || 'unknown'}）`);
-      }
-      const nextProf = {
-        ...prof,
-        streakDays: rpcData.streak_days ?? streakNext.streakDays,
-        lastBlitzDate: rpcData.date_key || dateKey,
-        freezeUsedWeek: rpcData.used_freeze ? (rpcData.week_key || weekKey) : prof.freezeUsedWeek,
-        gachaCoins: (prof.gachaCoins || 0) + (rpcData.coins_awarded ?? scored.coins),
-      };
-      setActiveProfile(nextProf);
-      return {
-        guest: false,
-        dateKey: rpcData.date_key || dateKey,
-        weekKey: rpcData.week_key || weekKey,
-        coinsAwarded: rpcData.coins_awarded ?? scored.coins,
-        pointsAwarded: rpcData.points_awarded ?? scored.points,
-        firstTryCount: rpcData.first_try_count ?? scored.firstTryCount,
-        streakDays: nextProf.streakDays,
-        usedFreeze: Boolean(rpcData.used_freeze),
-      };
-    }
-    if (!isMissingRpcOrFnError(rpcErr)) throw rpcErr;
-
-    const { error: runErr } = await sb.from('daily_blitz_runs').insert({
-      user_id: prof.userId,
+  if (supabase) {
+    const { error: runErr } = await supabase.from('daily_blitz_runs').insert({
+      user_id: currentProfile.userId,
       blitz_date: dateKey,
       question_ids: questionIds,
       first_try_correct: scored.firstTryCount,
@@ -860,43 +507,43 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     if (runErr) throw runErr;
 
     const solvedRows = questionIds.map((qid, i) => ({
-      user_id: prof.userId,
+      user_id: currentProfile.userId,
       question_id: qid,
       first_try_correct: Array.isArray(firstTryResults) ? Boolean(firstTryResults[i]) : scored.firstTryCount > 0,
     }));
     if (solvedRows.length) {
-      const { error: sqErr } = await sb.from('solved_questions').upsert(solvedRows, { onConflict: 'user_id,question_id' });
+      const { error: sqErr } = await supabase.from('solved_questions').upsert(solvedRows, { onConflict: 'user_id,question_id' });
       if (sqErr) throw sqErr;
     }
-    const { count: solvedTotal } = await sb
+    const { count: solvedTotal } = await supabase
       .from('solved_questions')
       .select('*', { count: 'exact', head: true })
-      .eq('user_id', prof.userId);
+      .eq('user_id', currentProfile.userId);
 
-    const { error: profErr } = await sb
+    const { error: profErr } = await supabase
       .from('public_profiles')
       .update({
         streak_days: streakNext.streakDays,
         last_blitz_date: dateKey,
         freeze_used_week: streakNext.freezeUsedWeek,
-        gacha_coins: (prof.gachaCoins || 0) + scored.coins,
+        gacha_coins: (currentProfile.gachaCoins || 0) + scored.coins,
         updated_at: new Date().toISOString(),
       })
-      .eq('user_id', prof.userId);
+      .eq('user_id', currentProfile.userId);
     if (profErr) throw profErr;
 
-    const { data: existingWeek } = await sb
+    const { data: existingWeek } = await supabase
       .from('weekly_stats')
       .select('*')
       .eq('week_key', weekKey)
-      .eq('user_id', prof.userId)
+      .eq('user_id', currentProfile.userId)
       .maybeSingle();
 
-    const { error: weekErr } = await sb.from('weekly_stats').upsert(
+    const { error: weekErr } = await supabase.from('weekly_stats').upsert(
       {
         week_key: weekKey,
-        user_id: prof.userId,
-        class_code: prof.classCode,
+        user_id: currentProfile.userId,
+        class_code: currentProfile.classCode,
         league_group: existingWeek?.league_group || 1,
         weekly_points: (existingWeek?.weekly_points || 0) + scored.points,
         helper_points: existingWeek?.helper_points || 0,
@@ -909,55 +556,44 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     );
     if (weekErr) throw weekErr;
 
-    const updatedProf = {
-      ...prof,
+    currentProfile = {
+      ...currentProfile,
       streakDays: streakNext.streakDays,
       lastBlitzDate: dateKey,
       freezeUsedWeek: streakNext.freezeUsedWeek,
-      gachaCoins: (prof.gachaCoins || 0) + scored.coins,
+      gachaCoins: (currentProfile.gachaCoins || 0) + scored.coins,
     };
-    setActiveProfile(updatedProf);
-    return {
-      guest: false,
-      dateKey,
-      weekKey,
-      coinsAwarded: scored.coins,
+  } else {
+    const store = readLocalStore();
+    const runKey = `${dateKey}:${currentProfile.userId}`;
+    if (store.blitzRuns[runKey]) {
+      throw new Error('今天已經完成每日 3 題快閃打卡囉！');
+    }
+    store.blitzRuns[runKey] = {
+      blitzDate: dateKey,
+      questionIds,
+      firstTryCorrect: scored.firstTryCount,
+      elapsedMs: scored.totalElapsedMs,
       pointsAwarded: scored.points,
-      firstTryCount: scored.firstTryCount,
-      streakDays: updatedProf.streakDays,
-      usedFreeze: streakNext.usedFreeze,
     };
+
+    const solved = new Set(store.solvedQuestions[currentProfile.userId] || []);
+    for (const qid of questionIds) solved.add(qid);
+    store.solvedQuestions[currentProfile.userId] = Array.from(solved);
+
+    const acct = store.accounts[currentProfile.userId];
+    acct.streakDays = streakNext.streakDays;
+    acct.lastBlitzDate = dateKey;
+    acct.freezeUsedWeek = streakNext.freezeUsedWeek;
+    acct.gachaCoins = (acct.gachaCoins || 0) + scored.coins;
+
+    const w = ensureLocalWeeklyRow(store, acct, weekKey);
+    w.weeklyPoints += scored.points;
+    w.uniqueCorrectCount = solved.size;
+
+    writeLocalStore(store);
+    currentProfile = { ...acct };
   }
-
-  const store = readLocalStore();
-  const runKey = `${dateKey}:${prof.userId}`;
-  if (store.blitzRuns[runKey]) {
-    throw new Error('今天已經完成每日 3 題快閃打卡囉！');
-  }
-  store.blitzRuns[runKey] = {
-    blitzDate: dateKey,
-    questionIds,
-    firstTryCorrect: scored.firstTryCount,
-    elapsedMs: scored.totalElapsedMs,
-    pointsAwarded: scored.points,
-  };
-
-  const solved = new Set(store.solvedQuestions[prof.userId] || []);
-  for (const qid of questionIds) solved.add(qid);
-  store.solvedQuestions[prof.userId] = Array.from(solved);
-
-  const acct = store.accounts[prof.userId];
-  acct.streakDays = streakNext.streakDays;
-  acct.lastBlitzDate = dateKey;
-  acct.freezeUsedWeek = streakNext.freezeUsedWeek;
-  acct.gachaCoins = (acct.gachaCoins || 0) + scored.coins;
-
-  const w = ensureLocalWeeklyRow(store, acct, weekKey);
-  w.weeklyPoints += scored.points;
-  w.uniqueCorrectCount = solved.size;
-
-  writeLocalStore(store);
-  setActiveProfile({ ...acct });
 
   return {
     guest: false,
@@ -966,13 +602,13 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     coinsAwarded: scored.coins,
     pointsAwarded: scored.points,
     firstTryCount: scored.firstTryCount,
-    streakDays: acct.streakDays,
+    streakDays: currentProfile.streakDays,
     usedFreeze: streakNext.usedFreeze,
   };
 }
 
 /**
- * 記錄主棋盤學習與互助事件（以佇列序列化並優先透過後端原子 RPC 驗證；訪客自動跳過）。
+ * 記錄主棋盤學習與互助事件（以佇列序列化避免並行競爭；訪客自動跳過）。
  */
 export function recordBoardActivity(opts = {}) {
   const run = async () => {
@@ -983,54 +619,32 @@ export function recordBoardActivity(opts = {}) {
       firstTryCorrect = true,
       unlockedLandmarks = null,
     } = opts;
-    const prof = activeProfile();
-    if (!prof) return null;
+    if (!currentProfile) return null;
     const now = new Date();
     const dateKey = getTaipeiDateKey(now);
     const weekKey = getTaipeiWeekKey(now);
-    const sb = activeSupabase();
 
-    if (sb) {
+    if (supabase) {
       try {
-        const { data: rpcData, error: rpcErr } = await sb.rpc('record_board_activity_atomic', {
-          p_points_delta: pointsDelta,
-          p_helper_delta: helperDelta,
-          p_solved_question_id: solvedQuestionId,
-          p_first_try: Boolean(firstTryCorrect),
-          p_unlocked_landmarks: Array.isArray(unlockedLandmarks) ? unlockedLandmarks : null,
-        });
-        if (!rpcErr && rpcData?.ok) {
-          if (Array.isArray(rpcData.unlockedLandmarks)) {
-            setActiveProfile({ ...prof, unlockedLandmarks: rpcData.unlockedLandmarks });
-          }
-          return {
-            granted: rpcData.granted,
-            dailyBoardPoints: rpcData.dailyBoardPoints,
-            dailyBoardDate: rpcData.dailyBoardDate,
-            capped: Boolean(rpcData.capped),
-          };
-        }
-        if (rpcErr && !isMissingRpcOrFnError(rpcErr)) return null;
-
         if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
-          const merged = Array.from(new Set([...(prof.unlockedLandmarks || []), ...unlockedLandmarks]));
-          const { error: lmErr } = await sb
+          const merged = Array.from(new Set([...(currentProfile.unlockedLandmarks || []), ...unlockedLandmarks]));
+          const { error: lmErr } = await supabase
             .from('public_profiles')
             .update({ unlocked_landmarks: merged, updated_at: new Date().toISOString() })
-            .eq('user_id', prof.userId);
-          if (!lmErr) setActiveProfile({ ...prof, unlockedLandmarks: merged });
+            .eq('user_id', currentProfile.userId);
+          if (!lmErr) currentProfile.unlockedLandmarks = merged;
         }
         if (solvedQuestionId) {
-          await sb.from('solved_questions').upsert(
-            { user_id: prof.userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
+          await supabase.from('solved_questions').upsert(
+            { user_id: currentProfile.userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
             { onConflict: 'user_id,question_id' }
           );
         }
-        const { data: existing } = await sb
+        const { data: existing } = await supabase
           .from('weekly_stats')
           .select('*')
           .eq('week_key', weekKey)
-          .eq('user_id', prof.userId)
+          .eq('user_id', currentProfile.userId)
           .maybeSingle();
 
         const capped = clampDailyBoardPoints(
@@ -1038,16 +652,16 @@ export function recordBoardActivity(opts = {}) {
           dateKey,
           pointsDelta
         );
-        const { count: solvedTotal } = await sb
+        const { count: solvedTotal } = await supabase
           .from('solved_questions')
           .select('*', { count: 'exact', head: true })
-          .eq('user_id', prof.userId);
+          .eq('user_id', currentProfile.userId);
 
-        const { error: wErr } = await sb.from('weekly_stats').upsert(
+        const { error: wErr } = await supabase.from('weekly_stats').upsert(
           {
             week_key: weekKey,
-            user_id: prof.userId,
-            class_code: prof.classCode,
+            user_id: currentProfile.userId,
+            class_code: currentProfile.classCode,
             league_group: existing?.league_group || 1,
             weekly_points: (existing?.weekly_points || 0) + capped.granted,
             helper_points: (existing?.helper_points || 0) + Math.max(0, Math.floor(helperDelta) || 0),
@@ -1066,15 +680,15 @@ export function recordBoardActivity(opts = {}) {
     }
 
     const store = readLocalStore();
-    const acct = store.accounts[prof.userId];
+    const acct = store.accounts[currentProfile.userId];
     if (!acct) return null;
 
     if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
       acct.unlockedLandmarks = Array.from(new Set([...(acct.unlockedLandmarks || []), ...unlockedLandmarks]));
     }
-    const solved = new Set(store.solvedQuestions[prof.userId] || []);
+    const solved = new Set(store.solvedQuestions[currentProfile.userId] || []);
     if (solvedQuestionId) solved.add(solvedQuestionId);
-    store.solvedQuestions[prof.userId] = Array.from(solved);
+    store.solvedQuestions[currentProfile.userId] = Array.from(solved);
 
     const w = ensureLocalWeeklyRow(store, acct, weekKey);
     const capped = clampDailyBoardPoints(w, dateKey, pointsDelta);
@@ -1085,62 +699,33 @@ export function recordBoardActivity(opts = {}) {
     w.uniqueCorrectCount = solved.size;
 
     writeLocalStore(store);
-    setActiveProfile({ ...acct });
+    currentProfile = { ...acct };
     return capped;
   };
   activityQueue = activityQueue.then(run, run);
   return activityQueue;
 }
 
-export async function saveCloudGame(gameState, { expectedUpdatedAt = null, force = false } = {}) {
-  const sb = activeSupabase();
-  const prof = activeProfile();
-  if (!sb || !prof || !gameState) return { ok: false, conflict: false, updatedAt: null };
+export async function saveCloudGame(gameState) {
+  if (!supabase || !currentProfile || !gameState) return false;
   try {
-    const { data: rpcData, error: rpcErr } = await sb.rpc('save_cloud_game_if_latest', {
-      p_save_version: 4,
-      p_payload: gameState,
-      p_expected_updated_at: force ? null : expectedUpdatedAt,
-    });
-    if (!rpcErr && rpcData) {
-      if (rpcData.conflict) {
-        return {
-          ok: false,
-          conflict: true,
-          serverUpdatedAt: rpcData.server_updated_at || null,
-          serverPayload: rpcData.server_payload || null,
-        };
-      }
-      return {
-        ok: Boolean(rpcData.ok),
-        conflict: false,
-        updatedAt: rpcData.updated_at || new Date().toISOString(),
-      };
-    }
-    if (rpcErr && !isMissingRpcOrFnError(rpcErr)) {
-      return { ok: false, conflict: false, updatedAt: null };
-    }
-
-    const nowIso = new Date().toISOString();
-    const { error } = await sb.from('cloud_saves').upsert(
-      { user_id: prof.userId, save_version: 4, payload: gameState, updated_at: nowIso },
+    const { error } = await supabase.from('cloud_saves').upsert(
+      { user_id: currentProfile.userId, save_version: 4, payload: gameState, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
     );
-    return { ok: !error, conflict: false, updatedAt: error ? null : nowIso };
+    return !error;
   } catch {
-    return { ok: false, conflict: false, updatedAt: null };
+    return false;
   }
 }
 
 export async function loadCloudGame() {
-  const sb = activeSupabase();
-  const prof = activeProfile();
-  if (!sb || !prof) return null;
+  if (!supabase || !currentProfile) return null;
   try {
-    const { data, error } = await sb
+    const { data, error } = await supabase
       .from('cloud_saves')
       .select('payload, updated_at')
-      .eq('user_id', prof.userId)
+      .eq('user_id', currentProfile.userId)
       .maybeSingle();
     if (error || !data?.payload) return null;
     return { payload: data.payload, updatedAt: data.updated_at || null };
@@ -1176,51 +761,30 @@ export async function fetchLeaderboards() {
     ]);
     if (error || clsErr) fetchError = (error || clsErr).message || '排行榜資料載入失敗';
     if (!error && Array.isArray(data)) {
-      entries = data
-        .map(r => ({
-          userId: r.user_id,
-          classCode: r.class_code,
-          nickname: r.nickname,
-          heroId: sanitizeHeroId(r.hero_id),
-          streakDays: r.streak_days || 0,
-          weeklyPoints: r.weekly_points || 0,
-          helperPoints: r.helper_points || 0,
-          uniqueCorrectCount: r.unique_correct_count || 0,
-          landmarkCount: r.landmark_count || 0,
-          unlockedLandmarks: Array.from({ length: r.landmark_count || 0 }, (_, i) => `lm-${i}`),
-          leagueGroup: r.league_group || 1,
-        }))
-        .filter(e => !isTestLeaderboardEntry(e));
+      entries = data.map(r => ({
+        userId: r.user_id,
+        classCode: r.class_code,
+        nickname: r.nickname,
+        heroId: sanitizeHeroId(r.hero_id),
+        streakDays: r.streak_days || 0,
+        weeklyPoints: r.weekly_points || 0,
+        helperPoints: r.helper_points || 0,
+        uniqueCorrectCount: r.unique_correct_count || 0,
+        landmarkCount: r.landmark_count || 0,
+        unlockedLandmarks: Array.from({ length: r.landmark_count || 0 }, (_, i) => `lm-${i}`),
+        leagueGroup: r.league_group || 1,
+      }));
     }
     if (!clsErr && Array.isArray(clsData)) {
-      const hasCompleteIndividualList = !error && Array.isArray(data) && data.length < 120;
-      const activeClasses = new Set(
-        entries
-          .filter(
-            e =>
-              (Number(e.weeklyPoints) || 0) > 0
-              || (Number(e.helperPoints) || 0) > 0
-              || (Number(e.uniqueCorrectCount) || 0) > 0
-              || (Number(e.landmarkCount) || 0) > 0
-          )
-          .map(e => e.classCode)
-      );
-      supabaseClassBoard = clsData
-        .filter(c => {
-          if (isTestLeaderboardEntry({ classCode: c.class_code, nickname: '' })) return false;
-          if ((c.honor_score || 0) <= 0) return false;
-          if (hasCompleteIndividualList && !activeClasses.has(c.class_code)) return false;
-          return true;
-        })
-        .map((c, idx) => ({
-          rank: idx + 1,
-          classCode: c.class_code,
-          activeCount: c.active_count || 0,
-          avgPoints: c.avg_points || 0,
-          uniqueLandmarks: c.unique_landmarks || 0,
-          honorScore: c.honor_score || 0,
-          isMyClass: Boolean(currentProfile?.classCode && c.class_code === currentProfile.classCode),
-        }));
+      supabaseClassBoard = clsData.map((c, idx) => ({
+        rank: idx + 1,
+        classCode: c.class_code,
+        activeCount: c.active_count || 0,
+        avgPoints: c.avg_points || 0,
+        uniqueLandmarks: c.unique_landmarks || 0,
+        honorScore: c.honor_score || 0,
+        isMyClass: Boolean(currentProfile?.classCode && c.class_code === currentProfile.classCode),
+      }));
     }
   } else {
     const store = readLocalStore();
@@ -1249,10 +813,7 @@ export async function fetchLeaderboards() {
   const helperBoard = computeHelperBoard(entries, myUserId);
   const explorerBoard = computeExplorerBoard(entries, QUESTION_BANK.length, myUserId);
 
-  const myRawEntry = myUserId ? entries.find(e => e.userId === myUserId) || null : null;
   const myLeagueRow = leagueBoard.find(r => r.isMe) || null;
-  const myHelperRow = helperBoard.find(r => r.isMe) || null;
-  const myExplorerRow = explorerBoard.find(r => r.isMe) || null;
   const myClassRow = classBoard.find(r => r.isMyClass) || null;
 
   return {
@@ -1271,13 +832,9 @@ export async function fetchLeaderboards() {
           classCode: currentProfile.classCode,
           streakDays: currentProfile.streakDays || 0,
           leagueRank: myLeagueRow?.rank || null,
-          weeklyPoints: myLeagueRow?.weeklyPoints ?? myRawEntry?.weeklyPoints ?? 0,
-          helperRank: myHelperRow?.rank || null,
-          helperPoints: myHelperRow?.helperPoints ?? myRawEntry?.helperPoints ?? 0,
-          explorerRank: myExplorerRow?.rank || null,
-          uniqueCorrectCount: myExplorerRow?.uniqueCorrectCount ?? myRawEntry?.uniqueCorrectCount ?? 0,
+          weeklyPoints: myLeagueRow?.weeklyPoints || 0,
           classRank: myClassRow?.rank || null,
-          classScore: myClassRow?.honorScore ?? null,
+          classScore: myClassRow?.honorScore || null,
         }
       : null,
   };

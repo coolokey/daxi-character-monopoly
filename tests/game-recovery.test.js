@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBattleGame, createGame, createPracticeGame, endTurn, recoverInterruptedTurn, restore, roll, setDiceCount } from '../src/engine.js';
+import { createBattleGame, createGame, createPracticeGame, recoverInterruptedTurn, restore, roll } from '../src/engine.js';
 import { ROUTE } from '../src/data.js';
-import { CHANCE, DESTINY } from '../src/content.js';
+import { DESTINY } from '../src/content.js';
 
 test('rescue from an unanswered room forfeits purchase and gives the next player a roll', () => {
   const game = createGame(2);
@@ -87,92 +87,4 @@ test('real-time rescue keeps the same player and opens exactly one new roll', ()
   assert.deepEqual(game.queue, []);
   recoverInterruptedTurn(game);
   assert.equal(game.turn, before.turn + 1);
-});
-
-test('rescue settles a positive destiny card accurately and prevents double claiming', () => {
-  const game = createGame(2);
-  const posCard = DESTINY.find(c => (c.coins || 0) > 0 && !c.to && !c.shield);
-  assert.ok(posCard, 'expected a positive coin destiny card');
-  game.phase = 'event';
-  game.queue = [{ kind: 'destiny', zone: ROUTE[0].zone, id: 'destiny-positive', cardId: posCard.id }];
-  const beforeCoins = game.players[0].coins;
-  const summary = recoverInterruptedTurn(game);
-
-  assert.equal(summary.settledCards.length, 1);
-  assert.equal(summary.settledCards[0].kind, 'destiny');
-  assert.equal(summary.settledCards[0].title, posCard.title);
-  assert.equal(summary.settledCards[0].coinsDelta, posCard.coins);
-  assert.equal(game.players[0].coins, beforeCoins + posCard.coins);
-  assert.equal(game.current, 1);
-  assert.equal(game.turn, 2);
-  assert.equal(game.phase, 'roll');
-
-  // Re-running rescue immediately must not double-grant the card reward
-  recoverInterruptedTurn(game);
-  assert.equal(game.players[0].coins, beforeCoins + posCard.coins);
-});
-
-test('rescue settles a positive chance card accurately and resets dice for next player', () => {
-  const game = createGame(2);
-  const posChance = CHANCE.find(c => (c.coins || 0) > 0 && !c.to && !c.item && !c.landmarkCard);
-  assert.ok(posChance, 'expected a positive coin chance card');
-  setDiceCount(game, 2);
-  roll(game);
-  const coinsAfterRoll = game.players[0].coins;
-  game.phase = 'event';
-  game.remaining = 0;
-  game.queue = [{ kind: 'chance', zone: ROUTE[0].zone, id: 'chance-positive', cardId: posChance.id }];
-  const summary = recoverInterruptedTurn(game);
-
-  assert.equal(summary.settledCards.length, 1);
-  assert.equal(summary.settledCards[0].kind, 'chance');
-  assert.equal(summary.settledCards[0].coinsDelta, posChance.coins);
-  assert.equal(game.players[0].coins, coinsAfterRoll + posChance.coins);
-  assert.equal(game.current, 1);
-  assert.equal(game.phase, 'roll');
-  assert.equal(game.diceCount, 1);
-  assert.deepEqual(game.diceValues, [1]);
-  assert.equal(game.dice, 1);
-});
-
-test('endTurn resets dice count and values for the next turn across non-realtime modes', () => {
-  const local = createGame(2);
-  setDiceCount(local, 2);
-  roll(local);
-  local.phase = 'end';
-  endTurn(local);
-  assert.equal(local.current, 1);
-  assert.equal(local.phase, 'roll');
-  assert.equal(local.diceCount, 1);
-  assert.deepEqual(local.diceValues, [1]);
-  assert.equal(local.dice, 1);
-
-  const practice = createPracticeGame();
-  setDiceCount(practice, 2);
-  roll(practice);
-  practice.phase = 'end';
-  endTurn(practice);
-  assert.equal(practice.phase, 'roll');
-  assert.equal(practice.diceCount, 1);
-  assert.deepEqual(practice.diceValues, [1]);
-  assert.equal(practice.dice, 1);
-
-  const turnBattle = createBattleGame({
-    mode: 'battle-turn',
-    players: [
-      { nickname: '甲', heroId: 'basketball-ace', userId: 'u1' },
-      { nickname: '乙', heroId: 'track-sprinter', userId: 'u2' },
-    ],
-    roomCode: 'TURN1',
-    localIndex: 0,
-  });
-  setDiceCount(turnBattle, 2);
-  roll(turnBattle);
-  turnBattle.phase = 'end';
-  endTurn(turnBattle);
-  assert.equal(turnBattle.current, 1);
-  assert.equal(turnBattle.phase, 'roll');
-  assert.equal(turnBattle.diceCount, 1);
-  assert.deepEqual(turnBattle.diceValues, [1]);
-  assert.equal(turnBattle.dice, 1);
 });

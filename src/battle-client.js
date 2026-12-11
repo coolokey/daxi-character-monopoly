@@ -87,20 +87,6 @@ export function mapBattleRpcError(reason, ctx = {}) {
     case 'invalid_level_jump':
     case 'invalid_initial_level':
       return '攤位等級變更異常，請重新整理後再試。';
-    case 'not_on_room_tile':
-      return '請先停在這間教室所在的格子，才能購買土地權！';
-    case 'permit_required':
-      return '請先在本回合答對這間教室的生活情境題，再購買土地權！';
-    case 'insufficient_coins':
-      return '目前金幣不足，無法完成這項操作。';
-    case 'not_on_booth_tile':
-      return '請先停在這格校園空地上，才能擺設或升級攤位！';
-    case 'transfer_cooldown':
-      return '金幣轉贈操作太頻繁，請稍候 2 秒再試。';
-    case 'transfer_limit_reached':
-      return '本場對戰累積轉贈金幣已達上限（600 枚）。';
-    case 'no_toolkit_credit':
-      return '沒有可用的免費工具箱次數。';
     case 'stale_turn':
       return '回合狀態已更新，已為你同步最新戰況。';
     default:
@@ -652,14 +638,12 @@ export async function syncMyBattlePlayer(roomCode, {
   ownedRooms,
   unlockedLandmarks,
   score,
-} = {}, { positionOnly = false } = {}) {
+} = {}) {
   const profile = deps.getProfile();
   if (!profile || !roomCode) return;
   const code = normalizeRoomCode(roomCode);
-  const nowIso = new Date().toISOString();
-  const safePos = Math.max(0, Number(position) || 0);
-  const fullPatch = {
-    position: safePos,
+  const patch = {
+    position: Math.max(0, Number(position) || 0),
     coins: Math.max(0, Number(coins) || 0),
     stars: Math.max(0, Number(stars) || 0),
     laps: Math.max(0, Number(laps) || 0),
@@ -667,34 +651,24 @@ export async function syncMyBattlePlayer(roomCode, {
     owned_rooms: Math.max(0, Number(ownedRooms) || 0),
     unlocked_landmarks: Array.isArray(unlockedLandmarks) ? unlockedLandmarks : [],
     score: Math.max(0, Number(score) || 0),
-    last_seen_at: nowIso,
+    last_seen_at: new Date().toISOString(),
   };
 
   const supabase = deps.getSupabaseClient();
   if (supabase && deps.getOnlineMode() === 'supabase') {
-    const patch = positionOnly ? { position: safePos, last_seen_at: nowIso } : fullPatch;
     const { error } = await supabase
       .from('battle_players')
       .update(patch)
       .eq('room_code', code)
       .eq('user_id', profile.userId);
-    if (error && !positionOnly && error.code === '42501') {
-      // 若資料庫已收回成績欄位直接更新權限，退回僅同步位置與心跳時間
-      await supabase
-        .from('battle_players')
-        .update({ position: safePos, last_seen_at: nowIso })
-        .eq('room_code', code)
-        .eq('user_id', profile.userId);
-    } else if (error) {
-      console.warn('syncMyBattlePlayer error:', error.message);
-    }
+    if (error) console.warn('syncMyBattlePlayer error:', error.message);
     return;
   }
 
   const map = readLocalRooms();
   const target = map[code]?.players?.find(p => p.user_id === profile.userId);
   if (target) {
-    Object.assign(target, positionOnly ? { position: safePos, last_seen_at: nowIso } : fullPatch);
+    Object.assign(target, patch);
     writeLocalRooms(map);
   }
 }
@@ -829,127 +803,19 @@ export async function claimBattleBooth(roomCode, tileIndex, { type, level = 1 } 
   return { ok: true, booths: entry.room.booths };
 }
 
-export async function grantBattleRoomPermit(roomCode, roomId, questionId = null) {
-  const code = normalizeRoomCode(roomCode);
-  const supabase = deps.getSupabaseClient();
-  if (supabase && deps.getOnlineMode() === 'supabase') {
-    const { data, error } = await supabase.rpc('grant_battle_room_permit', {
-      p_room_code: code,
-      p_room_id: roomId,
-      p_question_id: questionId,
-    });
-    if (error) {
-      if (isMissingRpcError(error)) return { ok: true, fallback: true };
-      return { ok: false, reason: error.message };
-    }
-    return data || { ok: false, reason: 'unknown' };
-  }
-  return { ok: true, room_id: roomId };
-}
-
-export async function useBattleToolkitProperty(roomCode, roomId, style) {
-  const code = normalizeRoomCode(roomCode);
-  const supabase = deps.getSupabaseClient();
-  if (supabase && deps.getOnlineMode() === 'supabase') {
-    const { data, error } = await supabase.rpc('use_battle_toolkit_property', {
-      p_room_code: code,
-      p_room_id: roomId,
-      p_style: style,
-    });
-    if (error) {
-      if (isMissingRpcError(error)) {
-        return claimBattleProperty(code, roomId, { style });
-      }
-      return { ok: false, reason: error.message };
-    }
-    return data || { ok: false, reason: 'unknown' };
-  }
-  const map = readLocalRooms();
-  const entry = map[code];
-  const existing = entry?.room?.properties?.[roomId];
-  if (!existing) return { ok: false, reason: 'not_owned' };
-  return claimBattleProperty(code, roomId, { level: Math.min(3, (existing.level || 0) + 1), style });
-}
-
-export async function applyBattleTurnEvent(roomCode, eventKind, payload = {}) {
-  const code = normalizeRoomCode(roomCode);
-  const supabase = deps.getSupabaseClient();
-  if (supabase && deps.getOnlineMode() === 'supabase') {
-    const { data, error } = await supabase.rpc('apply_battle_turn_event', {
-      p_room_code: code,
-      p_event_kind: eventKind,
-      p_payload: payload,
-    });
-    if (error) {
-      if (isMissingRpcError(error)) return { ok: false, missingRpc: true };
-      return { ok: false, reason: error.message };
-    }
-    return data || { ok: false, reason: 'unknown' };
-  }
-  return { ok: true, local: true };
-}
-
-export async function claimBattleLandmarkShare(roomCode, tileIndex, kind, targetUserId) {
-  const code = normalizeRoomCode(roomCode);
-  const idx = Number(tileIndex);
-  const supabase = deps.getSupabaseClient();
-  if (supabase && deps.getOnlineMode() === 'supabase') {
-    const { data, error } = await supabase.rpc('claim_battle_landmark_share', {
-      p_room_code: code,
-      p_tile_index: idx,
-      p_kind: kind,
-      p_target_user_id: targetUserId,
-    });
-    if (error) {
-      if (isMissingRpcError(error)) {
-        const bonus = kind === 'wishing-well' ? 15 : 10;
-        return grantBattlePeerCoins(code, targetUserId, bonus, kind);
-      }
-      return { ok: false, reason: error.message };
-    }
-    return data || { ok: false, reason: 'unknown' };
-  }
-
-  const bonus = kind === 'wishing-well' ? 15 : 10;
-  const map = readLocalRooms();
-  const entry = map[code];
-  const profile = deps.getProfile();
-  if (!entry || !profile || entry.room.status !== 'playing') return { ok: false, reason: 'room_not_playing' };
-  const visitor = entry.players.find(p => p.user_id === profile.userId);
-  const owner = entry.players.find(p => p.user_id === targetUserId && p.user_id !== profile.userId);
-  if (!visitor || !owner) return { ok: false, reason: 'not_member' };
-  visitor.coins = (Number(visitor.coins) || 0) + bonus;
-  owner.coins = (Number(owner.coins) || 0) + bonus;
-  owner.received_coins = (Number(owner.received_coins) || 0) + bonus;
-  writeLocalRooms(map);
-  return { ok: true, bonus, visitor_coins: visitor.coins, owner_coins: owner.coins, owner_received_coins: owner.received_coins };
-}
-
-export async function grantBattlePeerCoins(roomCode, targetUserId, amount, reason = null, { idempotencyKey = null } = {}) {
+export async function grantBattlePeerCoins(roomCode, targetUserId, amount, reason = null) {
   const code = normalizeRoomCode(roomCode);
   const cleanAmount = Math.trunc(Number(amount) || 0);
   if (code.length !== 5 || !targetUserId || cleanAmount < 1 || cleanAmount > 60) {
     return { ok: false, reason: 'invalid_amount' };
   }
-  const cleanReason = reason ? String(reason).slice(0, 40) : null;
   const supabase = deps.getSupabaseClient();
   if (supabase && deps.getOnlineMode() === 'supabase') {
-    if (idempotencyKey) {
-      const { data: v2Data, error: v2Err } = await supabase.rpc('grant_battle_peer_coins_v2', {
-        p_room_code: code,
-        p_target_user_id: targetUserId,
-        p_amount: cleanAmount,
-        p_reason: cleanReason,
-        p_idempotency_key: idempotencyKey,
-      });
-      if (!v2Err) return v2Data || { ok: false, reason: 'unknown' };
-      if (!isMissingRpcError(v2Err)) return { ok: false, reason: v2Err.message };
-    }
     const { data, error } = await supabase.rpc('grant_battle_peer_coins', {
       p_room_code: code,
       p_target_user_id: targetUserId,
       p_amount: cleanAmount,
-      p_reason: cleanReason,
+      p_reason: reason ? String(reason).slice(0, 40) : null,
     });
     if (error) return { ok: false, reason: error.message };
     return data || { ok: false, reason: 'unknown' };
@@ -959,35 +825,13 @@ export async function grantBattlePeerCoins(roomCode, targetUserId, amount, reaso
   const entry = map[code];
   const profile = deps.getProfile();
   if (!entry || !profile || entry.room.status !== 'playing') return { ok: false, reason: 'room_not_playing' };
-  const sender = entry.players.find(p => p.user_id === profile.userId);
   const target = entry.players.find(p => p.user_id === targetUserId && p.user_id !== profile.userId);
-  if (!sender) return { ok: false, reason: 'not_member' };
   if (!target) return { ok: false, reason: 'target_not_member' };
-  if (!Array.isArray(entry.room.peer_tx_keys)) entry.room.peer_tx_keys = [];
-  if (idempotencyKey && entry.room.peer_tx_keys.includes(idempotencyKey)) {
-    return { ok: true, deduplicated: true, target_user_id: targetUserId, amount: cleanAmount, coins: target.coins, received_coins: target.received_coins, sender_coins: sender.coins };
-  }
-  const nowMs = Date.now();
-  if (sender.last_peer_transfer_ms && nowMs - sender.last_peer_transfer_ms < 2000) {
-    return { ok: false, reason: 'transfer_cooldown' };
-  }
-  const sentTotal = Number(sender.sent_coins) || 0;
-  if (sentTotal + cleanAmount > 600) {
-    return { ok: false, reason: 'transfer_limit_reached' };
-  }
-  if ((Number(sender.coins) || 0) < cleanAmount) {
-    return { ok: false, reason: 'insufficient_coins' };
-  }
-
-  sender.coins = (Number(sender.coins) || 0) - cleanAmount;
-  sender.sent_coins = sentTotal + cleanAmount;
-  sender.last_peer_transfer_ms = nowMs;
   target.coins = (Number(target.coins) || 0) + cleanAmount;
   target.received_coins = (Number(target.received_coins) || 0) + cleanAmount;
-  if (idempotencyKey) entry.room.peer_tx_keys.push(idempotencyKey);
-  entry.room.updated_at = new Date(nowMs).toISOString();
+  entry.room.updated_at = new Date().toISOString();
   writeLocalRooms(map);
-  return { ok: true, target_user_id: targetUserId, amount: cleanAmount, coins: target.coins, received_coins: target.received_coins, sender_coins: sender.coins };
+  return { ok: true, target_user_id: targetUserId, amount: cleanAmount, coins: target.coins, received_coins: target.received_coins };
 }
 
 export async function recordBattleQuestion(roomCode, questionId) {

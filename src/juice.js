@@ -1,10 +1,8 @@
 let fxLayer = null;
 
-function ensureLayer(target = 'auto') {
+function ensureLayer() {
   if (typeof document === 'undefined') return null;
-  const host = target === 'board'
-    ? (document.getElementById('app') || document.body)
-    : (document.querySelector('dialog[open]') || document.getElementById('app') || document.body);
+  const host = document.querySelector('dialog[open]') || document.getElementById('app') || document.body;
   if (!host) return null;
   if (!fxLayer) {
     fxLayer = document.createElement('div');
@@ -16,8 +14,8 @@ function ensureLayer(target = 'auto') {
 }
 
 /** Shows a bold, silent-friendly floating text callout in the overlay FX layer. */
-export function spawnFloatText(text, { tone = 'gold', x = 50, y = 44, reduced = false, target = 'auto' } = {}) {
-  const layer = ensureLayer(target);
+export function spawnFloatText(text, { tone = 'gold', x = 50, y = 44, reduced = false } = {}) {
+  const layer = ensureLayer();
   if (!layer) return;
   const el = document.createElement('div');
   el.className = `fx-float tone-${tone}${reduced ? ' reduced' : ''}`;

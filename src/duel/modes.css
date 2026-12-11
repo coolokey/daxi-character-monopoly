@@ -464,8 +464,28 @@
   text-shadow: 2px 3px 0 #fff, 0 5px 10px rgba(0, 0, 0, 0.38);
 }
 
-.tug-rope.is-pulling { animation: rope-shift 0.62s cubic-bezier(0.18, 0.9, 0.3, 1.15); }
+.tug-rope.is-pulling {
+  animation: rope-shift 0.62s cubic-bezier(0.18, 0.9, 0.3, 1.15);
+  filter: drop-shadow(0 0 8px rgba(255, 224, 85, 0.92)) drop-shadow(0 4px 3px rgba(24, 32, 42, 0.45));
+}
 .tug-rope.is-slipping { animation: rope-slip 0.58s ease-out; }
+.tug-rope.is-near-win { filter: drop-shadow(0 0 10px rgba(255, 198, 56, 0.85)) drop-shadow(0 4px 3px rgba(24, 32, 42, 0.45)); }
+.tug-steps-pill.is-near-win {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.65), 0 3px 0 rgba(8, 24, 32, 0.65);
+}
+.mini-team.is-victory .mini-puller { animation: puller-victory 0.85s ease-in-out infinite alternate; }
+.mini-team-right.is-victory .mini-puller { animation-name: puller-victory-right; }
+
+.tank-camera-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center 65%;
+  will-change: transform;
+}
+.tank-camera-layer.is-following-from-left { animation: tank-cam-follow-left 0.96s ease-in-out both; }
+.tank-camera-layer.is-following-from-right { animation: tank-cam-follow-right 0.96s ease-in-out both; }
 
 @keyframes rope-shift {
   from { left: calc(22% + var(--pull-from-visual, 0%)); }
@@ -476,6 +496,30 @@
   0% { left: calc(22% + var(--pull-from-visual, 0%)); }
   45% { left: calc(22% + var(--pull-visual, 0%)); }
   100% { left: calc(22% + var(--pull-from-visual, 0%)); }
+}
+
+@keyframes puller-victory {
+  0% { transform: translateY(0) rotate(-3deg); }
+  100% { transform: translateY(-6%) rotate(-7deg) scale(1.04); }
+}
+
+@keyframes puller-victory-right {
+  0% { transform: scaleX(-1) translateY(0) rotate(-3deg); }
+  100% { transform: scaleX(-1) translateY(-6%) rotate(-7deg) scale(1.04); }
+}
+
+@keyframes tank-cam-follow-left {
+  0% { transform: scale(1) translateX(0); }
+  42% { transform: scale(1.06) translateX(-3%); }
+  66% { transform: scale(1.06) translateX(-3.2%); }
+  100% { transform: scale(1) translateX(0); }
+}
+
+@keyframes tank-cam-follow-right {
+  0% { transform: scale(1) translateX(0); }
+  42% { transform: scale(1.06) translateX(3%); }
+  66% { transform: scale(1.06) translateX(3.2%); }
+  100% { transform: scale(1) translateX(0); }
 }
 
 /* 坦克大戰：精準對應 18%w / 82%w 與 stage2d 彈道、轉動砲管可見角度 */
@@ -865,8 +909,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mini-arena, .mini-arena *, .mini-arena *:before { animation: none !important; transition: none !important; }
+  .tank-camera-layer { transform: none !important; }
 }
 body.reduce-motion .mini-arena, body.reduce-motion .mini-arena *, body.reduce-motion .mini-arena *:before {
   animation: none !important;
   transition: none !important;
 }
+body.reduce-motion .tank-camera-layer { transform: none !important; }

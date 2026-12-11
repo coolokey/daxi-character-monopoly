@@ -215,12 +215,13 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
     if (!player?.id) {
       return `<div class="mini-team mini-team-${side}" style="--team-color:${hero.color}"><div class="mini-empty">？<small>等待加入</small></div></div>`;
     }
+    const isVictory = Boolean(state.status === 'ended' && state.winner && player?.id === state.winner);
     const flipSprite = !attacking && LEFT_FACING_IDLE.has(hero.id);
     if (mode === 'tank') {
       const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
       const variant = index === 0 ? 'orange' : 'blue';
       const hullSrc = `${base}duel/dd2p/props/tank-${variant}.webp`;
-      return `<div class="mini-team mini-team-${side}${aiming ? ' is-aiming' : ''}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}" style="--team-color:${hero.color}">
+      return `<div class="mini-team mini-team-${side}${aiming ? ' is-aiming' : ''}${attacking ? ' is-performing' : ''}${hit ? ' is-struck' : ''}${isVictory ? ' is-victory' : ''}" style="--team-color:${hero.color}">
         <div class="mini-tank mini-tank-${variant}" role="img" aria-label="${escape(hero.name)}坐在艙內操作卡通坦克">
           ${aiming ? `<span class="tank-angle-chip">📐 ${Math.round(aimAngle)}°</span>` : ''}
           <img class="mini-tank-pilot${flipSprite ? ' is-flipped-source' : ''}" src="${escape(sprite)}" alt="${escape(hero.name)}角色">
@@ -240,9 +241,9 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
       : wrongMiss
         ? '<em class="mini-badge mini-badge-slip">💦 穩住重心！</em>'
         : hit
-          ? '<em class="mini-badge mini-badge-slip">💦 撐住！</em>'
+          ? '<em class="mini-badge mini-badge-slip">💪 對手出招！</em>'
           : '';
-    return `<div class="mini-team mini-team-${side}${attacking ? ' is-performing' : ''}${hit || wrongMiss ? ' is-struck' : ''}" style="--team-color:${hero.color}">
+    return `<div class="mini-team mini-team-${side}${attacking ? ' is-performing' : ''}${hit || wrongMiss ? ' is-struck' : ''}${isVictory ? ' is-victory' : ''}" style="--team-color:${hero.color}">
       ${badgeText}
       <div class="mini-puller has-tug-pose" role="img" aria-label="${escape(hero.name)}雙手緊握麻繩奮力拔河">
         ${poseHtml}
@@ -255,11 +256,11 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
   const tugProg = computeTugProgress(scores, state.questionIndex, mySeat);
   const beforeProg = computeTugProgress(before, state.questionIndex, mySeat);
   const isWrongSlip = mode === 'tug' && Boolean(effect && !effect.correct && effect.player);
-  const slipOffset = isWrongSlip ? (playingActor === 'left' ? 3.8 : -3.8) : 0;
+  const slipOffset = isWrongSlip ? (playingActor === 'left' ? 5.5 : -5.5) : 0;
   const targetOffset = tugProg.visualOffsetPct + slipOffset;
   const fromOffset = beforeProg.visualOffsetPct;
 
-  const tug = `<div class="tug-steps-pill" aria-live="polite">${escape(tugProg.stepsText)}</div>
+  const tug = `<div class="tug-steps-pill${tugProg.nearWin ? ' is-near-win' : ''}" aria-live="polite">${escape(tugProg.stepsText)}</div>
     <div class="tug-lane" aria-hidden="true">
       <div class="tug-scale">
         <span class="tug-end left">左勝</span>
@@ -270,16 +271,16 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
       </div>
     </div>
     <div class="tug-centerline" aria-hidden="true"></div>
-    <div class="tug-rope${effect?.correct ? ' is-pulling' : isWrongSlip ? ' is-slipping' : ''}" style="--pull-visual:${targetOffset}%;--pull-from-visual:${fromOffset}%">
+    <div class="tug-rope${effect?.correct ? ' is-pulling' : isWrongSlip ? ' is-slipping' : ''}${tugProg.nearWin ? ' is-near-win' : ''}" style="--pull-visual:${targetOffset}%;--pull-from-visual:${fromOffset}%">
       ${braidedRopeSvg()}
       <span class="tug-flag" aria-hidden="true">⚑</span>
     </div>`;
 
   const shotText = effect?.damage === 0
-    ? `💨 落空！偏差 ${Math.round(Math.abs((Number(effect?.landing) || 0) - (Number(effect?.distance) || targetDistance)))}m`
+    ? `💨 差一點！偏差 ${Math.round(Math.abs((Number(effect?.landing) || 0) - (Number(effect?.distance) || targetDistance)))}m`
     : effect?.damage === 5
       ? '⚡ 擦邊命中！護盾 −5'
-      : '💥 直接命中！護盾 −10';
+      : '🎉 命中！護盾 −10';
   const shot = mode === 'tank' && effect && (effect.kind === 'shot' || effect.correct)
     ? `<div class="tank-shot from-${playingActor}${effect.damage === 0 ? ' is-miss' : effect.damage === 5 ? ' is-graze' : ''}"><b>${shotText}</b></div>`
     : '';
@@ -293,12 +294,14 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
       }</div>`
     : '';
 
+  const innerStageHtml = mode === 'tank'
+    ? `<div class="tank-camera-layer${effect && (effect.kind === 'shot' || effect.correct) ? ` is-following-from-${playingActor}` : ''}">${tankFloor}${fighters}</div>${shot}`
+    : `${tug}${fighters}${shot}`;
+
   return `<div class="arena-shell arena-shell-${mode}">
     ${statusBar}
     <div class="mini-arena mini-arena-${mode}" aria-label="${DUEL_MODES[mode].title}舞台" style="--mini-scene:url('${escape(sceneUrl)}');--aim-angle:${Math.round(aimAngle)}deg">
-      ${mode === 'tug' ? tug : tankFloor}
-      ${fighters}
-      ${shot}
+      ${innerStageHtml}
     </div>
   </div>`;
 }

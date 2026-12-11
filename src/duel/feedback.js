@@ -47,6 +47,7 @@ export function computeTugProgress(scores = [0, 0], questionIndex = 0, mySeat = 
   const diffLeft = s0 - s1;
   const remaining = Math.max(0, DUEL_TOTAL_QUESTIONS - (Number(questionIndex) || 0));
   const absDiff = Math.abs(diffLeft);
+  const nearWin = remaining > 0 && absDiff >= 1 && (remaining <= 2 || Math.ceil((remaining + 1 - absDiff) / 2) === 1);
   // Visual displacement percent (-22%..+22%), where + is toward right side to match tugPosition sign.
   const visualOffsetPct = Math.max(-22, Math.min(22, (s1 - s0) * 7.5));
 
@@ -87,6 +88,7 @@ export function computeTugProgress(scores = [0, 0], questionIndex = 0, mySeat = 
     diffLeft,
     absDiff,
     remaining,
+    nearWin,
     visualOffsetPct,
     stepsText,
   };
@@ -95,8 +97,9 @@ export function computeTugProgress(scores = [0, 0], questionIndex = 0, mySeat = 
 /**
  * Builds normalized shared answer/shot feedback metadata across all 3 duel minigames.
  */
-export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId, localMode = false }) {
+export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId, localMode = false, streak = 1 }) {
   if (!nextState || !event) return null;
+  const comboStreak = Math.max(1, Number(streak) || 1);
   const challenger = nextState.challenger || prevState?.challenger;
   const opponent = nextState.opponent || prevState?.opponent;
   const actorSeat = event.player && event.player === challenger?.id ? 0 : event.player && event.player === opponent?.id ? 1 : -1;
@@ -162,8 +165,8 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
       questionIndex: prevQIdx,
       clickedIndex: null,
       correctAnswer: null,
-      title: isMine ? '✗ 砲彈落空！💨 差一點點' : `✗ ${actorName} 砲彈落空！💨`,
-      encourage: '別急！觀察地面落點標記，下次調整角度或火力一定會中！',
+      title: isMine ? '✗ 差一點點！💨 快打中了' : `✗ ${actorName} 差一點點！💨`,
+      encourage: '別急！看清楚地面落點標記，微調角度或火力一定中！',
       statusDelta: `${targetName} 護盾維持 ${hpAfter} · 落點 ${landing}m（目標 ${distance}m，差 ${missM}m）`,
     };
   }
@@ -172,6 +175,7 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
     return {
       kind: 'aim',
       correct: true,
+      streak: comboStreak,
       icon: '✓',
       tone: isMine || localMode || actorSeat === 0 ? 'good' : 'rival',
       holdMs: FEEDBACK_HOLD_MS,
@@ -198,6 +202,7 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
       return {
         kind: 'answer',
         correct: true,
+        streak: comboStreak,
         icon: '✓',
         tone,
         holdMs: FEEDBACK_HOLD_MS,
@@ -218,6 +223,7 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
     return {
       kind: 'answer',
       correct: true,
+      streak: comboStreak,
       icon: '✓',
       tone,
       holdMs: FEEDBACK_HOLD_MS,

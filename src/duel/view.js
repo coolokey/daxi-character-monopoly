@@ -5,7 +5,8 @@ import { DUEL_MODES, modeForMatch, validMode, buildMiniArena, buildSharedStatusB
 import './modes.css';
 import { calculateTankShot, tankDistance } from './tank.js';
 import { createMiniStage2D } from './stage2d.js';
-import { buildDuelFeedback, buildMatchHighlights, DUEL_TOTAL_QUESTIONS } from './feedback.js';
+import { buildDuelFeedback, buildMatchHighlights, computeTugProgress, DUEL_TOTAL_QUESTIONS } from './feedback.js';
+import { createDuelSoundManager } from './sound.js';
 import { recordMinigameCompletion, loadMinigameProgress, DAILY_MINIGAME_GOAL } from './progress.js';
 
 const base = import.meta.env?.BASE_URL ?? './';
@@ -13,15 +14,24 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
-function heroFighterStage(player, side, effect) {
+function heroFighterStage(player, side, effect, { winnerId = null, ended = false } = {}) {
   if (!player?.id) {
     return `<section class="duel-fighter duel-fighter-${side} duel-empty-seat"><div class="duel-empty-label">？<small>分享下方房號<br>邀請一位夥伴</small></div></section>`;
   }
   const hero = HEROES.find(item => item.id === player?.hero) || HEROES[0];
-  const attacking = Boolean(effect && effect.player === player.id);
+  const attacking = Boolean(effect && effect.correct && effect.player === player.id);
+  const thinking = Boolean(effect && !effect.correct && effect.player === player.id);
   const hit = Boolean(effect?.correct && effect?.player !== player?.id);
-  const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking ? 'attack' : 'idle'}.webp`;
-  return `<section class="duel-fighter duel-fighter-${side}${attacking ? ` is-attacking attack-${effect.type}` : ''}${hit ? ' is-hit' : ''}${attacking && !effect.correct ? ' is-missing' : ''}" style="--hero-color:${hero.color}">
+  const victory = Boolean(ended && winnerId && winnerId === player.id);
+  const sprite = `${base}duel/dd2p/campus-heroes/${hero.id}/${attacking || victory ? 'attack' : 'idle'}.webp`;
+  const cls = [
+    `duel-fighter duel-fighter-${side}`,
+    attacking ? `is-charging is-attacking attack-${effect.type}` : '',
+    hit ? 'is-hit' : '',
+    thinking ? 'is-thinking' : '',
+    victory ? 'is-victory' : '',
+  ].filter(Boolean).join(' ');
+  return `<section class="${cls}" style="--hero-color:${hero.color}">
     <div class="duel-fighter-floor"><img src="${sprite}" alt="${escapeHtml(hero.name)}角色"></div>
   </section>`;
 }
@@ -48,6 +58,8 @@ export function createDuelView({
   onReplay,
   onSwitchMode,
   onHoldChange,
+  sound = null,
+  onToggleMute = null,
   profileId = 'guest',
 } = {}) {
   const root = document.createElement('div');
@@ -56,6 +68,8 @@ export function createDuelView({
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '不打不相識數學對決');
   document.body.append(root);
+
+  const soundMgr = sound || createDuelSoundManager({ onMuteSync: nextMuted => onToggleMute?.(nextMuted) });
 
   let matchKey = null;
   let lastEventSeq = -1;
@@ -66,7 +80,9 @@ export function createDuelView({
   let activeHold = null;
   let holdTimer = null;
   let impactTimer = null;
+  let soundTimer = null;
   let shakeTimer = null;
+  let resultEndTimer = null;
   let aimAngle = 45;
   let aimPower = 48;
   let stage2d = null;
@@ -74,11 +90,20 @@ export function createDuelView({
   let stats = emptyStats();
   let completionRecord = null;
   let resultRecorded = false;
+  let endedEffectPlayed = false;
   let switchMenuOpen = false;
   let lastClickedChoice = null;
+  let choiceCooldownUntil = 0;
 
   const fxHost = document.createElement('div');
   fxHost.className = 'mini-fx-host';
+
+  function isReducedMotion() {
+    return Boolean(
+      (typeof document !== 'undefined' && document.body?.classList?.contains('reduce-motion'))
+      || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
+  }
 
   function resetMatchTracking(nextKey) {
     matchKey = nextKey;
@@ -89,13 +114,20 @@ export function createDuelView({
     clearTimeout(holdTimer);
     holdTimer = null;
     clearTimeout(impactTimer);
+    impactTimer = null;
+    clearTimeout(soundTimer);
+    soundTimer = null;
     clearTimeout(shakeTimer);
+    clearTimeout(resultEndTimer);
+    resultEndTimer = null;
     lastStatus = null;
     stats = emptyStats();
     completionRecord = null;
     resultRecorded = false;
+    endedEffectPlayed = false;
     switchMenuOpen = false;
     lastClickedChoice = null;
+    choiceCooldownUntil = 0;
     stage2d?.clearEffects?.();
     onHoldChange?.(false);
   }
@@ -110,7 +142,7 @@ export function createDuelView({
     const arena = root.querySelector('.mini-arena');
     if (!arena) return;
     arena.append(fxHost);
-    const reduced = document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = isReducedMotion();
     if (!stage2d) {
       stageMode = mode;
       stage2d = createMiniStage2D(fxHost, mode, { reduced });
@@ -125,7 +157,8 @@ export function createDuelView({
   }
 
   function triggerArenaShake() {
-    const arena = root.querySelector('.mini-arena');
+    if (isReducedMotion()) return;
+    const arena = root.querySelector('.mini-arena, .duel-arena');
     if (!arena) return;
     arena.classList.remove('is-shaking');
     void arena.offsetWidth;
@@ -134,10 +167,37 @@ export function createDuelView({
     shakeTimer = setTimeout(() => arena.classList.remove('is-shaking'), 420);
   }
 
+  function spawnResultConfetti() {
+    if (isReducedMotion()) return;
+    const host = root.querySelector('.duel-confetti-host');
+    if (!host) return;
+    host.innerHTML = '';
+    const palette = ['#ffd84d', '#38bdf8', '#ff6b8b', '#34d399', '#a78bfa'];
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const piece = document.createElement('i');
+      piece.className = 'duel-confetti-piece';
+      piece.style.setProperty('--cx', `${8 + ((i * 83) % 84)}%`);
+      piece.style.setProperty('--dx', `${((i % 2 === 0 ? 1 : -1) * (14 + ((i * 9) % 28)))}px`);
+      piece.style.setProperty('--rot', `${(i * 47) % 320}deg`);
+      piece.style.setProperty('--delay', `${(i % 4) * 55}ms`);
+      piece.style.setProperty('--c', palette[i % palette.length]);
+      host.append(piece);
+    }
+    clearTimeout(resultEndTimer);
+    resultEndTimer = setTimeout(() => {
+      if (host.isConnected) host.innerHTML = '';
+    }, 1150);
+  }
+
   function clearHoldAndContinue() {
     if (!activeHold) return;
     clearTimeout(holdTimer);
     holdTimer = null;
+    clearTimeout(impactTimer);
+    impactTimer = null;
+    clearTimeout(soundTimer);
+    soundTimer = null;
     const heldState = activeHold.nextState;
     activeHold = null;
     stage2d?.clearEffects?.();
@@ -198,6 +258,7 @@ export function createDuelView({
       <div class="feedback-copy">
         <div class="feedback-head">
           <strong>${escapeHtml(feedback.title)}</strong>
+          ${Number(feedback.streak) >= 2 ? `<span class="duel-combo-pill">⚡ 連擊 ×${Number(feedback.streak)}</span>` : ''}
           ${feedback.correctAnswer && feedback.icon === '✗' ? `<span class="feedback-ans-pill">正確答案：<b>${escapeHtml(feedback.correctAnswer)}</b></span>` : ''}
         </div>
         <p class="feedback-encourage">${escapeHtml(feedback.encourage)}</p>
@@ -274,6 +335,7 @@ export function createDuelView({
     ).join('');
 
     return `<div class="duel-result">
+      <div class="duel-confetti-host" aria-hidden="true"></div>
       <div class="result-scoreboard">
         <span class="result-player-side${state.winner === challenger?.id ? ' is-win' : ''}">${escapeHtml(challenger?.name || '左方')}</span>
         <div class="result-big-score" aria-label="最終比分 ${scores[0]} 比 ${scores[1]}"><b>${scores[0]}</b><span>：</span><b>${scores[1]}</b></div>
@@ -329,14 +391,16 @@ export function createDuelView({
 
     const duelAttackerSide = effect?.player === challenger?.id ? 'left' : 'right';
     const duelDamageLabel = effect?.correct ? '↓ −10 HP' : '';
+    const isEnded = Boolean(!hold && state.status === 'ended');
+    const winnerId = isEnded ? state.winner : null;
 
     const arena = mode === 'duel'
       ? `<div class="arena-shell arena-shell-duel">
           ${buildSharedStatusBar({ mode: 'duel', state, myUserId, base, heroes: HEROES, localMode, effect })}
           <div class="duel-arena" aria-label="大溪校門口戰鬥舞台" style="--duel-scene:url('${sceneUrl}')">
-            ${heroFighterStage(challenger, 'left', effect)}
+            ${heroFighterStage(challenger, 'left', effect, { winnerId, ended: isEnded })}
             <span class="duel-versus">VS</span>
-            ${heroFighterStage(opponent, 'right', effect)}
+            ${heroFighterStage(opponent, 'right', effect, { winnerId, ended: isEnded })}
             ${effect ? `<div class="duel-effect ${effect.correct ? 'duel-effect-hit' : 'duel-effect-miss'} attack-${effect.type} from-${duelAttackerSide}" style="--attack-accent:${escapeHtml(effect.profile?.color || '#ffe36b')}">
               <span class="duel-projectile">${escapeHtml(effect.profile?.glyph || '✦')}</span>
               <b class="duel-attack-callout">${escapeHtml(effect.correct ? (effect.profile?.callout || '答對攻擊！') : '再接再厲！')}</b>
@@ -439,7 +503,10 @@ export function createDuelView({
           <h1>${DUEL_MODES[mode].icon} ${DUEL_MODES[mode].title}</h1>
           <p>${state.kind === 'formal' ? '同房對決 · 勝者獲得 30 枚金幣' : '趣味練習 · 完成就有徽章與今日累積紀錄'}</p>
         </div>
-        <button type="button" id="duel-leave" aria-label="${active ? '離開對決並返回' : '返回練習區或棋盤'}">${active ? '離開返回' : '返回'}</button>
+        <div class="duel-header-actions">
+          <button type="button" id="duel-sound-toggle" class="duel-sound-btn" aria-pressed="${soundMgr.isMuted()}" aria-label="${soundMgr.isMuted() ? '開啟小遊戲音效' : '靜音小遊戲音效'}">${soundMgr.isMuted() ? '🔇 靜音' : '🔊 音效'}</button>
+          <button type="button" id="duel-leave" aria-label="${active ? '離開對決並返回' : '返回練習區或棋盤'}">${active ? '離開返回' : '返回'}</button>
+        </div>
       </header>
       ${arena}
       <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>
@@ -480,7 +547,24 @@ export function createDuelView({
       }
     }
 
+    root.querySelector('#duel-sound-toggle')?.addEventListener('click', () => {
+      const nextMuted = soundMgr.toggleMuted();
+      const soundBtn = root.querySelector('#duel-sound-toggle');
+      if (soundBtn) {
+        soundBtn.setAttribute('aria-pressed', String(nextMuted));
+        soundBtn.setAttribute('aria-label', nextMuted ? '開啟小遊戲音效' : '靜音小遊戲音效');
+        soundBtn.textContent = nextMuted ? '🔇 靜音' : '🔊 音效';
+      }
+      if (!nextMuted) soundMgr.play('click', { gesture: true });
+      if (!sound) onToggleMute?.(nextMuted);
+    });
+
     root.querySelectorAll('[data-duel-choice]').forEach(button => button.addEventListener('click', () => {
+      const nowMs = Date.now();
+      if (nowMs < choiceCooldownUntil || activeHold) return;
+      choiceCooldownUntil = nowMs + 260;
+      soundMgr.unlock();
+      soundMgr.play('click', { gesture: true });
       const choiceIdx = Number(button.dataset.duelChoice);
       const seatIdx = Number(button.dataset.duelSeat);
       lastClickedChoice = { questionIndex: state.questionIndex, choiceIndex: choiceIdx };
@@ -489,7 +573,7 @@ export function createDuelView({
     }));
 
     if (canFire) {
-      const preview = () => {
+      const preview = (withTick = false) => {
         const shot = calculateTankShot(aimAngle, aimPower, state.questionIndex);
         const right = state.pendingShot.player === opponent?.id;
         stage2d?.setAim(aimAngle, aimPower, right ? 'right' : 'left', shot.distance);
@@ -507,9 +591,10 @@ export function createDuelView({
         root.querySelector('.mini-arena-tank')?.style.setProperty('--aim-angle', `${aimAngle}deg`);
         const chip = root.querySelector('.tank-angle-chip');
         if (chip) chip.textContent = `📐 ${Math.round(aimAngle)}°`;
+        if (withTick) soundMgr.play('aimTick', { gesture: true, power: aimPower });
       };
-      root.querySelector('#tank-angle').addEventListener('input', e => { aimAngle = Number(e.target.value); preview(); });
-      root.querySelector('#tank-power').addEventListener('input', e => { aimPower = Number(e.target.value); preview(); });
+      root.querySelector('#tank-angle').addEventListener('input', e => { aimAngle = Number(e.target.value); preview(true); });
+      root.querySelector('#tank-power').addEventListener('input', e => { aimPower = Number(e.target.value); preview(true); });
       root.querySelectorAll('[data-aim-step]').forEach(btn => btn.addEventListener('click', () => {
         const [field, stepStr] = String(btn.dataset.aimStep || '').split(':');
         const delta = Number(stepStr) || 0;
@@ -522,19 +607,25 @@ export function createDuelView({
           const slider = root.querySelector('#tank-power');
           if (slider) slider.value = String(aimPower);
         }
-        preview();
+        preview(true);
       }));
-      root.querySelector('#tank-fire').onclick = e => { e.currentTarget.disabled = true; onFire?.(aimAngle, aimPower); };
-      preview();
+      root.querySelector('#tank-fire').onclick = e => {
+        soundMgr.unlock();
+        soundMgr.play('click', { gesture: true });
+        e.currentTarget.disabled = true;
+        onFire?.(aimAngle, aimPower);
+      };
+      preview(false);
     } else if (mode === 'tank' && !hold) {
       stage2d?.clearAim();
     }
 
-    root.querySelector('#duel-accept')?.addEventListener('click', () => onAccept?.());
-    root.querySelector('#duel-leave')?.addEventListener('click', () => active ? onCancel?.() : onExit?.());
-    root.querySelector('#duel-done')?.addEventListener('click', () => onExit?.());
-    root.querySelector('#duel-replay')?.addEventListener('click', () => onReplay?.(mode));
+    root.querySelector('#duel-accept')?.addEventListener('click', () => { soundMgr.play('click', { gesture: true }); onAccept?.(); });
+    root.querySelector('#duel-leave')?.addEventListener('click', () => { soundMgr.play('click', { gesture: true }); active ? onCancel?.() : onExit?.(); });
+    root.querySelector('#duel-done')?.addEventListener('click', () => { soundMgr.play('click', { gesture: true }); onExit?.(); });
+    root.querySelector('#duel-replay')?.addEventListener('click', () => { soundMgr.play('click', { gesture: true }); onReplay?.(mode); });
     root.querySelector('#duel-switch')?.addEventListener('click', () => {
+      soundMgr.play('click', { gesture: true });
       switchMenuOpen = !switchMenuOpen;
       const tray = root.querySelector('.duel-switch-tray');
       const btn = root.querySelector('#duel-switch');
@@ -542,9 +633,22 @@ export function createDuelView({
       if (btn) btn.setAttribute('aria-expanded', String(switchMenuOpen));
     });
     root.querySelectorAll('[data-switch-target]').forEach(btn => btn.addEventListener('click', () => {
+      soundMgr.play('click', { gesture: true });
       const targetMode = btn.dataset.switchTarget;
       if (targetMode) onSwitchMode?.(targetMode);
     }));
+
+    if (isEnded && !endedEffectPlayed) {
+      endedEffectPlayed = true;
+      const resolvedMyId = mySeat === 0 ? challenger?.id : mySeat === 1 ? opponent?.id : challenger?.id;
+      const wonCelebration = Boolean(state.winner && (localMode || state.winner === resolvedMyId));
+      if (wonCelebration) {
+        soundMgr.play('victory');
+        spawnResultConfetti();
+      } else {
+        soundMgr.play('matchClose');
+      }
+    }
   }
 
   function update(state, myUserId, { localMode = false, gameMode = null } = {}) {
@@ -571,10 +675,6 @@ export function createDuelView({
     }
 
     const active = state.status === 'playing';
-    if (mode !== 'duel' && state.status !== lastStatus) {
-      if (active) onSound?.(`${mode}-start`);
-      if (state.status === 'ended' && state.winner) onSound?.(`${mode}-win`);
-    }
     lastStatus = state.status;
 
     const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
@@ -583,10 +683,9 @@ export function createDuelView({
 
     if (newEvent && root.isConnected) {
       clearTimeout(impactTimer);
-      if (mode !== 'duel' && (newEvent.correct || newEvent.kind === 'shot')) {
-        onSound?.(mode === 'tug' ? 'tug-pull' : 'tank-fire');
-        if (mode === 'tank' && newEvent.correct) impactTimer = setTimeout(() => onSound?.('tank-hit'), 520);
-      }
+      impactTimer = null;
+      clearTimeout(soundTimer);
+      soundTimer = null;
 
       const attacker = newEvent.player === state.challenger?.id ? state.challenger : state.opponent;
       const type = ['energy', 'punch', 'kick'][Math.max(0, seq - 1) % 3];
@@ -603,6 +702,7 @@ export function createDuelView({
       if (lastClickedChoice && lastClickedChoice.questionIndex !== state.questionIndex) lastClickedChoice = null;
 
       recordStatsFromEvent(state, eventEnriched, myUserId, localMode);
+      const streakNow = stats.curStreak || 1;
       const feedback = buildDuelFeedback({
         mode,
         prevState: prevCommittedState || state,
@@ -610,7 +710,39 @@ export function createDuelView({
         event: eventEnriched,
         myUserId,
         localMode,
+        streak: streakNow,
       });
+
+      if (mode === 'tank' && newEvent.kind === 'shot') {
+        soundMgr.play('cannonLaunch');
+        impactTimer = setTimeout(() => {
+          if (!root.isConnected || !activeHold) return;
+          if ((newEvent.damage ?? 0) > 0) soundMgr.play('confettiHit', { damage: newEvent.damage });
+          else soundMgr.play('groundTap');
+        }, 560);
+      } else if (newEvent.correct) {
+        soundMgr.play('correct', { streak: streakNow });
+        if (mode === 'duel') {
+          soundTimer = setTimeout(() => {
+            if (root.isConnected && activeHold) soundMgr.play('charge');
+          }, 90);
+          impactTimer = setTimeout(() => {
+            if (root.isConnected && activeHold) soundMgr.play('hit', { heavy: streakNow >= 2 });
+          }, 460);
+        } else if (mode === 'tug') {
+          soundTimer = setTimeout(() => {
+            if (root.isConnected && activeHold) soundMgr.play('tugPull');
+          }, 140);
+          const tugProg = computeTugProgress(state.scores, state.questionIndex);
+          if (tugProg.nearWin) {
+            impactTimer = setTimeout(() => {
+              if (root.isConnected && activeHold) soundMgr.play('tugNearWin');
+            }, 340);
+          }
+        }
+      } else {
+        soundMgr.play('wrong');
+      }
 
       if (feedback) {
         activeHold = {
@@ -639,7 +771,10 @@ export function createDuelView({
     dispose: () => {
       clearTimeout(holdTimer);
       clearTimeout(impactTimer);
+      clearTimeout(soundTimer);
       clearTimeout(shakeTimer);
+      clearTimeout(resultEndTimer);
+      soundMgr.silenceAll();
       onHoldChange?.(false);
       stage2d?.dispose();
       stageMode = 'duel';

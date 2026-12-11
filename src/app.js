@@ -28,6 +28,7 @@ import {createDuelQuestionSet} from './duel/math.js';
 import {createDuelState,submitDuelAnswer} from './duel/state.js';
 import {createDuelClient} from './duel/client.js';
 import {createDuelView} from './duel/view.js';
+import {createDuelSoundManager} from './duel/sound.js';
 import {createDuelVoice} from './duel/voice.js';
 import {DUEL_MODES} from './duel/modes.js';
 import {fireLocalTank,tankDistance} from './duel/tank.js';
@@ -120,6 +121,7 @@ function duelVoice(heroId,cue){
  speakHero(hero.id,cue,settings,({text})=>showSpeechBubble(hero,text));
 }
 const duelAudio=createDuelVoice({settings,onSpeak:({heroId,text})=>showSpeechBubble(HEROES.find(h=>h.id===heroId)||HEROES[0],text)});
+const duelSound=createDuelSoundManager({initialMuted:settings.muted,initialVolume:settings.volume,onMuteSync:nextMuted=>{if(settings.muted===nextMuted)return;settings.muted=nextMuted;saveSettings();if(settings.muted)duelAudio.cancel();const muteBox=$('mute-setting');if(muteBox)muteBox.checked=settings.muted;}});
 function duelAnswerVoice(actor,target,correct,winner=null){void duelAudio.play({actor,target,correct,winner});}
 function clearDuelTimers(){clearTimeout(duelPollTimer);duelPollTimer=null;clearTimeout(duelLocalTimer);duelLocalTimer=null;duelAudio.cancel();}
 function disposeDuel(){clearDuelTimers();duelView?.dispose();duelView=null;duelMatchId=null;duelLatest=null;duelBusy=false;settings.presentationActive=false;}
@@ -155,7 +157,7 @@ function renderDuelState(state){
  if(!duelView){
   if(modal.open)modal.close();
   settings.presentationActive=true;
-  duelView=createDuelView({onSound:cue=>play(cue,settings),profileId:me||'guest',
+  duelView=createDuelView({sound:duelSound,profileId:me||'guest',
    onFire:async(angle,power)=>{
     if(duelBusy||!duelMatchId)return;
     const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
@@ -202,14 +204,8 @@ function renderDuelState(state){
  if(event&&event.seq>duelSeenSeq&&previous){
   duelSeenSeq=event.seq;
   const hero=event.player===state.challenger?.id?state.challenger?.hero:state.opponent?.hero;
-  play(event.correct?'correct':'retry',settings);
-  const target=event.player===state.challenger?.id?state.opponent?.hero:state.challenger?.hero;
-  const winner=state.status==='ended'?(state.winner===state.challenger?.id?state.challenger?.hero:state.winner===state.opponent?.id?state.opponent?.hero:null):null;
-  if(event.kind==='aim')duelVoice(hero,'good');else duelAnswerVoice(hero,target,event.correct,winner);
- }
- if(state.status==='ended'&&previous?.status!=='ended'&&state.winner&&!(event&&event.seq>0&&previous&&event.seq>Number(previous.eventSeq||0))){
-  const winner=state.winner===state.challenger?.id?state.challenger:state.opponent;
-  duelVoice(winner?.hero,'win');
+  const speaker=HEROES.find(h=>h.id===hero)||HEROES[0];
+  showSpeechBubble(speaker,event.correct?'漂亮！再接再厲！':'穩住腳步，繼續加油！');
  }
 }
 async function refreshDuelState(){
@@ -268,7 +264,6 @@ function launchLocalDuel({practice=false,fromBoard=false,targetIndex=1,gameMode=
  const relaunchMode=nextMode=>{settleBoardOnce();cleanup();launchLocalDuel({practice:true,fromBoard:false,gameMode:nextMode});};
  const fireLocal=(angle,power,seat=state.pendingShot?.seat)=>{
   const next=fireLocalTank(state,seat,angle,power);if(next===state)return;state=next;localEventSeq++;
-  const answer=state.lastAnswer;duelAnswerVoice(seat===0?challenger.hero:opponent.hero,seat===0?opponent.hero:challenger.hero,answer.hit,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
   duelView.update(viewState(),challenger.id,{localMode,gameMode});if(state.status!=='ended')scheduleCpu();
  };
  const scheduleCpu=()=>{
@@ -280,19 +275,15 @@ function launchLocalDuel({practice=false,fromBoard=false,targetIndex=1,gameMode=
    const index=Math.random()<.55?state.questions[state.questionIndex].answerIndex:(state.questions[state.questionIndex].answerIndex+1)%4;
    state=submitDuelAnswer(state,1,index);
    if(state.lastAnswer)localEventSeq++;
-   const answer=state.lastAnswer;play(answer.correct?'correct':'retry',settings);if(answer.kind==='aim')duelVoice(opponent.hero,'good');else duelAnswerVoice(opponent.hero,challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);
    duelView.update(viewState(),challenger.id,{localMode,gameMode});if(state.status!=='ended')scheduleCpu();
   },state.eligible[0]?4500:550);
  };
- duelView=createDuelView({onSound:cue=>play(cue,settings),profileId:getProfile()?.userId||'guest',
+ duelView=createDuelView({sound:duelSound,profileId:getProfile()?.userId||'guest',
   onHoldChange:holding=>{holdingFeedback=holding;if(holding){clearTimeout(duelLocalTimer);duelLocalTimer=null;}else{scheduleCpu();}},
   onFire:(angle,power)=>fireLocal(angle,power,localMode?state.pendingShot?.seat:0),
   onAnswer:(_,choice,seat)=>{
    state=submitDuelAnswer(state,localMode?seat:0,choice);
-   const answer=state.lastAnswer;
-   if(answer)localEventSeq++;
-   if(answer?.kind==='aim'){play('correct',settings);duelVoice(answer.seat===0?challenger.hero:opponent.hero,'good');}
-   else if(answer){play(answer.correct?'correct':'retry',settings);duelAnswerVoice(answer.seat===0?challenger.hero:opponent.hero,answer.seat===0?opponent.hero:challenger.hero,answer.correct,state.status==='ended'&&state.winner!==null?(state.winner===0?challenger.hero:opponent.hero):null);}
+   if(state.lastAnswer)localEventSeq++;
    duelView.update(viewState(),challenger.id,{localMode,gameMode});
    if(state.status==='ended')return;
    scheduleCpu();
@@ -522,7 +513,7 @@ function save(){
   void saveCloudGame(snapshot).then(ok=>{if(ok)cloudSaveInfo={game:snapshot,updatedAt:new Date().toISOString()};}).catch(()=>null);
  }
 }
-function saveSettings(){putStored('daxi-settings',JSON.stringify({muted:settings.muted,reduced:settings.reduced,volume:settings.volume,musicVolume:settings.musicVolume}));document.body.classList.toggle('reduce-motion',settings.reduced);$('sound-btn').textContent=`音樂：${settings.muted?'關':'開'}`;syncMusic(settings);}
+function saveSettings(){putStored('daxi-settings',JSON.stringify({muted:settings.muted,reduced:settings.reduced,volume:settings.volume,musicVolume:settings.musicVolume}));document.body.classList.toggle('reduce-motion',settings.reduced);$('sound-btn').textContent=`音樂：${settings.muted?'關':'開'}`;syncMusic(settings);duelSound.syncExternalMute(settings.muted);duelSound.setVolume(settings.volume);const dBtn=duelView?.root?.querySelector('#duel-sound-toggle');if(dBtn){dBtn.setAttribute('aria-pressed',String(settings.muted));dBtn.setAttribute('aria-label',settings.muted?'開啟小遊戲音效':'靜音小遊戲音效');dBtn.textContent=settings.muted?'🔇 靜音':'🔊 音效';}}
 function heroFor(i){const idx=Number.isInteger(i)&&i>=0?i:0;return HEROES.find(h=>h.id===(game?.players[idx]?.heroId||AVATARS[idx%AVATARS.length].heroId))||HEROES[0];}
 function portrait(i){const h=heroFor(i);return `<span class="hero-portrait" style="--avatar:${h.color}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"></span>`;}
 function fullscreen(){if(document.fullscreenElement)return;const el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().catch(()=>notify('瀏覽器未啟用全螢幕，仍可正常遊玩；可按右上角全螢幕重試。'));else notify('這個瀏覽器不支援自動全螢幕，可使用裝置的全螢幕或橫向模式。');}

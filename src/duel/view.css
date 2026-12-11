@@ -60,6 +60,31 @@
 
 .duel-stage button { cursor: pointer; font-family: inherit; }
 
+.duel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.duel-sound-btn {
+  border: 2px solid #96c7ec;
+  background: #ffffff;
+  color: #143f75;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.duel-sound-btn[aria-pressed='true'] {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
 .duel-stage #duel-leave {
   border: 2px solid #96c7ec;
   background: #e5f4ff;
@@ -177,10 +202,27 @@
   transform: rotate(-8deg);
 }
 
-.duel-fighter-left.is-attacking img { animation: duel-fighter-attack-left 0.75s ease-in-out both; }
-.duel-fighter-right.is-attacking img { animation: duel-fighter-attack-right 0.75s ease-in-out both; }
+.duel-fighter.is-charging::after {
+  content: '';
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  width: 112px;
+  height: 112px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 138, 0.72), transparent 68%);
+  pointer-events: none;
+  animation: duel-charge-aura 0.28s ease-out both;
+}
+.duel-fighter-left.is-attacking img { animation: duel-fighter-attack-left 0.8s ease-in-out both; }
+.duel-fighter-right.is-attacking img { animation: duel-fighter-attack-right 0.8s ease-in-out both; }
 .duel-fighter.is-hit img { animation: duel-fighter-hit 0.7s ease-out; }
-.duel-fighter.is-missing img { filter: grayscale(0.35) drop-shadow(0 9px 5px #10243a99); }
+.duel-fighter-left.is-thinking img { animation: duel-fighter-think-left 0.6s ease-in-out; filter: brightness(0.96) drop-shadow(0 9px 6px #10243a88); }
+.duel-fighter-right.is-thinking img { animation: duel-fighter-think-right 0.6s ease-in-out; filter: brightness(0.96) drop-shadow(0 9px 6px #10243a88); }
+.duel-fighter-left.is-victory img { animation: duel-fighter-victory-left 0.85s ease-in-out infinite alternate; }
+.duel-fighter-right.is-victory img { animation: duel-fighter-victory-right 0.85s ease-in-out infinite alternate; }
+.duel-arena.is-shaking { animation: duel-arena-shake 0.34s ease; }
 
 .duel-effect {
   z-index: 4;
@@ -483,7 +525,43 @@
 
 /* 共用結算卡 */
 .duel-result {
+  position: relative;
+  overflow: hidden;
   padding: 18px 20px;
+}
+
+.duel-confetti-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.duel-confetti-piece {
+  position: absolute;
+  top: -12px;
+  left: var(--cx, 50%);
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--c, #ffd84d);
+  opacity: 0;
+  animation: duel-confetti-fall 1.05s cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay, 0ms) forwards;
+}
+
+.duel-combo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  border: 1.5px solid #b45309;
+  color: #5b2500;
+  font-size: 12px;
+  font-weight: 1000;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(180, 83, 9, 0.25);
 }
 
 .result-scoreboard {
@@ -727,10 +805,17 @@
   to { transform: scaleX(0); }
 }
 
-@keyframes duel-fighter-attack-left { 38% { transform: translate(35%, -8%) scale(1.15); } 65% { transform: translate(42%, -2%) scale(1.2); } 100% { transform: none; } }
-@keyframes duel-fighter-attack-right { 38% { transform: scaleX(-1) translate(35%, -8%) scale(1.15); } 65% { transform: scaleX(-1) translate(42%, -2%) scale(1.2); } 100% { transform: scaleX(-1); } }
-@keyframes duel-fighter-kick-left { 38% { transform: translate(32%, -12%) rotate(-7deg) scale(1.14); } 65% { transform: translate(45%, -5%) rotate(6deg) scale(1.19); } 100% { transform: none; } }
-@keyframes duel-fighter-kick-right { 38% { transform: scaleX(-1) translate(32%, -12%) rotate(-7deg) scale(1.14); } 65% { transform: scaleX(-1) translate(45%, -5%) rotate(6deg) scale(1.19); } 100% { transform: scaleX(-1); } }
+@keyframes duel-charge-aura { 0% { opacity: 0; transform: translateX(-50%) scale(0.5); } 60% { opacity: 0.95; transform: translateX(-50%) scale(1.1); } 100% { opacity: 0; transform: translateX(-50%) scale(1.25); } }
+@keyframes duel-fighter-attack-left { 18% { transform: translate(-10%, 3%) scale(0.96); } 44% { transform: translate(35%, -9%) scale(1.15); } 68% { transform: translate(42%, -2%) scale(1.2); } 100% { transform: none; } }
+@keyframes duel-fighter-attack-right { 18% { transform: scaleX(-1) translate(-10%, 3%) scale(0.96); } 44% { transform: scaleX(-1) translate(35%, -9%) scale(1.15); } 68% { transform: scaleX(-1) translate(42%, -2%) scale(1.2); } 100% { transform: scaleX(-1); } }
+@keyframes duel-fighter-kick-left { 18% { transform: translate(-8%, 3%) scale(0.96); } 44% { transform: translate(32%, -12%) rotate(-7deg) scale(1.14); } 68% { transform: translate(45%, -5%) rotate(6deg) scale(1.19); } 100% { transform: none; } }
+@keyframes duel-fighter-kick-right { 18% { transform: scaleX(-1) translate(-8%, 3%) scale(0.96); } 44% { transform: scaleX(-1) translate(32%, -12%) rotate(-7deg) scale(1.14); } 68% { transform: scaleX(-1) translate(45%, -5%) rotate(6deg) scale(1.19); } 100% { transform: scaleX(-1); } }
+@keyframes duel-fighter-think-left { 0%, 100% { transform: none; } 50% { transform: translateY(-4px) rotate(-2deg); } }
+@keyframes duel-fighter-think-right { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-4px) rotate(-2deg); } }
+@keyframes duel-fighter-victory-left { 0% { transform: translateY(0) scale(1.02); } 100% { transform: translateY(-10px) scale(1.06); } }
+@keyframes duel-fighter-victory-right { 0% { transform: scaleX(-1) translateY(0) scale(1.02); } 100% { transform: scaleX(-1) translateY(-10px) scale(1.06); } }
+@keyframes duel-arena-shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 55% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, 0); } }
+@keyframes duel-confetti-fall { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); } 80% { opacity: 0.95; } 100% { opacity: 0; transform: translate3d(var(--dx, 14px), 260px, 0) rotate(var(--rot, 240deg)) scale(0.75); } }
 @keyframes duel-fighter-hit { 35% { filter: brightness(2) sepia(1) drop-shadow(0 0 24px #ff521e); translate: 0 -5%; } 65% { translate: 5% 0; } }
 @keyframes duel-shot-left { 0% { left: 26%; scale: 0.55; opacity: 0; } 28% { opacity: 1; } 72% { left: 70%; scale: 1.18; opacity: 1; } 100% { left: 75%; scale: 1.5; opacity: 0; } }
 @keyframes duel-shot-right { 0% { right: 26%; scale: 0.55; opacity: 0; } 28% { opacity: 1; } 72% { right: 70%; scale: 1.18; opacity: 1; } 100% { right: 75%; scale: 1.5; opacity: 0; } }
@@ -751,7 +836,8 @@
   .duel-stage header p,
   .duel-mode-note { display: none; }
   .duel-stage header h1 { font-size: 19px; }
-  .duel-stage #duel-leave { min-height: 36px; padding: 6px 11px; font-size: 12px; }
+  .duel-stage #duel-leave,
+  .duel-stage .duel-sound-btn { min-height: 36px; padding: 6px 10px; font-size: 12px; }
 
   .arena-shell { margin: 2px 0 7px; }
   .duel-arena {
@@ -802,7 +888,17 @@
     animation: none !important;
     transition: none !important;
   }
+  .duel-confetti-host { display: none !important; }
 }
+
+body.reduce-motion .duel-overlay *,
+body.reduce-motion .duel-overlay *:before,
+body.reduce-motion .duel-overlay *:after {
+  animation: none !important;
+  transition: none !important;
+}
+
+body.reduce-motion .duel-confetti-host { display: none !important; }
 
 /* 踩中隨機對決格：限定小遊戲挑戰卡（大溪繪本嘉年華風格） */
 .duel-locked-banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 10px 0 14px; border-radius: 18px; background: linear-gradient(135deg, #fffdf4 0%, #fff4dc 100%); border: 2.5px solid #1e3f5a; box-shadow: 0 5px 0 #1e3f5a29, inset 0 1px 0 #fff; color: #173e72; }

@@ -4,7 +4,8 @@
  * muzzle flash, tug-of-war dust puffs, and impact shockwaves at 60fps.
  */
 
-const MAX_AMBIENT = 18;
+const MAX_AMBIENT = 16;
+const MAX_STAGE_PARTICLES = 45;
 const FLIGHT_DURATION_MS = 560;
 
 function clamp(value, min, max) {
@@ -69,11 +70,17 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     }
   }
 
-  function spawnBurst(x, y, count, { colors, speed = 150, upBias = 60, sizeMin = 4, sizeMax = 10, life = 0.65, gravity = 220 }) {
-    for (let i = 0; i < count; i++) {
+  function pushStageParticle(p) {
+    if (particles.length >= MAX_STAGE_PARTICLES) particles.shift();
+    particles.push(p);
+  }
+
+  function spawnBurst(x, y, count, { colors, speed = 150, upBias = 60, sizeMin = 4, sizeMax = 10, life = 0.65, gravity = 220, streak = false }) {
+    const budget = Math.min(count, MAX_STAGE_PARTICLES);
+    for (let i = 0; i < budget; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (0.3 + Math.random() * 0.9) * speed;
-      particles.push({
+      pushStageParticle({
         x,
         y,
         vx: Math.cos(a) * sp,
@@ -83,6 +90,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
         maxLife: life * (0.75 + Math.random() * 0.5),
         gravity,
         color: colors[i % colors.length],
+        streak,
       });
     }
   }
@@ -229,7 +237,7 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
     const pNext = pts[Math.min(pts.length - 1, i1)];
     const heading = Math.atan2(pNext[1] - pPrev[1], pNext[0] - pPrev[0]);
 
-    // 1. Continuous fiery smoke ribbon trail along traversed arc
+    // 1. Colorful celebration ribbon trail along traversed arc
     const trailStart = Math.max(0, i0 - 14);
     if (i0 > trailStart) {
       ctx.save();
@@ -237,9 +245,11 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       for (let tIdx = trailStart; tIdx < i0; tIdx++) {
         const ratio = (tIdx - trailStart + 1) / Math.max(1, i0 - trailStart);
         ctx.strokeStyle = ratio > 0.65
-          ? `rgba(255, 226, 118, ${0.78 * ratio})`
-          : `rgba(255, 132, 48, ${0.52 * ratio})`;
-        ctx.lineWidth = 3 + ratio * 13;
+          ? `rgba(255, 224, 85, ${0.85 * ratio})`
+          : tIdx % 2 === 0
+            ? `rgba(76, 224, 255, ${0.58 * ratio})`
+            : `rgba(255, 107, 157, ${0.55 * ratio})`;
+        ctx.lineWidth = 3 + ratio * 11;
         ctx.beginPath();
         ctx.moveTo(pts[tIdx][0], pts[tIdx][1]);
         ctx.lineTo(pts[tIdx + 1][0], pts[tIdx + 1][1]);
@@ -248,89 +258,71 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       ctx.restore();
     }
 
-    // 2. Emit billowing smoke puffs & glowing embers while flying
+    // 2. Emit lightweight festival confetti motes while flying (strictly capped)
     if (progress < 0.98) {
-      particles.push({
-        x: x - Math.cos(heading) * 10,
-        y: y - Math.sin(heading) * 10,
-        vx: -Math.cos(heading) * 28 + (Math.random() - 0.5) * 22,
-        vy: -Math.sin(heading) * 28 - 18 - Math.random() * 14,
-        size: 7 + Math.random() * 7,
-        life: 0,
-        maxLife: 0.48,
-        gravity: -22,
-        color: progress > 0.55 ? 'rgba(255, 214, 136, 0.72)' : 'rgba(255, 248, 232, 0.72)',
-      });
-      if (Math.random() < 0.9) {
-        particles.push({
-          x: x - Math.cos(heading) * 8,
-          y: y - Math.sin(heading) * 8,
-          vx: -Math.cos(heading) * (70 + Math.random() * 60) + (Math.random() - 0.5) * 45,
-          vy: -Math.sin(heading) * (70 + Math.random() * 60) + (Math.random() - 0.5) * 45,
-          size: 2.5 + Math.random() * 3.5,
+      const confettiColors = ['#ffe055', '#ff6b9d', '#4ce0ff', '#6ee7b7', '#ffffff'];
+      if (Math.random() < 0.72) {
+        pushStageParticle({
+          x: x - Math.cos(heading) * 10,
+          y: y - Math.sin(heading) * 10,
+          vx: -Math.cos(heading) * 42 + (Math.random() - 0.5) * 42,
+          vy: -Math.sin(heading) * 42 - 12 + (Math.random() - 0.5) * 35,
+          size: 3 + Math.random() * 3.5,
           life: 0,
-          maxLife: 0.32,
-          gravity: 120,
-          color: Math.random() > 0.4 ? '#fff6a6' : '#ff7b29',
-          streak: true,
+          maxLife: 0.42,
+          gravity: 85,
+          color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+          streak: Math.random() > 0.5,
         });
       }
     }
 
-    // 3. Glowing rocket/artillery shell oriented along ballistic velocity
+    // 3. Gleaming Golden-Star Confetti Celebration Capsule oriented along arc
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(heading);
 
-    // Outer fiery plasma aura
-    const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 30);
-    aura.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
-    aura.addColorStop(0.35, 'rgba(255, 214, 72, 0.75)');
-    aura.addColorStop(0.7, 'rgba(255, 102, 28, 0.34)');
-    aura.addColorStop(1, 'rgba(255, 80, 16, 0)');
+    const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 28);
+    aura.addColorStop(0, 'rgba(255, 255, 245, 0.95)');
+    aura.addColorStop(0.4, 'rgba(255, 224, 85, 0.75)');
+    aura.addColorStop(0.75, 'rgba(76, 224, 255, 0.35)');
+    aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pulsing exhaust thruster flame cone behind the shell
-    const flicker = 1 + Math.sin(now * 0.06) * 0.22;
-    ctx.fillStyle = '#ff6b24';
+    // Cheerful ribbon streamer tail
+    const flicker = 1 + Math.sin(now * 0.06) * 0.18;
+    ctx.fillStyle = '#4ce0ff';
     ctx.beginPath();
-    ctx.moveTo(-8, -6);
-    ctx.lineTo(-28 * flicker, 0);
-    ctx.lineTo(-8, 6);
+    ctx.moveTo(-7, -5);
+    ctx.lineTo(-24 * flicker, -2);
+    ctx.lineTo(-7, 2);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#fff5a6';
+    ctx.fillStyle = '#ff6b9d';
     ctx.beginPath();
-    ctx.moveTo(-7, -3.5);
-    ctx.lineTo(-18 * flicker, 0);
-    ctx.lineTo(-7, 3.5);
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(-21 * flicker, 4);
+    ctx.lineTo(-7, 6);
     ctx.closePath();
     ctx.fill();
 
-    // Artillery shell casing + nose cone + yellow hazard stripe
-    ctx.fillStyle = '#2b384f';
-    ctx.strokeStyle = '#fff8d4';
-    ctx.lineWidth = 2;
+    // Celebration star capsule body (festival gold & sky cyan trim)
+    ctx.fillStyle = '#ff9f1c';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(15, 0);
-    ctx.quadraticCurveTo(9, -7.5, -2, -7.5);
-    ctx.lineTo(-10, -6.5);
-    ctx.lineTo(-10, 6.5);
-    ctx.lineTo(-2, 7.5);
-    ctx.quadraticCurveTo(9, 7.5, 15, 0);
-    ctx.closePath();
+    ctx.roundRect(-11, -8, 25, 16, 8);
     ctx.fill();
     ctx.stroke();
 
-    // Yellow stripe & glossy highlight
-    ctx.fillStyle = '#ffd54a';
-    ctx.fillRect(-4, -5.5, 4.5, 11);
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillStyle = '#4ce0ff';
+    ctx.fillRect(-5, -6.8, 5, 13.6);
+    ctx.fillStyle = '#fff9c4';
     ctx.beginPath();
-    ctx.ellipse(4, -2.5, 4.5, 1.8, -0.15, 0, Math.PI * 2);
+    ctx.arc(6.5, 0, 3.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -338,62 +330,55 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       activeShot.impacted = true;
       const impact = pts[pts.length - 1];
       if (activeShot.damage >= 10) {
-        // Direct hit: screen flash + anime comic starburst + triple shockwaves + massive fireball & debris
-        screenFlash = { life: 0, maxLife: 0.24, color: 'rgba(255, 240, 175, 0.42)' };
-        starbursts.push({ x: impact[0], y: impact[1], r: 16, maxR: 78, spikes: 14, life: 0, maxLife: 0.46, outer: '#ff5d22', inner: '#fff7b2' });
-        rings.push({ x: impact[0], y: impact[1], r: 10, maxR: 92, life: 0, maxLife: 0.52, color: '#fff4a8' });
-        rings.push({ x: impact[0], y: impact[1], r: 6, maxR: 68, life: 0, maxLife: 0.42, color: '#ff822e' });
-        rings.push({ x: impact[0], y: impact[1], r: 4, maxR: 48, life: 0, maxLife: 0.34, color: '#ffffff' });
-        spawnBurst(impact[0], impact[1], 36, {
-          colors: ['#ffffff', '#fff29c', '#ffaa2e', '#ff5424', '#4e5868'],
-          speed: 280,
-          upBias: 125,
-          sizeMin: 5,
-          sizeMax: 16,
-          life: 0.82,
-          gravity: 260,
+        // Direct hit: joyful star flash + festival confetti burst + golden shockwaves
+        screenFlash = { life: 0, maxLife: 0.2, color: 'rgba(255, 244, 175, 0.34)' };
+        starbursts.push({ x: impact[0], y: impact[1], r: 14, maxR: 72, spikes: 12, life: 0, maxLife: 0.42, outer: '#ff9f1c', inner: '#fff9b8' });
+        rings.push({ x: impact[0], y: impact[1], r: 10, maxR: 86, life: 0, maxLife: 0.48, color: '#ffe055' });
+        rings.push({ x: impact[0], y: impact[1], r: 6, maxR: 58, life: 0, maxLife: 0.38, color: '#4ce0ff' });
+        spawnBurst(impact[0], impact[1], 24, {
+          colors: ['#ffe055', '#ff6b9d', '#4ce0ff', '#6ee7b7', '#ffffff'],
+          speed: 255,
+          upBias: 130,
+          sizeMin: 4,
+          sizeMax: 11,
+          life: 0.72,
+          gravity: 230,
         });
-        for (let s = 0; s < 16; s++) {
-          const a = Math.random() * Math.PI * 2;
-          const sp = 160 + Math.random() * 210;
-          particles.push({
-            x: impact[0],
-            y: impact[1],
-            vx: Math.cos(a) * sp,
-            vy: Math.sin(a) * sp - 95,
-            size: 3 + Math.random() * 3,
-            life: 0,
-            maxLife: 0.52,
-            gravity: 320,
-            color: s % 2 === 0 ? '#fff7b5' : '#ff7b24',
-            streak: true,
-          });
-        }
+        spawnBurst(impact[0], impact[1], 10, {
+          colors: ['#fff7b5', '#ff6b9d', '#4ce0ff'],
+          speed: 220,
+          upBias: 95,
+          sizeMin: 3,
+          sizeMax: 5,
+          life: 0.48,
+          gravity: 280,
+          streak: true,
+        });
       } else if (activeShot.damage >= 5) {
-        // Graze hit: punchy comic burst + dual shockwaves + sparks
-        screenFlash = { life: 0, maxLife: 0.16, color: 'rgba(255, 232, 165, 0.24)' };
-        starbursts.push({ x: impact[0], y: impact[1], r: 12, maxR: 54, spikes: 10, life: 0, maxLife: 0.38, outer: '#ff8a2e', inner: '#fff7c4' });
-        rings.push({ x: impact[0], y: impact[1], r: 8, maxR: 64, life: 0, maxLife: 0.44, color: '#ffe588' });
-        rings.push({ x: impact[0], y: impact[1], r: 4, maxR: 40, life: 0, maxLife: 0.34, color: '#ff9638' });
-        spawnBurst(impact[0], impact[1], 22, {
-          colors: ['#fff6c2', '#ffa73b', '#ff6d2e', '#7c8796'],
-          speed: 210,
+        // Graze hit: crisp celebratory burst & sparkle confetti
+        screenFlash = { life: 0, maxLife: 0.14, color: 'rgba(255, 232, 165, 0.2)' };
+        starbursts.push({ x: impact[0], y: impact[1], r: 10, maxR: 50, spikes: 10, life: 0, maxLife: 0.36, outer: '#f59e0b', inner: '#fff7c4' });
+        rings.push({ x: impact[0], y: impact[1], r: 8, maxR: 58, life: 0, maxLife: 0.4, color: '#ffe588' });
+        spawnBurst(impact[0], impact[1], 16, {
+          colors: ['#ffe055', '#4ce0ff', '#ff9f1c', '#ffffff'],
+          speed: 195,
           upBias: 95,
           sizeMin: 4,
-          sizeMax: 12,
-          life: 0.65,
+          sizeMax: 9,
+          life: 0.58,
+          gravity: 220,
         });
       } else {
-        // Miss: dirt & pebble geyser fountain + dust ring
-        rings.push({ x: impact[0], y: impact[1], r: 5, maxR: 40, life: 0, maxLife: 0.42, color: '#ead8a6' });
-        spawnBurst(impact[0], impact[1], 20, {
-          colors: ['#efe0b6', '#c9ae72', '#a8844c', '#fff6df'],
-          speed: 145,
-          upBias: 115,
-          sizeMin: 5,
-          sizeMax: 12,
-          life: 0.58,
-          gravity: 240,
+        // Playful miss: light campus sand & paper confetti puff
+        rings.push({ x: impact[0], y: impact[1], r: 5, maxR: 38, life: 0, maxLife: 0.4, color: '#fde68a' });
+        spawnBurst(impact[0], impact[1], 14, {
+          colors: ['#fff4d2', '#d6bc84', '#ffe066', '#93c5fd'],
+          speed: 135,
+          upBias: 110,
+          sizeMin: 4,
+          sizeMax: 9,
+          life: 0.52,
+          gravity: 230,
         });
       }
       activeShot = null;
@@ -608,32 +593,31 @@ export function createMiniStage2D(host, mode, { reduced = false } = {}) {
       const muzzleY = h * 0.59;
       const dir = side === 'right' ? -1 : 1;
       const rad = (angle * Math.PI) / 180;
-      // Dramatic multi-layer muzzle blast: shockwave rings + starburst + directional fire streaks + gunsmoke
-      starbursts.push({ x: muzzleX, y: muzzleY, r: 6, maxR: 34, spikes: 8, life: 0, maxLife: 0.22, outer: '#ff8a24', inner: '#ffffff' });
-      rings.push({ x: muzzleX, y: muzzleY, r: 5, maxR: 46, life: 0, maxLife: 0.28, color: '#fff3a8' });
-      rings.push({ x: muzzleX, y: muzzleY, r: 3, maxR: 28, life: 0, maxLife: 0.2, color: '#ff8a2b' });
-      spawnBurst(muzzleX, muzzleY, 16, {
-        colors: ['#ffffff', '#ffe47a', '#ff9933', '#eef4fc'],
+      // Cheerful festival confetti muzzle pop (gold/cyan/pink)
+      starbursts.push({ x: muzzleX, y: muzzleY, r: 6, maxR: 32, spikes: 8, life: 0, maxLife: 0.2, outer: '#ffe055', inner: '#ffffff' });
+      rings.push({ x: muzzleX, y: muzzleY, r: 5, maxR: 42, life: 0, maxLife: 0.26, color: '#4ce0ff' });
+      spawnBurst(muzzleX, muzzleY, 12, {
+        colors: ['#ffffff', '#ffe055', '#4ce0ff', '#ff6b9d'],
         speed: 145,
         upBias: 35,
-        sizeMin: 5,
-        sizeMax: 12,
-        life: 0.42,
-        gravity: 50,
+        sizeMin: 4,
+        sizeMax: 9,
+        life: 0.38,
+        gravity: 60,
       });
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 8; i++) {
         const spread = (Math.random() - 0.5) * 0.55;
-        const sp = 190 + Math.random() * 170;
-        particles.push({
+        const sp = 180 + Math.random() * 150;
+        pushStageParticle({
           x: muzzleX,
           y: muzzleY,
           vx: dir * Math.cos(rad + spread) * sp,
           vy: -Math.sin(rad + spread) * sp,
           size: 2.5 + Math.random() * 3,
           life: 0,
-          maxLife: 0.3,
+          maxLife: 0.28,
           gravity: 160,
-          color: i % 2 === 0 ? '#ffffff' : '#ffae34',
+          color: i % 2 === 0 ? '#ffe055' : '#4ce0ff',
           streak: true,
         });
       }

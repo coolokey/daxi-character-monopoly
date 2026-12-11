@@ -247,14 +247,32 @@ export function clampDailyBoardPoints(
   };
 }
 
+const TEST_NICK_RE = /(?:測試|系統驗證|^驗證\d+$|^線上驗證|^賽跑[主客]\d*$|^\s*test\s*$)/i;
+const TEST_CLASS_CODES = new Set(['988', '997', '998', '999']);
+
+export function isTestLeaderboardEntry(entry = {}) {
+  const cls = String(entry?.classCode || '').trim();
+  if (TEST_CLASS_CODES.has(cls)) return true;
+  const nick = String(entry?.nickname || '').trim();
+  return Boolean(nick && TEST_NICK_RE.test(nick));
+}
+
 /**
  * 計算班級榮譽共創榜：
  * 班級分 = round(班級平均週分) + min(30, 活躍人數) * 15 + 班級不重複 3D 地標數 * 20
+ * 排除測試帳號與尚未有活動紀錄之 0 分名單，避免 0 分佔據排名。
  */
 export function computeClassHonorBoard(entries = [], myClassCode = null) {
   const byClass = new Map();
   for (const row of entries) {
-    if (!row?.classCode) continue;
+    if (!row?.classCode || isTestLeaderboardEntry(row)) continue;
+    const weeklyPts = Math.max(0, Number(row.weeklyPoints) || 0);
+    const helperPts = Math.max(0, Number(row.helperPoints) || 0);
+    const uniqueSolved = Math.max(0, Number(row.uniqueCorrectCount) || 0);
+    const landmarksCount = Array.isArray(row.unlockedLandmarks)
+      ? row.unlockedLandmarks.length
+      : Math.max(0, Number(row.landmarkCount) || 0);
+    if (weeklyPts <= 0 && helperPts <= 0 && uniqueSolved <= 0 && landmarksCount <= 0) continue;
     let bucket = byClass.get(row.classCode);
     if (!bucket) {
       bucket = {
@@ -267,8 +285,8 @@ export function computeClassHonorBoard(entries = [], myClassCode = null) {
       byClass.set(row.classCode, bucket);
     }
     bucket.activeCount += 1;
-    bucket.totalWeeklyPts += Math.max(0, Number(row.weeklyPoints) || 0);
-    bucket.totalHelperPts += Math.max(0, Number(row.helperPoints) || 0);
+    bucket.totalWeeklyPts += weeklyPts;
+    bucket.totalHelperPts += helperPts;
     if (Array.isArray(row.unlockedLandmarks)) {
       for (const lm of row.unlockedLandmarks) bucket.landmarks.add(lm);
     }
@@ -289,18 +307,20 @@ export function computeClassHonorBoard(entries = [], myClassCode = null) {
         isMyClass: Boolean(myClassCode && b.classCode === myClassCode),
       };
     })
+    .filter(b => b.honorScore > 0)
     .sort((a, b) => b.honorScore - a.honorScore || b.activeCount - a.activeCount || a.classCode.localeCompare(b.classCode))
     .map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
 /**
- * 計算每週小聯盟排名（每組最多 20 人）。
+ * 計算每週小聯盟排名（每組最多 20 人，排除 0 分與測試資料）。
  */
 export function computeWeeklyLeague(entries = [], myUserId = null) {
-  const myEntry = myUserId ? entries.find(e => e.userId === myUserId) : null;
+  const rankedPool = entries.filter(e => !isTestLeaderboardEntry(e) && (Number(e?.weeklyPoints) || 0) > 0);
+  const myEntry = myUserId ? rankedPool.find(e => e.userId === myUserId) : null;
   const targetGroup = myEntry?.leagueGroup || 1;
-  const groupRows = entries.filter(e => (e.leagueGroup || 1) === targetGroup);
-  const pool = groupRows.length ? groupRows : entries;
+  const groupRows = rankedPool.filter(e => (e.leagueGroup || 1) === targetGroup);
+  const pool = groupRows.length ? groupRows : rankedPool;
   return [...pool]
     .sort(
       (a, b) =>
@@ -317,10 +337,11 @@ export function computeWeeklyLeague(entries = [], myUserId = null) {
 }
 
 /**
- * 計算校園神隊友榜（大聲公加油 ＋ 地標祝福次數）。
+ * 計算校園神隊友榜（大聲公加油 ＋ 地標祝福次數，僅列大於 0 分且非測試資料者）。
  */
 export function computeHelperBoard(entries = [], myUserId = null) {
   return [...entries]
+    .filter(e => !isTestLeaderboardEntry(e) && (Number(e?.helperPoints) || 0) > 0)
     .sort(
       (a, b) =>
         (b.helperPoints || 0) - (a.helperPoints || 0)
@@ -336,11 +357,12 @@ export function computeHelperBoard(entries = [], myUserId = null) {
 }
 
 /**
- * 計算 232 題百景探索榜（不重複新題答對數 ＋ 5 座大溪金品獎地標）。
+ * 計算百景探索榜（不重複新題答對數 ＋ 5 座大溪金品獎地標，排除 0 紀錄與測試資料）。
  */
 export function computeExplorerBoard(entries = [], totalQuestions = 208, myUserId = null) {
   const denom = Math.max(1, totalQuestions);
   return [...entries]
+    .filter(item => !isTestLeaderboardEntry(item))
     .map(item => {
       const solved = Math.max(0, Number(item.uniqueCorrectCount) || 0);
       const landmarks = Array.isArray(item.unlockedLandmarks)
@@ -354,6 +376,7 @@ export function computeExplorerBoard(entries = [], totalQuestions = 208, myUserI
         isMe: Boolean(myUserId && item.userId === myUserId),
       };
     })
+    .filter(item => item.uniqueCorrectCount > 0 || item.landmarkCount > 0)
     .sort(
       (a, b) =>
         b.uniqueCorrectCount - a.uniqueCorrectCount

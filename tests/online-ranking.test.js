@@ -21,6 +21,7 @@ import {
   computeWeeklyLeague,
   computeHelperBoard,
   computeExplorerBoard,
+  isTestLeaderboardEntry,
 } from '../src/online-logic.js';
 
 test('Taipei date, Monday-start week key, and countdown stay consistent across boundaries', () => {
@@ -143,4 +144,33 @@ test('leaderboard aggregators rank class honor fairly alongside league, helper, 
   assert.equal(explorers[0].userId, 'u3');
   assert.equal(explorers[2].coveragePct, Math.round((40 / 208) * 100));
   assert.equal(explorers[2].isMe, true);
+});
+
+test('isTestLeaderboardEntry and leaderboards exclude test accounts and zero-score players', () => {
+  assert.equal(isTestLeaderboardEntry({ classCode: '997', nickname: '阿明' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '998', nickname: '小花' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '999', nickname: '測試' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '988', nickname: '匿名' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '801', nickname: '測試玩家A' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '802', nickname: 'test' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '803', nickname: '溪羽隊長' }), false);
+
+  const mixed = [
+    { userId: 'test-999', classCode: '999', nickname: 'QA驗收員', heroId: 'basketball-ace', weeklyPoints: 999, helperPoints: 99, uniqueCorrectCount: 50, unlockedLandmarks: ['wishing-well'], leagueGroup: 1 },
+    { userId: 'test-nick', classCode: '801', nickname: '測試玩家A', heroId: 'basketball-ace', weeklyPoints: 500, helperPoints: 40, uniqueCorrectCount: 20, unlockedLandmarks: ['star-dome'], leagueGroup: 1 },
+    { userId: 'zero-u', classCode: '702', nickname: '剛報到', heroId: 'kendo-captain', weeklyPoints: 0, helperPoints: 0, uniqueCorrectCount: 0, unlockedLandmarks: [], leagueGroup: 1 },
+    { userId: 'blitz-only', classCode: '803', nickname: '快閃高手', heroId: 'science-maker', weeklyPoints: 120, helperPoints: 0, uniqueCorrectCount: 0, unlockedLandmarks: [], leagueGroup: 1 },
+  ];
+
+  const cls = computeClassHonorBoard(mixed, '702');
+  assert.deepEqual(cls.map(c => c.classCode), ['803']);
+
+  const league = computeWeeklyLeague(mixed, 'zero-u');
+  assert.deepEqual(league.map(r => r.userId), ['blitz-only']);
+
+  const helper = computeHelperBoard(mixed, 'blitz-only');
+  assert.deepEqual(helper, []);
+
+  const explorer = computeExplorerBoard(mixed, 208, 'zero-u');
+  assert.deepEqual(explorer, []);
 });

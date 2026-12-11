@@ -136,7 +136,7 @@
   z-index: 4;
   left: 20px;
   top: 82px;
-  width: 270px;
+  width: 288px;
   height: 98px;
   padding: 9px 13px;
   border: 2px solid rgba(255, 255, 255, .8);
@@ -365,6 +365,10 @@ body.reduce-motion.local-turn #active-player::after { animation: none; }
   display: block;
   font-size: 10px;
   color: #d7eef7;
+}
+
+body:has(#coop-goal-bar:not([hidden])) .toast {
+  bottom: 184px;
 }
 
 .tutorial-banner {
@@ -616,7 +620,7 @@ body.projector-mode dialog:not(.home-dialog) .feedback {
 }
 
 body.projector-mode #active-player {
-  width: 280px;
+  width: 300px;
 }
 
 body.projector-mode #active-player h2 {
@@ -661,5 +665,8 @@ body.hide-leaderboard #welcome-rank-btn {
   .projector-toolbar button {
     padding: 5px 8px;
     font-size: 10px;
+  }
+  body:has(#coop-goal-bar:not([hidden])) .toast {
+    bottom: 260px;
   }
 }

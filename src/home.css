@@ -715,7 +715,9 @@ dialog.home-dialog::backdrop {
 #rescue-btn:hover { background: #265d9d; }
 #rescue-btn:focus-visible { outline: 3px solid #ffcd63; outline-offset: 3px; }
 .modal-top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-dialog:has(#modal-rescue-btn) .modal-top { position: sticky; top: 0; z-index: 3; padding: 5px 0; border-radius: 10px; background: #fffdf4ed; backdrop-filter: blur(8px); }
+dialog:has(#modal-rescue-btn) .modal-top { position: static; padding: 0 0 6px; background: transparent; }
+.modal-body h2 { overflow-wrap: anywhere; word-break: break-word; }
+.online-form input[aria-invalid="true"], .online-form select[aria-invalid="true"] { border-color: #dc2626 !important; background: #fef2f2 !important; }
 #modal-rescue-btn { padding: 8px 12px; border: 2px solid #b8ddec; border-radius: 999px; background: #e7f8fb; color: #194d75; font-size: 12px; font-weight: 900; white-space: nowrap; }
 #modal-rescue-btn:hover { background: #d2f1f7; }
 #modal-rescue-btn:focus-visible { outline: 3px solid #194d75; outline-offset: 2px; }

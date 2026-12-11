@@ -246,7 +246,7 @@ export function useItem(g,itemIndex,payload={}){
   const target=g.players[targetId],underdog=target.position<p.position||target.coins<p.coins,selfCoins=underdog?35:25,targetCoins=35;
   p.items.splice(itemIndex,1);target.coins+=targetCoins;p.coins+=selfCoins;
   queuePeerCoins(g,targetId,targetCoins,'megaphone');
-  log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助打平 ＋10）':''}。`);
+  log(g,`用「友善大聲公」為 ${target.name} 加油！${target.name} ＋${targetCoins} 金幣，自己 ＋${selfCoins} 金幣${underdog?'（含落後互助額外 ＋10）':''}。`);
   return {itemId,effect:'cheer',targetId,selfCoins,targetCoins,underdog};
  }
  throw Error('不支援的道具類型');

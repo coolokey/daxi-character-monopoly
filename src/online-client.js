@@ -14,11 +14,20 @@ import {
   advanceStreak,
   evaluateBlitzRun,
   clampDailyBoardPoints,
+  TEST_LEADERBOARD_CLASS_CODES,
+  isTestLeaderboardEntry,
+  assignCompetitionRanks,
   computeClassHonorBoard,
   computeWeeklyLeague,
   computeHelperBoard,
   computeExplorerBoard,
 } from './online-logic.js';
+
+function maxDateKey(a, b) {
+  if (!a) return b || null;
+  if (!b) return a || null;
+  return a >= b ? a : b;
+}
 
 const STORAGE_KEY = 'daxi-online-v1';
 const PENDING_OAUTH_KEY = 'daxi-online-pending-oauth';
@@ -490,12 +499,37 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     };
   }
 
-  const streakNext = advanceStreak(currentProfile, dateKey, weekKey);
-  if (streakNext.alreadyDone) {
+  if (currentProfile.lastBlitzDate === dateKey) {
     throw new Error('今天已經完成每日 3 題快閃打卡囉！');
   }
 
+  let streakNext = null;
   if (supabase) {
+    const { data: existingWeekBefore } = await supabase
+      .from('weekly_stats')
+      .select('daily_board_date')
+      .eq('week_key', weekKey)
+      .eq('user_id', currentProfile.userId)
+      .maybeSingle();
+    const alreadyCheckedInBoardToday = existingWeekBefore?.daily_board_date === dateKey && (currentProfile.streakDays || 0) > 0;
+    streakNext = alreadyCheckedInBoardToday
+      ? {
+          streakDays: Math.max(1, currentProfile.streakDays || 1),
+          lastBlitzDate: dateKey,
+          freezeUsedWeek: currentProfile.freezeUsedWeek,
+          usedFreeze: false,
+          alreadyDone: false,
+        }
+      : advanceStreak(
+          {
+            streakDays: currentProfile.streakDays,
+            lastBlitzDate: maxDateKey(currentProfile.lastBlitzDate, existingWeekBefore?.daily_board_date),
+            freezeUsedWeek: currentProfile.freezeUsedWeek,
+          },
+          dateKey,
+          weekKey
+        );
+
     const { error: runErr } = await supabase.from('daily_blitz_runs').insert({
       user_id: currentProfile.userId,
       blitz_date: dateKey,
@@ -569,6 +603,28 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     if (store.blitzRuns[runKey]) {
       throw new Error('今天已經完成每日 3 題快閃打卡囉！');
     }
+    const acct = store.accounts[currentProfile.userId];
+    const w = ensureLocalWeeklyRow(store, acct, weekKey);
+    const prevBoardDate = maxDateKey(acct.lastActiveDate, w.dailyBoardDate);
+    const alreadyCheckedInBoardToday = prevBoardDate === dateKey && (acct.streakDays || 0) > 0;
+    streakNext = alreadyCheckedInBoardToday
+      ? {
+          streakDays: Math.max(1, acct.streakDays || 1),
+          lastBlitzDate: dateKey,
+          freezeUsedWeek: acct.freezeUsedWeek,
+          usedFreeze: false,
+          alreadyDone: false,
+        }
+      : advanceStreak(
+          {
+            streakDays: acct.streakDays,
+            lastBlitzDate: maxDateKey(acct.lastBlitzDate, prevBoardDate),
+            freezeUsedWeek: acct.freezeUsedWeek,
+          },
+          dateKey,
+          weekKey
+        );
+
     store.blitzRuns[runKey] = {
       blitzDate: dateKey,
       questionIds,
@@ -581,13 +637,12 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
     for (const qid of questionIds) solved.add(qid);
     store.solvedQuestions[currentProfile.userId] = Array.from(solved);
 
-    const acct = store.accounts[currentProfile.userId];
     acct.streakDays = streakNext.streakDays;
     acct.lastBlitzDate = dateKey;
+    acct.lastActiveDate = dateKey;
     acct.freezeUsedWeek = streakNext.freezeUsedWeek;
     acct.gachaCoins = (acct.gachaCoins || 0) + scored.coins;
 
-    const w = ensureLocalWeeklyRow(store, acct, weekKey);
     w.weeklyPoints += scored.points;
     w.uniqueCorrectCount = solved.size;
 
@@ -623,6 +678,11 @@ export function recordBoardActivity(opts = {}) {
     const now = new Date();
     const dateKey = getTaipeiDateKey(now);
     const weekKey = getTaipeiWeekKey(now);
+    const hadActivity =
+      pointsDelta > 0
+      || helperDelta > 0
+      || Boolean(solvedQuestionId)
+      || (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length > 0);
 
     if (supabase) {
       try {
@@ -646,6 +706,31 @@ export function recordBoardActivity(opts = {}) {
           .eq('week_key', weekKey)
           .eq('user_id', currentProfile.userId)
           .maybeSingle();
+
+        const prevActiveDate = maxDateKey(currentProfile.lastBlitzDate, existing?.daily_board_date);
+        if (hadActivity && (prevActiveDate !== dateKey || (currentProfile.streakDays || 0) === 0)) {
+          const streakInputDate = prevActiveDate === dateKey && (currentProfile.streakDays || 0) === 0 ? null : prevActiveDate;
+          const streakNext = advanceStreak(
+            { streakDays: currentProfile.streakDays, lastBlitzDate: streakInputDate, freezeUsedWeek: currentProfile.freezeUsedWeek },
+            dateKey,
+            weekKey
+          );
+          const { error: sErr } = await supabase
+            .from('public_profiles')
+            .update({
+              streak_days: streakNext.streakDays,
+              freeze_used_week: streakNext.freezeUsedWeek,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', currentProfile.userId);
+          if (!sErr) {
+            currentProfile = {
+              ...currentProfile,
+              streakDays: streakNext.streakDays,
+              freezeUsedWeek: streakNext.freezeUsedWeek,
+            };
+          }
+        }
 
         const capped = clampDailyBoardPoints(
           { dailyBoardDate: existing?.daily_board_date, dailyBoardPoints: existing?.daily_board_points || 0 },
@@ -691,6 +776,19 @@ export function recordBoardActivity(opts = {}) {
     store.solvedQuestions[currentProfile.userId] = Array.from(solved);
 
     const w = ensureLocalWeeklyRow(store, acct, weekKey);
+    const prevActiveDate = maxDateKey(acct.lastBlitzDate, maxDateKey(acct.lastActiveDate, w.dailyBoardDate));
+    if (hadActivity && (prevActiveDate !== dateKey || (acct.streakDays || 0) === 0)) {
+      const streakInputDate = prevActiveDate === dateKey && (acct.streakDays || 0) === 0 ? null : prevActiveDate;
+      const streakNext = advanceStreak(
+        { streakDays: acct.streakDays, lastBlitzDate: streakInputDate, freezeUsedWeek: acct.freezeUsedWeek },
+        dateKey,
+        weekKey
+      );
+      acct.streakDays = streakNext.streakDays;
+      acct.freezeUsedWeek = streakNext.freezeUsedWeek;
+      acct.lastActiveDate = dateKey;
+    }
+
     const capped = clampDailyBoardPoints(w, dateKey, pointsDelta);
     w.weeklyPoints += capped.granted;
     w.dailyBoardDate = capped.dailyBoardDate;
@@ -761,30 +859,39 @@ export async function fetchLeaderboards() {
     ]);
     if (error || clsErr) fetchError = (error || clsErr).message || '排行榜資料載入失敗';
     if (!error && Array.isArray(data)) {
-      entries = data.map(r => ({
-        userId: r.user_id,
-        classCode: r.class_code,
-        nickname: r.nickname,
-        heroId: sanitizeHeroId(r.hero_id),
-        streakDays: r.streak_days || 0,
-        weeklyPoints: r.weekly_points || 0,
-        helperPoints: r.helper_points || 0,
-        uniqueCorrectCount: r.unique_correct_count || 0,
-        landmarkCount: r.landmark_count || 0,
-        unlockedLandmarks: Array.from({ length: r.landmark_count || 0 }, (_, i) => `lm-${i}`),
-        leagueGroup: r.league_group || 1,
-      }));
+      entries = data
+        .map(r => ({
+          userId: r.user_id,
+          classCode: r.class_code,
+          nickname: r.nickname,
+          heroId: sanitizeHeroId(r.hero_id),
+          streakDays: r.streak_days || 0,
+          weeklyPoints: r.weekly_points || 0,
+          helperPoints: r.helper_points || 0,
+          uniqueCorrectCount: r.unique_correct_count || 0,
+          landmarkCount: r.landmark_count || 0,
+          unlockedLandmarks: Array.from({ length: r.landmark_count || 0 }, (_, i) => `lm-${i}`),
+          leagueGroup: r.league_group || 1,
+        }))
+        .filter(r => !isTestLeaderboardEntry(r));
     }
     if (!clsErr && Array.isArray(clsData)) {
-      supabaseClassBoard = clsData.map((c, idx) => ({
-        rank: idx + 1,
-        classCode: c.class_code,
-        activeCount: c.active_count || 0,
-        avgPoints: c.avg_points || 0,
-        uniqueLandmarks: c.unique_landmarks || 0,
-        honorScore: c.honor_score || 0,
-        isMyClass: Boolean(currentProfile?.classCode && c.class_code === currentProfile.classCode),
-      }));
+      const rawTotal = Array.isArray(data) ? data.length : 0;
+      if (rawTotal > 0 && rawTotal < 120) {
+        supabaseClassBoard = computeClassHonorBoard(entries, currentProfile?.classCode || null);
+      } else {
+        const cleanedClasses = clsData
+          .filter(c => c?.class_code && !TEST_LEADERBOARD_CLASS_CODES.has(String(c.class_code).trim()) && ((c.avg_points || 0) > 0 || (c.unique_landmarks || 0) > 0))
+          .map(c => ({
+            classCode: c.class_code,
+            activeCount: c.active_count || 0,
+            avgPoints: c.avg_points || 0,
+            uniqueLandmarks: c.unique_landmarks || 0,
+            honorScore: c.honor_score || 0,
+            isMyClass: Boolean(currentProfile?.classCode && c.class_code === currentProfile.classCode),
+          }));
+        supabaseClassBoard = assignCompetitionRanks(cleanedClasses, c => c.honorScore);
+      }
     }
   } else {
     const store = readLocalStore();

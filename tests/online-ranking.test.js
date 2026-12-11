@@ -17,11 +17,22 @@ import {
   advanceStreak,
   evaluateBlitzRun,
   clampDailyBoardPoints,
+  TEST_LEADERBOARD_CLASS_CODES,
+  isTestLeaderboardEntry,
+  assignCompetitionRanks,
   computeClassHonorBoard,
   computeWeeklyLeague,
   computeHelperBoard,
   computeExplorerBoard,
 } from '../src/online-logic.js';
+import {
+  initOnline,
+  signInWithClassPin,
+  getProfile,
+  getTodayBlitz,
+  recordBoardActivity,
+  submitDailyBlitz,
+} from '../src/online-client.js';
 
 test('Taipei date, Monday-start week key, and countdown stay consistent across boundaries', () => {
   // 2026-11-29T18:00:00+08:00 is Sunday night in Taipei
@@ -143,4 +154,85 @@ test('leaderboard aggregators rank class honor fairly alongside league, helper, 
   assert.equal(explorers[0].userId, 'u3');
   assert.equal(explorers[2].coveragePct, Math.round((40 / 208) * 100));
   assert.equal(explorers[2].isMe, true);
+});
+
+test('leaderboards exclude test accounts and 0-score entries while assigning tied competition ranks', () => {
+  assert.equal(TEST_LEADERBOARD_CLASS_CODES.has('888'), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '888', nickname: '普通學生' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '998', nickname: '正常人' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '801', nickname: '測試玩家A' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '803', nickname: '溪羽驗證' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '803', nickname: '戲中神算' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '805', nickname: '⋯' }), true);
+  assert.equal(isTestLeaderboardEntry({ classCode: '803', nickname: '小甲' }), false);
+
+  const ranked = assignCompetitionRanks(
+    [{ id: 'a', weeklyPoints: 200 }, { id: 'b', weeklyPoints: 200 }, { id: 'c', weeklyPoints: 150 }],
+    row => row.weeklyPoints
+  );
+  assert.deepEqual(ranked.map(r => r.rank), [1, 1, 3]);
+
+  const entries = [
+    { userId: 't1', classCode: '888', nickname: '戲中神算', weeklyPoints: 999, helperPoints: 99, uniqueCorrectCount: 50, unlockedLandmarks: ['star-dome'], leagueGroup: 1 },
+    { userId: 't2', classCode: '801', nickname: '測試玩家A', weeklyPoints: 500, helperPoints: 50, uniqueCorrectCount: 30, leagueGroup: 1 },
+    { userId: 't3', classCode: '805', nickname: '⋯', weeklyPoints: 400, leagueGroup: 1 },
+    { userId: 'z1', classCode: '702', nickname: '零分新生', weeklyPoints: 0, helperPoints: 0, uniqueCorrectCount: 0, leagueGroup: 1 },
+    { userId: 'u1', classCode: '803', nickname: '阿明', weeklyPoints: 200, helperPoints: 10, uniqueCorrectCount: 15, unlockedLandmarks: ['wishing-well'], leagueGroup: 1, streakDays: 2 },
+    { userId: 'u2', classCode: '803', nickname: '阿華', weeklyPoints: 200, helperPoints: 10, uniqueCorrectCount: 15, unlockedLandmarks: ['balloon'], leagueGroup: 1, streakDays: 1 },
+    { userId: 'u3', classCode: '705', nickname: '阿珍', weeklyPoints: 150, helperPoints: 5, uniqueCorrectCount: 8, leagueGroup: 1, streakDays: 1 },
+  ];
+
+  const cls = computeClassHonorBoard(entries);
+  assert.deepEqual(cls.map(c => c.classCode), ['803', '705']);
+
+  const league = computeWeeklyLeague(entries);
+  assert.deepEqual(league.map(r => [r.userId, r.rank]), [['u1', 1], ['u2', 1], ['u3', 3]]);
+
+  const helpers = computeHelperBoard(entries);
+  assert.deepEqual(helpers.map(r => [r.userId, r.rank]), [['u1', 1], ['u2', 1], ['u3', 3]]);
+
+  const explorers = computeExplorerBoard(entries, 208);
+  assert.deepEqual(explorers.map(r => [r.userId, r.rank]), [['u1', 1], ['u2', 1], ['u3', 3]]);
+});
+
+test('recordBoardActivity advances streakDays without claiming Daily Blitz or double-counting same-day Blitz', async () => {
+  const prevStorage = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: key => (mem.has(key) ? mem.get(key) : null),
+    setItem: (key, val) => mem.set(key, String(val)),
+    removeItem: key => mem.delete(key),
+  };
+
+  try {
+    await initOnline();
+    await signInWithClassPin({
+      classCode: '803',
+      seatNo: 18,
+      pin: '2468',
+      nickname: '連勝測試生',
+      heroId: 'basketball-ace',
+    });
+
+    await recordBoardActivity({ pointsDelta: 30, solvedQuestionId: 'test-q-1', firstTryCorrect: true });
+    const afterBoard = getProfile();
+    assert.equal(afterBoard.streakDays, 1);
+    assert.equal(afterBoard.lastBlitzDate, null);
+
+    const beforeBlitz = await getTodayBlitz();
+    assert.equal(beforeBlitz.canPlay, true);
+
+    const res = await submitDailyBlitz({
+      questionIds: beforeBlitz.questions.map(q => q.id),
+      firstTryCount: 3,
+      firstTryResults: [true, true, true],
+      totalElapsedMs: 18000,
+    });
+    assert.equal(res.streakDays, 1);
+
+    const afterBlitz = await getTodayBlitz();
+    assert.equal(afterBlitz.canPlay, false);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
 });

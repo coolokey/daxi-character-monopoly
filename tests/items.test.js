@@ -245,3 +245,12 @@ test('restore validates item fields and upgrades legacy v4 saves without item pr
   badEffects.players[0].effects = { shield: 'yes', doubleReward: false };
   assert.equal(restore(JSON.stringify(badEffects)), null);
 });
+
+test('megaphone pricing and summary stay consistent between standard price and co-op district', () => {
+  assert.equal(ITEM_MAP.megaphone.price, 40);
+  assert.equal(getItemPrice('megaphone', 'admin'), 40);
+  assert.equal(getItemPrice('megaphone', 'health'), 35);
+  assert.ok(ITEM_MAP.megaphone.summary.includes('40'));
+  assert.ok(ITEM_MAP.megaphone.summary.includes('35'));
+  assert.ok(!ITEM_MAP.megaphone.summary.includes('不虧本'));
+});

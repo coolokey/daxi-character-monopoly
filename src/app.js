@@ -44,6 +44,31 @@ import {createBattleRoom,joinBattleRoom,getBattleRoomState,updateLobbyHero,leave
 const $=id=>document.getElementById(id);
 const diceStage=createDiceStage();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function assetUrl(relPath){
+ const clean=String(relPath||'').replace(/^\/+/,'');
+ try{
+  const base=(typeof import.meta!=='undefined'&&import.meta.env&&import.meta.env.BASE_URL)||'./';
+  return typeof document!=='undefined'?new URL(clean,new URL(base,document.baseURI)).href:`${base}${clean}`;
+ }catch{return `./${clean}`;}
+}
+function brokenImgFallbackSvg(label='溪'){
+ const ch=esc(Array.from(String(label||'溪').trim())[0]||'溪');
+ return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="18" fill="#1b4d78"/><circle cx="40" cy="40" r="28" fill="#ffe69a"/><text x="40" y="50" text-anchor="middle" font-size="30" font-weight="900" font-family="sans-serif" fill="#173e72">${ch}</text></svg>`)}`;
+}
+let cardArtPreloaded=false;
+function preloadStaticArt(){
+ if(cardArtPreloaded||typeof Image==='undefined')return;
+ cardArtPreloaded=true;
+ for(const p of ['art/chance-card.png','art/destiny-card.png']){const img=new Image();img.src=assetUrl(p);}
+}
+if(typeof document!=='undefined'){
+ document.addEventListener('error',e=>{
+  const img=e.target;
+  if(!(img instanceof HTMLImageElement)||img.dataset.fb==='1')return;
+  img.dataset.fb='1';
+  img.src=brokenImgFallbackSvg(img.alt||'溪');
+ },true);
+}
 function getStored(key){try{return localStorage.getItem(key);}catch{return null;}}
 function putStored(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 let settings={muted:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.45,musicVolume:.4,current:0};
@@ -79,6 +104,11 @@ function showSpeechBubble(hero,text){
   el.classList.remove('show');
   speechHideTimer=setTimeout(()=>{if(!el.classList.contains('show'))el.hidden=true;},220);
  },2800);
+}
+function clearSpeechBubble(){
+ clearTimeout(speechTimer);clearTimeout(speechHideTimer);
+ const el=$('hero-speech-bubble');
+ if(el){el.classList.remove('show');el.hidden=true;}
 }
 function say(cue,playerIndex=game?.current){
  if(!game||playerIndex==null)return;
@@ -444,7 +474,7 @@ function updateBattleHud(){
  hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span><span>${duelCountLabel}</span><span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
  if($('battle-standings-btn'))$('battle-standings-btn').onclick=()=>showBattleStandingsModal();
 }
-function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4200);}
+function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200);}
 function save(){
  if(isBattleMode()){syncLocalBattlePlayer();return;}
  if(game&&!putStored(SAVE_KEY,JSON.stringify(game)))notify('本機儲存空間無法使用，這次遊戲仍可繼續；離開頁面前請匯出紀錄。');
@@ -455,16 +485,20 @@ function save(){
 }
 function saveSettings(){putStored('daxi-settings',JSON.stringify({muted:settings.muted,reduced:settings.reduced,volume:settings.volume,musicVolume:settings.musicVolume}));document.body.classList.toggle('reduce-motion',settings.reduced);$('sound-btn').textContent=`音樂：${settings.muted?'關':'開'}`;syncMusic(settings);}
 function heroFor(i){const idx=Number.isInteger(i)&&i>=0?i:0;return HEROES.find(h=>h.id===(game?.players[idx]?.heroId||AVATARS[idx%AVATARS.length].heroId))||HEROES[0];}
-function portrait(i){const h=heroFor(i);return `<span class="hero-portrait" style="--avatar:${h.color}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"></span>`;}
+function portrait(i){const h=heroFor(i);return `<span class="hero-portrait" style="--avatar:${h.color}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"></span>`;}
 function fullscreen(){if(document.fullscreenElement)return;const el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().catch(()=>notify('瀏覽器未啟用全螢幕，仍可正常遊玩；可按右上角全螢幕重試。'));else notify('這個瀏覽器不支援自動全螢幕，可使用裝置的全螢幕或橫向模式。');}
 function dicePips(value){const spots={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};return spots[value].map(n=>`<i class="pip" style="left:${22+n%3*24}%;top:${22+Math.floor(n/3)*24}%"></i>`).join('');}
 function closeModalOrHome(){
  lockedModal=false;
- if(!game)setup();
- else modal.close();
+ if(!game){
+  const isHomeDialog=Boolean($('start-game')||$('launch-practice')||$('launch-game')||$('practice-arcade-back'));
+  if(isHomeDialog)modal.close();
+  else setup();
+ }else modal.close();
 }
 function panel(title,body,{eyebrow='DAXI KINDNESS ADVENTURE',locked=false,close=true,variant=null,boardPeek=false}={}){
  setJourneyOpen(false);
+ clearSpeechBubble();
  modal.classList.remove('home-dialog');
  modal.classList.remove('event-reveal','event-lucky','event-challenge');
  if(variant){if(!settings.reduced){void modal.offsetWidth;modal.classList.add('event-reveal');}modal.classList.add(variant);}
@@ -483,7 +517,7 @@ function syncHudActions(){
  }
 }
 modal.addEventListener('close',()=>{lockedModal=false;});
-modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')){e.preventDefault();setup();}});
+modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')&&!$('launch-practice')&&!$('launch-game')){e.preventDefault();closeModalOrHome();}});
 modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
 
 async function initializeScene(){
@@ -502,6 +536,7 @@ async function initializeScene(){
  }
 }
 function queueScene(){
+ preloadStaticArt();
  if(scene||sceneLoading||sceneUnavailable)return;
  sceneLoading=true;
  $('startup-message').textContent='正在建立 3D 校園場景，請稍候⋯⋯';
@@ -516,9 +551,10 @@ function render(){
  const view=game||createGame(4),p=view.players[view.current],tile=ROUTE[p.position],zone=ZONE_MAP[tile.zone],room=ROOM_MAP[tile.roomId];settings.current=view.current;scene?.update(view);if(!game)scene?.home();updateFallback();saveSettings();document.body.classList.toggle('playing',!!game);document.body.classList.toggle('local-turn',!!game&&!game.mode&&game.players.length>=2);$('rescue-btn').hidden=!game||game.phase==='finished';$('rescue-btn').textContent=cachedBattleRoom?.raceState?.status==='running'?'🛟 救援回棋盤':'🛟 救援回擲骰';syncHudActions();renderMinimap(view);
  $('turn-number').textContent=!game?'邀請夥伴，一起出發':game.mode==='practice'?`🎓 單機練習 · 第 ${game.turn} 回合`:game.mode==='battle-realtime'?`⚡ 同步搶地・第 ${game.turn} 步`:game.mode==='battle-turn'?`🌐 輪流對戰・第 ${Math.ceil(game.turn/game.players.length)}/${game.maxTurns} 輪`:`第 ${game.turn} 回合`;
  $('phase-label').textContent=!game?'練習 / 對戰 / 共玩':game.ranked===false?'不計入排行榜':({roll:'準備擲骰',moving:'沿路線前進',branch:'選擇前進路線',event:'友善行動時間',room:'答題取得購地資格',end:'回合完成',finished:'共同完成旅程'}[game.phase]);
- $('active-player').style.setProperty('--turn-color',heroFor(view.current).color);
- $('active-player').innerHTML=`${portrait(view.current)}<div class="active-player-copy">${game?'<span class="turn-overline">現在輪到</span>':''}<h2>${game?esc(p.name):'準備好冒險了嗎？'}</h2><p>${game?`${heroFor(view.current).name} · 金幣 ${p.coins} · 行動星 ${p.stars}${game.loopMap?` · 第 ${(p.laps||0)+1} 圈`:''}`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
- $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:tile.junction?JUNCTION_MAP[tile.junction].name:zone.theme):'95 個教室與校園空間'}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
+ const homeProf=!game?getProfile():null;
+ $('active-player').style.setProperty('--turn-color',homeProf?(HEROES.find(h=>h.id===homeProf.heroId)||HEROES[0]).color:heroFor(view.current).color);
+ $('active-player').innerHTML=`${portrait(homeProf?Math.max(0,HEROES.findIndex(h=>h.id===homeProf.heroId)):view.current)}<div class="active-player-copy">${game?'<span class="turn-overline">現在輪到</span>':homeProf?'<span class="turn-overline">我的校園進度</span>':''}<h2>${game?esc(p.name):homeProf?`${esc(homeProf.classCode)}・${esc(homeProf.nickname)}`:'準備好冒險了嗎？'}</h2><p>${game?`${heroFor(view.current).name} · 金幣 ${p.coins} · 行動星 ${p.stars}${game.loopMap?` · 第 ${(p.laps||0)+1} 圈`:''}`:homeProf?`🔥 連勝 ${homeProf.streakDays||0} 天 · 累計快閃 ${homeProf.gachaCoins||0} 金幣 · 地標 ${homeProf.unlockedLandmarks?.length||0}／5`:'選擇社團英雄，打造你的校園。'}</p></div>${game&&(p.effects?.shield||p.effects?.doubleReward)?`<div class="active-buffs">${p.effects.shield?'<span class="buff-tag shield">☂️ 護盾中</span>':''}${p.effects.doubleReward?'<span class="buff-tag double">🍲 雙倍中</span>':''}</div>`:''}`;
+ $('current-zone').innerHTML=`<small>${game?zone.name:'依原校園位置展開'}</small><b>${game?(room?`${room.name}・${room.floor}F`:tile.junction?JUNCTION_MAP[tile.junction].name:zone.theme):`共 ${ROUTE.length} 格路線（95 處空間）`}</b><p>${game?`第 ${p.position+1}／${ROUTE.length} 格${room?` · 地價 ${room.price}`:''}`:'答題・購地・布置・環遊操場'}</p>`;
  $('dice').innerHTML=dicePips(view.diceValues[0]);$('dice-second').hidden=view.diceCount!==2;$('dice-second').innerHTML=dicePips(view.diceValues[1]||1);$('dice-total').textContent=view.diceCount===2?`${view.diceValues[0]} ＋ ${view.diceValues[1]} ＝ ${view.dice}`:`${view.dice} 點`;
  const canAct=!game||(game.mode!=='battle-turn'||isMyBattleTurn());
  const raceAway=Boolean(game?.mode==='battle-realtime'&&raceDismissed&&cachedBattleRoom?.raceState?.status==='running');
@@ -551,19 +587,32 @@ function render(){
 }
 
 function startResumedGame(candidate){
- stopBattleSession();fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
+ stopBattleSession();setJourneyOpen(false);clearSpeechBubble();fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
  if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();
 }
 function selectPracticeHero(){
  let selectedHero=getProfile()?.heroId||HEROES[0].id;
  function draw(){
   const hero=HEROES.find(h=>h.id===selectedHero)||HEROES[0];
-  panel('選擇你的單人練習英雄',`<p>從 <b>校門口（行政大樓）</b> 出發，單人練習不會計入班級週榜，可隨時體驗全部 278 題與校園設施！</p><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-practice-hero="${h.id}" class="${h.id===selectedHero?'selected':''}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-practice" class="primary">🎓 從校門口開始練習</button><button id="back-practice-setup" class="secondary">返回首頁</button></div>`,{close:!!game,locked:!game,eyebrow:'SOLO PRACTICE · UNRANKED'});
+  panel('選擇你的單人練習英雄',`<p>從 <b>校門口（行政大樓）</b> 出發，單人練習不會計入班級週榜，可隨時體驗全部 278 題與校園設施！</p><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-practice-hero="${h.id}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-practice" class="primary">🎓 從校門口開始練習</button><button id="back-practice-setup" class="secondary">返回首頁</button></div>`,{close:true,locked:false,eyebrow:'SOLO PRACTICE · UNRANKED'});
   document.querySelectorAll('[data-practice-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.practiceHero;play('click',settings);speakHero(b.dataset.practiceHero,'turn',settings);draw();});
   $('back-practice-setup').onclick=setup;
   $('launch-practice').onclick=()=>{stopBattleSession();fullscreen();startMusic(settings);runId++;game=createPracticeGame(selectedHero);saved=null;modal.close();save();render();scene?.setMode('follow',true);say('turn');notify('🎓 單人練習開始！從校門口出發，本次練習不計入週榜。');};
  }
  draw();
+}
+function openPracticeArcadeModal(){
+ const cardsHtml=Object.entries(DUEL_MODES).map(([id,mode])=>`<article class="arcade-game-card arcade-${id}" data-game-card="${id}"><div class="arcade-card-art" aria-hidden="true"><span>${mode.icon}</span><b>${id==='tug'?'PULL TOGETHER':id==='tank'?'AIM & FIRE':'HERO BATTLE'}</b></div><h3>${mode.title}</h3><p>${mode.note}</p><div class="arcade-card-actions"><button type="button" data-arcade-solo="${id}">單人練習</button><button type="button" data-arcade-create="${id}">建立對戰房</button><button type="button" data-arcade-join="${id}">加入對戰房</button></div></article>`).join('');
+ panel('🎮 數學對決練習場',`<p class="story">挑選一款立即開始！每題融合九九乘法、二位數加法與 1～9 加法；單人免登入，網路練習可邀請好友。</p><div class="arcade-game-cards">${cardsHtml}</div><div id="arcade-modal-error" class="feedback" role="alert" aria-live="polite" hidden></div><div class="button-row" style="margin-top:14px"><button type="button" id="practice-arcade-back" class="secondary">← 返回首頁</button></div>`,{eyebrow:'CAMPUS GAME ARCADE',close:true,locked:false});
+ $('practice-arcade-back').onclick=setup;
+ document.querySelectorAll('[data-arcade-solo]').forEach(b=>b.onclick=()=>launchLocalDuel({practice:true,gameMode:b.dataset.arcadeSolo}));
+ document.querySelectorAll('[data-arcade-create]').forEach(b=>b.onclick=()=>requireBattleAuth(()=>{void createPracticeDuel(b.dataset.arcadeCreate);}));
+ document.querySelectorAll('[data-arcade-join]').forEach(b=>b.onclick=()=>requireBattleAuth(()=>showJoinPracticeDuel(b.dataset.arcadeJoin)));
+}
+function showModalFormError(elId,msg,focusEl=null){
+ const box=$(elId);
+ if(box){box.textContent=msg;box.className='feedback';box.hidden=false;}
+ if(focusEl){focusEl.setAttribute('aria-invalid','true');focusEl.focus();}
 }
 function requireBattleAuth(nextFn){
  if(getProfile()){nextFn();return;}
@@ -575,22 +624,22 @@ function setup(){
  let count=2;
  const profile=getProfile(),doneToday=profile&&profile.lastBlitzDate===getTaipeiDateKey();
  const authCardHtml=profile
-  ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><button type="button" id="welcome-switch-account" class="welcome-switch-account" aria-label="登出目前帳號並切換帳號">⇄ 登出／切換帳號</button><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
+  ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><button type="button" id="welcome-switch-account" class="welcome-switch-account" aria-label="登出目前帳號並切換帳號">⇄ 登出／切換帳號</button><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
   :`<div class="welcome-auth-card"><div class="welcome-auth-head"><span class="welcome-status-pill">訪客模式・尚未登入</span><span class="welcome-time-pill">⏱️ 只需 3 秒</span></div><b>🏫 學生雲端通行證（週榜＋多人對戰入場券）</b><p>免填信箱！輸入「班級＋座號＋自訂 4 碼 PIN」就能加入週榜、開多人對戰與雲端接續。</p><button type="button" id="welcome-login-btn" class="welcome-login-cta">🎓 立即登入／建檔（班級＋座號＋PIN）</button><div class="welcome-quick-row"><button type="button" id="welcome-blitz-btn" class="secondary">⚡ 每日快閃 <em class="pill-badge">0/3</em></button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button></div></div>`;
  const modeCardsHtml=`<div class="welcome-mode-cards"><article class="mode-card is-practice"><b>🎓 單機單人練習版</b><small>預設從校門口出發，練習全校 278 題與路線（不計入週榜）。</small><button type="button" id="start-practice-btn" class="secondary">校門口出發練習</button></article><article class="mode-card is-battle"><b>🌐 網路多人對戰版</b><small>全班同步限時搶地，2～30 人、3～60 分鐘，分散 6 大起點！</small><div class="mode-card-actions"><button type="button" id="open-create-room-btn" class="primary">🏟️ 建立對戰房</button><button type="button" id="open-join-room-btn" class="secondary">🔑 輸入房號</button></div></article></div>`;
  const cloudBtn=cloudSaveInfo?.game?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
- panel('校園品德大冒險！',`<div class="welcome-banner"><img src="${import.meta.env.BASE_URL}art/welcome-banner.png" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div>${authCardHtml}${modeCardsHtml}<div class="welcome-board-section"><div class="welcome-board-head"><b>👥 同機 2～4 人共玩（教室投影）</b><span>適合小組共用一台螢幕</span></div><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">同機多人啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:10px">繼續上次的校園旅程</button>':''}${cloudBtn}</div><p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。排行榜僅公開「班級代碼＋自訂暱稱」，絕不顯示姓名與座號。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:!!game,locked:!game});
+ panel('校園品德大冒險！',`<div class="welcome-banner"><img src="${assetUrl('art/welcome-banner.png')}" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div>${authCardHtml}${modeCardsHtml}<div class="welcome-board-section"><div class="welcome-board-head"><b>👥 同機 2～4 人共玩（教室投影）</b><span>適合小組共用一台螢幕</span></div><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">同機多人啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:10px">繼續上次的校園旅程</button>':''}${cloudBtn}</div><p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。排行榜僅公開「班級代碼＋自訂暱稱」，絕不顯示姓名與座號。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:true,locked:false});
  modal.classList.add('home-dialog');
  const homeBanner=document.querySelector('.welcome-banner');
  const homeTitle=document.createElement('div');
  homeTitle.className='home-scene-title';
  homeTitle.setAttribute('aria-hidden','true');
- homeTitle.innerHTML='<span>大溪國中・校園桌遊嘉年華</span><strong>擲出好運，<br>走出友善校園！</strong><p>沿著真實校園路線，答題、買教室、抽機會與命運。</p><em>95 個校園空間　／　49 格操場環線</em>';
+ homeTitle.innerHTML=`<span>大溪國中・校園桌遊嘉年華</span><strong>擲出好運，<br>走出友善校園！</strong><p>沿著真實校園路線，答題、買教室、抽機會與命運。</p><em>全程 ${ROUTE.length} 格路線（95 處空間・49 格操場環線）</em>`;
  homeBanner.append(homeTitle);
  for(const [heroId,position] of [['basketball-ace','lead'],['science-maker','side']]){
   const hero=HEROES.find(h=>h.id===heroId);
   const cutout=document.createElement('img');
-  cutout.src=import.meta.env.BASE_URL+hero.portrait;
+  cutout.src=assetUrl(hero.portrait);
   cutout.alt='';
   cutout.className='home-hero-cutout '+position;
   homeBanner.append(cutout);
@@ -611,7 +660,7 @@ function setup(){
  practiceArcade.innerHTML=`<div class="home-practice-heading"><div><span>CAMPUS GAME ARCADE</span><strong>選一款遊戲，開始練習</strong></div><small>三款各有單人・網路模式</small></div><div class="arcade-game-cards">${Object.entries(DUEL_MODES).map(([id,mode])=>`<article class="arcade-game-card arcade-${id}" data-game-card="${id}"><div class="arcade-card-art" aria-hidden="true"><span>${mode.icon}</span><b>${id==='tug'?'PULL TOGETHER':id==='tank'?'AIM & FIRE':'HERO BATTLE'}</b></div><h3>${mode.title}</h3><p>${mode.note}</p><div class="arcade-card-actions"><button type="button" id="practice-${id}-solo">單人練習</button><button type="button" id="practice-${id}-create">建立對戰房</button><button type="button" id="practice-${id}-join">加入對戰房</button></div></article>`).join('')}</div><p>每款均使用九九乘法、二位數加法與 1～9 加法。單人免登入；網路練習需登入，房主選哪款，雙方就玩哪款。練習不影響正式金幣與排行榜。</p>`;
  homeMenu.insertBefore(practiceArcade,homeMenu.querySelector('.fineprint'));
  homeBanner.after(homeMenu);
- $('jump-practice-arcade').onclick=()=>practiceArcade.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'start'});
+ $('jump-practice-arcade').onclick=()=>openPracticeArcadeModal();
  $('start-game').textContent='擲骰出發！';
  document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll('[data-count]').forEach(a=>{a.classList.toggle('selected',a===b);a.setAttribute('aria-pressed',String(a===b));});play('click',settings);});
  if($('welcome-login-btn'))$('welcome-login-btn').onclick=()=>showAccountModal('pin');
@@ -640,19 +689,20 @@ async function createPracticeDuel(gameMode='duel'){
  }catch(error){notify(error.message);}finally{if(button?.isConnected)button.disabled=false;}
 }
 function showJoinPracticeDuel(gameMode='duel'){
- panel('加入小遊戲對戰房','<p>向夥伴取得 6 碼房號；加入後會進入房主選定的小遊戲。練習賽不影響正式金幣與排行。</p><label>練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});
+ panel('加入小遊戲對戰房','<p>向夥伴取得 6 碼房號；加入後會進入房主選定的小遊戲。練習賽不影響正式金幣與排行。</p><div class="online-form"><label class="online-field">練習房號<input id="duel-practice-code" type="text" maxlength="6" autocomplete="off" inputmode="text" placeholder="例如 A1B2C3"></label><div id="duel-practice-error" class="feedback" role="alert" aria-live="polite" hidden></div><div class="button-row"><button id="duel-practice-join" class="primary">加入練習對決</button><button id="duel-practice-back" class="secondary">返回練習區</button></div></div>',{eyebrow:'ONLINE PRACTICE · 2 PLAYERS'});
  $('duel-practice-back').onclick=setup;
+ $('duel-practice-code').oninput=e=>e.target.removeAttribute('aria-invalid');
  $('duel-practice-join').onclick=async()=>{
   const code=String($('duel-practice-code').value||'').trim().toUpperCase();
-  if(!/^[A-Z0-9]{6}$/.test(code)){notify('請輸入 6 碼練習房號。');return;}
+  if(!/^[A-Z0-9]{6}$/.test(code)){showModalFormError('duel-practice-error','請輸入 6 碼練習房號（例如 A1B2C3）。',$('duel-practice-code'));return;}
   const button=$('duel-practice-join');button.disabled=true;
   try{const profile=getProfile();const result=await duelClient.joinPractice(code,profile?.nickname||'練習玩家',profile?.heroId||HEROES[0].id,gameMode);await openOnlineDuel(result.id);}
-  catch(error){button.disabled=false;notify(error.message);}
+  catch(error){button.disabled=false;showModalFormError('duel-practice-error',error.message,$('duel-practice-code'));}
  };
 }
 function selectHeroes(count){
  let current=0;const selected=AVATARS.slice(0,count).map(a=>a.heroId);
- function draw(){const hero=HEROES.find(h=>h.id===selected[current]);panel('選擇你的校園社團英雄',`<p>每位玩家選一位不同的角色。人物會以立體 Q 版造型，陪你走過真實校園配置。</p><div class="hero-player-tabs">${selected.map((id,i)=>`<button data-player-tab="${i}" class="${i===current?'selected':''}">玩家 ${i+1}・${HEROES.find(h=>h.id===id).name}</button>`).join('')}</div><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-hero="${h.id}" class="${h.id===selected[current]?'selected':''}" ${selected.some((id,i)=>i!==current&&id===h.id)?'disabled':''}><img src="${import.meta.env.BASE_URL}${h.portrait}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-game" class="primary">一起啟程・全螢幕遊玩</button><button id="back-setup" class="secondary">返回人數</button></div><p class="fineprint">開始時播放原創背景音樂，並向瀏覽器要求全螢幕。可隨時調整音量或退出全螢幕。</p>`,{close:!!game,locked:!game,eyebrow:'12 CAMPUS HEROES · 3D ADVENTURE'});
+ function draw(){const hero=HEROES.find(h=>h.id===selected[current]);panel('選擇你的校園社團英雄',`<p>每位玩家選一位不同的角色。人物會以立體 Q 版造型，陪你走過真實校園配置。</p><div class="hero-player-tabs">${selected.map((id,i)=>`<button data-player-tab="${i}" class="${i===current?'selected':''}">玩家 ${i+1}・${HEROES.find(h=>h.id===id).name}</button>`).join('')}</div><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-hero="${h.id}" class="${h.id===selected[current]?'selected':''}" ${selected.some((id,i)=>i!==current&&id===h.id)?'disabled':''}><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-game" class="primary">一起啟程・全螢幕遊玩</button><button id="back-setup" class="secondary">返回人數</button></div><p class="fineprint">開始時播放原創背景音樂，並向瀏覽器要求全螢幕。可隨時調整音量或退出全螢幕。</p>`,{close:true,locked:false,eyebrow:'12 CAMPUS HEROES · 3D ADVENTURE'});
  document.querySelectorAll('[data-player-tab]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.playerTab);draw();});document.querySelectorAll('[data-hero]').forEach(b=>b.onclick=()=>{selected[current]=b.dataset.hero;play('click',settings);speakHero(b.dataset.hero,'turn',settings);draw();});$('back-setup').onclick=setup;
  $('launch-game').onclick=()=>{stopBattleSession();fullscreen();startMusic(settings);runId++;game=createGame(count,selected);saved=null;modal.close();save();render();scene?.setMode('follow',true);say('turn');notify('輪到你時，鏡頭會從角色後方跟隨。可按「鳥瞰地圖」查看全校。');};
  }draw();
@@ -666,6 +716,7 @@ async function presentRollAndMove(token,labelPrefix='',cue='roll'){
  notify(`${labelPrefix}${game.players[game.current].name} 擲出 ${game.diceValues.join(' ＋ ')}${game.diceCount===2?`，共 ${game.dice}`:''} 點！`);await continueMove(token);
 }
 async function takeTurn(){
+ setJourneyOpen(false);
  if(!game){setup();return;}if(animating)return;
  if(cachedBattleRoom?.raceState?.status==='running'){
   if(raceDismissed){raceDismissed=false;handleRaceState(cachedBattleRoom);}
@@ -1000,10 +1051,10 @@ function presentEvent(){
  if(isBattleMode()&&game.roomCode&&event?.id)void recordBattleQuestion(game.roomCode,event.id).catch(()=>null);
  const badgeCls=event.funType==='brain-teaser'?'intro-badge is-fun-teaser':event.funType==='riddle'?'intro-badge is-fun-riddle':'intro-badge';
  const badgeText=event.funType==='brain-teaser'
-  ?`🧠 腦筋急轉彎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'補給 ＋25 金幣・趣味暖腦':`${zone.name}・腦洞時間`}`
+  ?`🧠 腦筋急轉彎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'已獲踩格補給 ＋25 金幣・答對再領獎勵':`${zone.name}・腦洞時間`}`
   :event.funType==='riddle'
-   ?`🏮 趣味猜謎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'補給 ＋25 金幣・猜謎加碼':`${zone.name}・燈謎挑戰`}`
-   :`${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・補給 ＋25 金幣・加碼挑戰`:zone.name} · ${zone.tag}`;
+   ?`🏮 趣味猜謎・${room?`${room.name}・答對取得購地資格`:tile.type==='coin'?'已獲踩格補給 ＋25 金幣・答對再領獎勵':`${zone.name}・燈謎挑戰`}`
+   :`${room?`${room.name}・${room.floor}F・答對取得購地資格`:tile.type==='coin'?`${zone.name}・已獲踩格補給 ＋25 金幣・答對再領獎勵`:zone.name} · ${zone.tag}`;
  panel(esc(event.title),`<span class="${badgeCls}">${badgeText}</span><div class="speaker">${esc(event.speaker)}</div><p class="story">${esc(event.story)}</p><p class="action-prompt">${esc(event.action)}</p><div id="item-assist" class="item-assist-bar"></div><div id="interaction"></div><div id="answer-feedback" role="status" aria-live="polite"></div><div id="event-continue"></div><p class="fineprint">${sourceLabel(event)}・核心素養 ${event.competency}${event.funType?'・趣味穿插題庫':'・原創情境改編'}${event.sourceRef?`<br>資料對照：${esc(event.sourceRef)}`:''}</p>`,{eyebrow:event.funType?`${game.players[game.current].name} 抽中趣味特別題！`:`${game.players[game.current].name} 的友善行動`,locked:true,close:false,variant:'event-challenge',boardPeek:true});
  let solved=false,hadWrong=false,choicesList=[];
  const renderAssist=()=>{
@@ -1035,7 +1086,7 @@ function presentEvent(){
   solved=true;play('correct',settings);say('good');$('answer-feedback').className='feedback success';$('answer-feedback').textContent=feedback;
   const p=game.players[game.current],repeat=p.completed.includes(e.id),expected=getExpectedQuestionBonus(game);
   renderAssist();
-  $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 金幣 ＋${expected.total}${expected.starDome?`（含 🔭 ＋${expected.starDome}）`:''}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
+  $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 本題獎勵 ＋${expected.total}${expected.starDome?`（含 🔭 ＋${expected.starDome}）`:''}${tile.type==='coin'?`（含踩格補給合計 ＋${25+expected.total}）`:''}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">收下鼓勵，繼續旅程</button>`;
   if(!repeat){spawnParticles(12,{x:50,y:40,reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});}
   const canOpenPlotAfter=!room&&isOpenBoothPlot(tile,game)&&!(game.booths&&Object.hasOwn(game.booths,String(tile.index)));
   $('collect-reward').textContent=room?'答對了，前往購地與布置':canOpenPlotAfter?'收下鼓勵，選擇空地擺攤 🏪':'收下鼓勵，繼續旅程';
@@ -1182,7 +1233,7 @@ function presentCard(e){
  const cards=e.kind==='chance'?CHANCE:DESTINY;let card=cards.find(c=>c.id===e.cardId);if(!card){card=nextCard(game,e.kind,cards);e.cardId=card.id;save();}
  const p=game.players[game.current],isChance=e.kind==='chance',hasShield=Boolean(p.effects?.shield),umbrellaIdx=p.items?.indexOf('umbrella')??-1;
  const shieldHtml=card.coins<0?(hasShield?'<p class="shield-note">☂️ 泡泡晴天傘生效中，將自動擋下這次扣幣！</p>':umbrellaIdx>=0?'<button id="card-use-umbrella" class="secondary" style="width:100%;margin-bottom:10px" type="button">☂️ 使用泡泡晴天傘擋下這次扣幣</button>':''):'';
- panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${import.meta.env.BASE_URL}art/${isChance?'chance-card.png':'destiny-card.png'}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${card.bonusLandmark?'<p class="bonus-item-note">🏆 加碼贈送大溪金品獎地形卡 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false,variant:card.coins>=0?'event-lucky':'event-challenge',boardPeek:true});
+ panel(esc(card.title),`<span class="intro-badge">${isChance?'機會卡・來點好運':'命運卡・生活有驚喜'}</span><div class="card-visual ${isChance?'':'destiny'}"><img src="${assetUrl(`art/${isChance?'chance-card.png':'destiny-card.png'}`)}" alt="${isChance?'機會卡插圖':'命運卡插圖'}"></div><p class="story">${esc(card.story)}</p><p class="coin-change">${card.coins>=0?'＋':'－'} ${Math.abs(card.coins)} 枚金幣</p>${card.bonusItem?'<p class="bonus-item-note">🎁 附贈校園驚喜寶箱 × 1</p>':''}${card.bonusLandmark?'<p class="bonus-item-note">🏆 加碼贈送大溪金品獎地形卡 × 1</p>':''}${shieldHtml}<p>資源會有起伏，但每位夥伴都能繼續旅程。沒有破產，也不會跳過任何校舍。</p><button id="accept-card" class="primary">收下這段小插曲</button>`,{eyebrow:`${p.name} 抽到一張卡`,locked:true,close:false,variant:card.coins>=0?'event-lucky':'event-challenge',boardPeek:true});
  if($('card-use-umbrella'))$('card-use-umbrella').onclick=()=>{try{useItem(game,game.players[game.current].items.indexOf('umbrella'));save();render();play('upgrade',settings);say('special');presentCard(e);}catch(err){notify(err.message);}};
  $('accept-card').onclick=()=>{const res=drawCard(game,card);resolveEvent(game);save();render();const isCelebration=Boolean(res.grantedLandmark||res.grantedItem||card.coins>=40);if(card.coins<0&&!res.shielded){play('click',settings);say('oops');}else if(isCelebration){play('upgrade',settings);say('special');}else{play('correct',settings);say('good');}if(res.grantedLandmark){const lm=LANDMARK_MAP[res.grantedLandmark];notify(`🏆 獲贈大溪金品獎地形卡 ${lm.icon} ${lm.cardName}！`);spawnFloatText(`🏆 ${lm.icon} ${lm.cardName}`,{tone:'landmark',reduced:settings.reduced});spawnParticles(16,{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});}else if(res.shielded){notify('☂️ 泡泡晴天傘擋下扣幣並獲 ＋15 禮貌紅利！');spawnFloatText('☂️ 護盾 ＋15 🪙',{tone:'shield',reduced:settings.reduced});pulseScreen('shield',{reduced:settings.reduced});}else if(res.grantedItem){const item=ITEM_MAP[res.grantedItem];notify(`🎁 驚喜寶箱送你 ${item.icon} ${item.name}！`);spawnFloatText(`🎁 ${item.icon} ${item.name}`,{tone:'gold',reduced:settings.reduced});}else if(res.overflowCoins>0)notify(`🎒 道具袋已滿，驚喜寶箱改贈 ${res.overflowCoins} 枚金幣！`);else if(res.coinsDelta>0)spawnFloatText(`＋${res.coinsDelta} 🪙`,{tone:'gold',reduced:settings.reduced});if(game.phase==='event')presentEvent();else{lockedModal=false;modal.close();}};
 }
@@ -1323,7 +1374,7 @@ function showBoothModal(tileIndex){
   const spec=CAMPUS_BOOTH_MAP[booth.type],owner=game.players[booth.owner],ownerHero=heroFor(booth.owner);
   const isOwner=booth.owner===game.current,upCost=getBoothUpgradeCost(booth),canUp=canUpgradeBooth(game,tileIndex);
   panel(`${spec.icon} ${esc(spec.name)} <small class="land-floor">Lv.${booth.level}</small>`,
-   `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex} 格校慶攤位</span>
+   `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex+1} 格校慶攤位</span>
     <div class="land-deed" style="--land-color:${spec.color}">
      <span>校園園遊會・特色攤位</span><b>${spec.icon} ${esc(spec.name)}</b>
      <div><span>攤主</span><strong>${esc(owner?.name||'夥伴')}・${esc(ownerHero.name)}</strong></div>
@@ -1352,7 +1403,7 @@ function showBoothModal(tileIndex){
  if(!isOpenBoothPlot(tile,game)){notify('這格無法擺設一般校園攤位。');return;}
  const standingHere=game.phase==='end'&&p.position===tileIndex;
  panel('🏪 買下空地・擺設校慶攤位',
-  `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex} 格空地・目前金幣 ${p.coins}</span>
+  `<span class="intro-badge">${esc(zone.name)}・第 ${tileIndex+1} 格空地・目前金幣 ${p.coins}</span>
    <p class="story">這是一塊熱鬧的校園空地！選擇一種你最喜歡的校慶品德攤位擺上去，其他同學經過就會光顧互動，讓你獲得金幣與人氣回饋！</p>
    <div class="booth-options">${CAMPUS_BOOTHS.map(b=>{
     const affordable=standingHere&&p.coins>=b.price;
@@ -1422,7 +1473,7 @@ function showBag(tab='bag',selectedIdx=null){
  const boughtThisTurn=p.shopBoughtTurn===game.turn,canShopPhase=['roll','end'].includes(game.phase);
  const gachaDisabled=!canShopPhase||lmCards.length>=MAX_LANDMARK_CARDS||p.coins<LANDMARK_GACHA_PRICE;
  const gachaReason=!canShopPhase?'答題中暫停':lmCards.length>=MAX_LANDMARK_CARDS?'卡冊已滿':p.coins<LANDMARK_GACHA_PRICE?'金幣不足':`抽 1 張（${LANDMARK_GACHA_PRICE} 金幣）`;
- const shopBody=`<div class="gacha-card"><div><b>🎰 大溪金品獎・地形卡扭蛋</b><small>優先抽出尚未解鎖的限定 3D 地標卡！本局已解鎖：${unlockedLm.length}／${LANDMARKS.length} 種</small></div><button type="button" id="buy-gacha-btn" class="primary" style="width:auto;min-width:148px" ${gachaDisabled?'disabled':''}>${gachaReason}</button></div><div class="coop-discount-banner">${isCoopZone?'🎉 你正在「健康中心・合作社」區域，全部消耗道具享優惠折 5 金幣！':'💡 走到「健康中心・合作社」區域購買消耗道具可享折 5 金幣優惠！'} 本回合消耗道具可購：<b>${boughtThisTurn?'0／1（已購買）':'1／1'}</b> · 目前金幣：<b>${p.coins}</b></div><div class="bag-grid">${ITEMS.map(spec=>{const price=getItemPrice(spec.id,zone.id),disabled=!canShopPhase||boughtThisTurn||p.items.length>=MAX_BAG_SIZE||p.coins<price;const reason=!canShopPhase?'答題中暫停':boughtThisTurn?'本回合已購':p.items.length>=MAX_BAG_SIZE?'道具袋已滿':p.coins<price?'金幣不足':'購買';return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><div class="item-card-foot"><span class="item-price">● ${price} 金幣</span><button type="button" class="secondary" data-buy-item="${spec.id}" ${disabled?'disabled':''}>${reason}</button></div></article>`;}).join('')}</div>`;
+ const shopBody=`<div class="gacha-card"><div><b>🎰 大溪金品獎・地形卡扭蛋</b><small>優先抽出尚未解鎖的限定 3D 地標卡！本局已解鎖：${unlockedLm.length}／${LANDMARKS.length} 種</small></div><button type="button" id="buy-gacha-btn" class="primary" style="width:auto;min-width:148px" ${gachaDisabled?'disabled':''}>${gachaReason}</button></div><div class="coop-discount-banner">${isCoopZone?'🎉 你正在「健康中心・合作社」區域，全部消耗道具享優惠折 5 金幣！':'💡 走到「健康中心・合作社」區域購買消耗道具可享折 5 金幣優惠！'} 本回合消耗道具可購：<b>${boughtThisTurn?'0／1（已購買）':'1／1'}</b> · 目前金幣：<b>${p.coins}</b></div><div class="bag-grid">${ITEMS.map(spec=>{const price=getItemPrice(spec.id,zone.id),disabled=!canShopPhase||boughtThisTurn||p.items.length>=MAX_BAG_SIZE||p.coins<price;const reason=!canShopPhase?'答題中暫停':boughtThisTurn?'本回合已購':p.items.length>=MAX_BAG_SIZE?'道具袋已滿':p.coins<price?'金幣不足':'購買';return `<article class="item-card"><div class="item-card-head"><span class="item-card-title"><span class="item-icon">${spec.icon}</span>${esc(spec.name)}</span><span class="item-badge">${esc(spec.badge)}</span></div><p>${esc(spec.summary)}</p><div class="item-card-foot"><span class="item-price">● ${price} 金幣${isCoopZone?'（已折 5）':''}</span><button type="button" class="secondary" data-buy-item="${spec.id}" ${disabled?'disabled':''}>${reason}</button></div></article>`;}).join('')}</div>`;
  const bodyHtml=tab==='bag'?bagBody+subHtml:tab==='landmarks'?landmarksBody+subHtml:shopBody;
  panel(`${heroFor(game.current).name} 的道具與地形卡`, `<span class="intro-badge">${p.name}・金幣 ${p.coins}・道具 ${p.items.length}／${MAX_BAG_SIZE}・地形卡 ${lmCards.length} 張</span><div class="bag-tabs three-cols"><button type="button" data-bag-tab="bag" class="${tab==='bag'?'selected':''}">🎒 道具袋(${p.items.length}／${MAX_BAG_SIZE})</button><button type="button" data-bag-tab="landmarks" class="${tab==='landmarks'?'selected':''}">🏛️ 地形卡(${lmCards.length})</button><button type="button" data-bag-tab="shop" class="${tab==='shop'?'selected':''}">🏪 合作社</button></div>${buffBanner}${bodyHtml}<div class="button-row"><button type="button" id="bag-close" class="secondary">回到棋盤</button></div>`,{eyebrow:'CAMPUS ITEMS, LANDMARKS & CO-OP SHOP'});
  document.querySelectorAll('[data-bag-tab]').forEach(b=>b.onclick=()=>{play('click',settings);showBag(b.dataset.bagTab);});
@@ -1499,7 +1550,7 @@ function showBag(tab='bag',selectedIdx=null){
 }
 function showProperties(){
  if(animating)return;panel('我的校園土地',`<p>點選土地查看資訊。停在尚未購買的教室格，答對情境後才可買地；自己的土地可在回合結束前布置。</p><label class="property-search">搜尋教室或處室<input id="property-filter" type="search" placeholder="例如：701、教務處、音樂"></label><div id="property-list" class="property-list"></div>`);
- const draw=()=>{const q=$('property-filter').value.trim();$('property-list').innerHTML=ROOMS.filter(r=>!q||`${r.name}${r.code}${ZONE_MAP[r.zone].name}`.includes(q)).map(r=>{const p=game?.properties[r.id];return `<button data-property="${r.id}" class="atlas-item" style="border-left:4px solid ${ZONE_MAP[r.zone].color}"><b>${r.name}・${r.floor}F</b><small>${ZONE_MAP[r.zone].name}</small><span>${p?`${game.players[p.owner].name}・布置 ${p.level} 級`:`${r.price} 金幣・未購買`}</span></button>`;}).join('');document.querySelectorAll('[data-property]').forEach(b=>b.onclick=()=>showLand(b.dataset.property));};$('property-filter').oninput=draw;draw();
+ const draw=()=>{const q=$('property-filter').value.trim();const matches=ROOMS.filter(r=>!q||`${r.name}${r.code}${ZONE_MAP[r.zone].name}`.toLowerCase().includes(q.toLowerCase()));$('property-list').innerHTML=matches.length?matches.map(r=>{const p=game?.properties[r.id];return `<button data-property="${r.id}" class="atlas-item" style="border-left:4px solid ${ZONE_MAP[r.zone].color}"><b>${r.name}・${r.floor}F</b><small>${ZONE_MAP[r.zone].name}</small><span>${p?`${game.players[p.owner].name}・布置 ${p.level} 級`:`${r.price} 金幣・未購買`}</span></button>`;}).join(''):`<div class="rank-empty">找不到符合「${esc(q)}」的教室或處室，請試試其他關鍵字（如：701、教務處、音樂）。</div>`;document.querySelectorAll('[data-property]').forEach(b=>b.onclick=()=>showLand(b.dataset.property));};$('property-filter').oninput=draw;draw();
 }
 function showAtlas(){
  if(animating)return;const p=game?.players[game.current];
@@ -1529,7 +1580,7 @@ function showAttraction(placement){
  $('attraction-focus').onclick=()=>{modal.close();scene?.focusAttraction(placement.id);};$('attraction-back').onclick=()=>modal.close();
 }
 function showGuide(){
- if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，目標是一起走完校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪並獲得驚喜道具；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣並挑戰情境題。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級（木造涼亭為 30 金幣），最高 3 級。</li><li>右下角「🎒 道具袋」最多攜帶 3 件道具，也可在「合作社」每回合買 1 件（停在合作社區域折 5 金幣），或花 80 金幣轉「大溪金品獎扭蛋」收集限定 3D 地形卡（每 ${STAR_MILESTONE_STEP} 顆行動星也會贈送 1 張！）。</li><li>按「換下一位」。上方另提供「⚡ 快閃」每日 3 題挑戰、「🏆 排行」班級與小聯盟週榜及「👤 登入」雲端帳號（訪客不登入也能玩）。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。<br>角色配音使用 <a href="https://ondoku3.com/" target="_blank" rel="noopener">Ondoku (ondoku3.com)</a> 製作；溪羽 3D 模型試作使用 <a href="https://www.meshy.ai/" target="_blank" rel="noopener">Meshy 6 Lite</a>（CC BY 4.0）。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
+ if(animating)return;panel('熟悉的骰子，全新的校園。',`<p>2～4 位玩家共用同一台裝置，輪流操作。每人從 600 枚金幣開始，沿全校 ${ROUTE.length} 格路線（含 95 處空間與 49 格操場環線）一起探索校園。</p><div class="source-section"><h3>每回合怎麼玩？</h3><ol><li>輪到你時，先選 1 顆或 2 顆骰子，再按「擲骰出發」。每顆為 1～6 點，雙骰依合計前進，獲得 20 枚行動補給。</li><li>角色自動沿路線走格；首次經過校舍入口即登錄到訪並獲得驚喜道具；停在未購買的教室格，會出現生活情境。</li><li>落在「機會」「命運」會抽卡；「補給」格獲得 25 金幣並挑戰情境題。</li><li>完成友善行動獲得行動星與 30 金幣，錯選可以重試。</li><li>停在未購買的空間格，答對生活情境後，可在本回合買地。自己的土地可用 40 金幣布置或升級（木造涼亭為 30 金幣），最高 3 級。</li><li>右下角「🎒 道具袋」最多攜帶 3 件道具，也可在「合作社」每回合買 1 件（停在合作社區域折 5 金幣），或花 80 金幣轉「大溪金品獎扭蛋」收集限定 3D 地形卡（每 ${STAR_MILESTONE_STEP} 顆行動星也會贈送 1 張！）。</li><li>按「換下一位」。上方另提供「⚡ 快閃」每日 3 題挑戰、「🏆 排行」班級與小聯盟週榜及「👤 登入」雲端帳號（訪客不登入也能玩）。</li></ol></div><p>金幣是資源，行動星是參與紀錄，都不是學生品德分數。金幣不足仍能遊玩，沒有淘汰。</p><p class="fineprint">預設第三人稱從角色後方跟隨；可按「鳥瞰地圖」查看全校。兩種視角皆可按住左鍵旋轉、右鍵或 Shift＋左鍵平移、滾輪或中鍵拖曳縮放。單指轉動、雙指縮放與平移；按「角色視角」回正。角色仍沿固定路線走格。手機也可用下方鏡頭按鈕；旅程、土地簿與紀錄收在右上「旅程」。全體玩家共用出題紀錄，最近 20 題不重複，關閉再繼續也保留紀錄。<br>角色配音使用 <a href="https://ondoku3.com/" target="_blank" rel="noopener">Ondoku (ondoku3.com)</a> 製作；溪羽 3D 模型試作使用 <a href="https://www.meshy.ai/" target="_blank" rel="noopener">Meshy 6 Lite</a>（CC BY 4.0）。</p><button id="guide-done" class="primary">知道了，準備出發</button>`);$('guide-done').onclick=()=>modal.close();
 }
 function showSettings(){
  if(animating)return;
@@ -1584,7 +1635,7 @@ async function refreshCloudSave(){
  return cloudSaveInfo;
 }
 function heroBadgeOption(selectedHero){
- return HEROES.map(h=>`<button type="button" data-online-hero="${h.id}" class="${h.id===selectedHero?'selected':''}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"><span>${h.name}</span></button>`).join('');
+ return HEROES.map(h=>`<button type="button" data-online-hero="${h.id}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"><span>${h.name}</span></button>`).join('');
 }
 function modeBannerHtml(){
  return getOnlineMode()==='supabase'
@@ -1611,7 +1662,7 @@ function showAccountModal(tab='pin'){
   const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0],doneToday=profile.lastBlitzDate===getTaipeiDateKey();
   const cloudBtn=cloudSaveInfo?.game?`<button id="acct-load-cloud" class="secondary">☁️ 載入雲端棋盤進度（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
   const backHomeBtn=!game?'<button id="acct-back-home" class="secondary">🎲 回到首頁開局</button>':'';
-  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-switch-top"><button type="button" id="acct-logout" class="secondary">⇄ 登出／切換帳號</button></div><div class="profile-card"><img src="${import.meta.env.BASE_URL}${hero.portrait}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}</div>`,{eyebrow:'STUDENT HONOR CARD'});
+  panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-switch-top"><button type="button" id="acct-logout" class="secondary">⇄ 登出／切換帳號</button></div><div class="profile-card"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}</div>`,{eyebrow:'STUDENT HONOR CARD'});
   $('acct-go-blitz').onclick=()=>showDailyBlitzModal();
   if($('acct-load-cloud'))$('acct-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
   $('acct-go-rank').onclick=()=>showLeaderboardModal('class');
@@ -1626,28 +1677,38 @@ function showAccountModal(tab='pin'){
   ?`<div class="online-tabs"><button type="button" data-acct-tab="pin" class="${activeTab==='pin'?'selected':''}">🏫 班級座號速登（推薦）</button><button type="button" data-acct-tab="google" class="${activeTab==='google'?'selected':''}">🔑 Google 一鍵登入</button></div>`
   :'';
  const formHtml=activeTab==='pin'
-  ?`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="pin-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">座號（1～45）<input id="pin-seat" type="number" min="1" max="45" placeholder="例：12"></label><label class="online-field">自訂 4 碼 PIN<input id="pin-code" type="password" inputmode="numeric" maxlength="4" placeholder="例：2468"></label></div><p class="online-hint">💡 首次輸入即自動建檔；記住這組「班級＋座號＋4 碼 PIN」，下次換手機或平板也能直接登入續玩。</p><label class="online-field">排行榜暱稱（勿填真實姓名）<input id="pin-nick" type="text" maxlength="16" placeholder="例：溪羽神算"></label><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="pin-submit-btn" class="primary">3 秒建檔 / 登入</button></div>`
-  :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="google-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
+  ?`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="pin-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">座號（1～45）<input id="pin-seat" type="number" min="1" max="45" placeholder="例：12"></label><label class="online-field">自訂 4 碼 PIN<input id="pin-code" type="password" inputmode="numeric" maxlength="4" placeholder="例：2468"></label></div><p class="online-hint">💡 首次輸入即自動建檔；記住這組「班級＋座號＋4 碼 PIN」，下次換手機或平板也能直接登入續玩。</p><label class="online-field">排行榜暱稱（勿填真實姓名）<input id="pin-nick" type="text" maxlength="16" placeholder="例：溪羽神算"></label><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><div id="acct-form-error" class="feedback" role="alert" aria-live="polite" hidden></div><button id="pin-submit-btn" class="primary">3 秒建檔 / 登入</button></div>`
+  :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="google-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><div id="acct-form-error" class="feedback" role="alert" aria-live="polite" hidden></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
  panel('加入校園榮譽週榜',`${modeBannerHtml()}${tabsHtml}${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">${game?'訪客先逛逛':'← 返回遊戲首頁'}</button>`,{eyebrow:googleOn?'DUAL-TRACK SIGN IN':'CLASS PIN SIGN IN'});
  document.querySelectorAll('[data-acct-tab]').forEach(b=>b.onclick=()=>showAccountModal(b.dataset.acctTab));
  document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
+ document.querySelectorAll('#pin-class,#pin-seat,#pin-code,#pin-nick,#google-class,#google-nick').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
  if($('pin-submit-btn'))$('pin-submit-btn').onclick=async()=>{
+  const clsEl=$('pin-class'),seatEl=$('pin-seat'),codeEl=$('pin-code'),nickEl=$('pin-nick');
+  const cls=clsEl.value.trim(),seat=Number(seatEl.value),pin=codeEl.value.trim(),nick=nickEl.value.trim();
+  if(!/^[789][0-9]{2}$/.test(cls)){showModalFormError('acct-form-error','請填入 3 碼班級（例如 701、803、905）。',clsEl);return;}
+  if(!Number.isInteger(seat)||seat<1||seat>45){showModalFormError('acct-form-error','請填入 1～45 之間的座號。',seatEl);return;}
+  if(!/^\d{4}$/.test(pin)){showModalFormError('acct-form-error','請填入 4 碼數字 PIN（例如 2468）。',codeEl);return;}
+  if(!nick){showModalFormError('acct-form-error','請填入排行榜暱稱（勿填真實姓名，例：溪羽神算）。',nickEl);return;}
   $('pin-submit-btn').disabled=true;
   try{
-   const prof=await signInWithClassPin({classCode:$('pin-class').value,seatNo:$('pin-seat').value,pin:$('pin-code').value,nickname:$('pin-nick').value,heroId:selectedHero});
+   const prof=await signInWithClassPin({classCode:cls,seatNo:seat,pin,nickname:nick,heroId:selectedHero});
    await refreshCloudSave();
    renderOnlineHeader();play('correct',settings);spawnParticles(12,{reduced:settings.reduced});
    notify(`🎉 歡迎 ${prof.classCode} 班・${prof.nickname}！快去打今日 3 題快閃拿 🔥 連勝！`);
    if(afterAuthAction){const fn=afterAuthAction;afterAuthAction=null;fn();return;}
    showAccountModal('pin');
-  }catch(err){if($('pin-submit-btn'))$('pin-submit-btn').disabled=false;notify(err.message);}
+  }catch(err){if($('pin-submit-btn'))$('pin-submit-btn').disabled=false;showModalFormError('acct-form-error',err.message||'登入失敗，請再試一次。');}
  };
  if($('google-submit-btn'))$('google-submit-btn').onclick=async()=>{
+  const clsEl=$('google-class'),nickEl=$('google-nick'),cls=clsEl.value.trim(),nick=nickEl.value.trim();
+  if(!/^[789][0-9]{2}$/.test(cls)){showModalFormError('acct-form-error','請填入 3 碼班級（例如 701、803、905）。',clsEl);return;}
+  if(!nick){showModalFormError('acct-form-error','請填入排行榜暱稱（勿填真實姓名）。',nickEl);return;}
   $('google-submit-btn').disabled=true;
   try{
-   const res=await signInWithGoogle({classCode:$('google-class').value,nickname:$('google-nick').value,heroId:selectedHero});
+   const res=await signInWithGoogle({classCode:cls,nickname:nick,heroId:selectedHero});
    if(!res.redirected){await refreshCloudSave();renderOnlineHeader();play('correct',settings);notify(`🎉 Google 帳號已登入：${res.profile.classCode} 班・${res.profile.nickname}！`);showAccountModal('google');}
-  }catch(err){if($('google-submit-btn'))$('google-submit-btn').disabled=false;notify(err.message);}
+  }catch(err){if($('google-submit-btn'))$('google-submit-btn').disabled=false;showModalFormError('acct-form-error',err.message||'Google 登入失敗，請再試一次。');}
  };
  $('acct-guest-close').onclick=closeModalOrHome;
 }
@@ -1726,7 +1787,7 @@ async function showLeaderboardModal(activeTab='class'){
   {id:'helper',label:'🤝 校園神隊友'},
   {id:'explorer',label:'🗺️ 百景探索榜'},
  ];
- const heroAvatar=id=>`${import.meta.env.BASE_URL}${(HEROES.find(h=>h.id===id)||HEROES[0]).portrait}`;
+ const heroAvatar=id=>assetUrl((HEROES.find(h=>h.id===id)||HEROES[0]).portrait);
  let listHtml='';
  if(activeTab==='class'){
   listHtml=board.classBoard.map(c=>`<div class="rank-row ${c.isMyClass?'is-me':''}"><div class="rank-medal">${c.rank<=3?['🥇','🥈','🥉'][c.rank-1]:c.rank}</div><div class="rank-info"><b>${esc(c.classCode)} 班${c.isMyClass?'（你的班級）':''}</b><small>活躍 ${c.activeCount} 人 · 平均 ${c.avgPoints} 分 · 全班地標 ${c.uniqueLandmarks} 種</small></div><div class="rank-score"><strong>${c.honorScore}</strong><span>班級榮譽分</span></div></div>`).join('');
@@ -1743,7 +1804,7 @@ async function showLeaderboardModal(activeTab='class'){
    :'<div class="rank-empty">🌱 本週新賽季剛開張，尚無上榜紀錄！快登入班級帳號、完成今日「⚡ 快閃 3 題」搶得頭香！</div>';
  }
  const summaryHtml=board.myRankSummary
-  ?`<div class="rank-summary-bar"><span>👤 ${esc(board.myRankSummary.classCode)}・${esc(board.myRankSummary.nickname)}</span><span>班級第 <b>${board.myRankSummary.classRank||'-'}</b> 名 · 小聯盟第 <b>${board.myRankSummary.leagueRank||'-'}</b> 名（${board.myRankSummary.weeklyPoints} 分）</span></div>`
+  ?`<div class="rank-summary-bar"><span>👤 ${esc(board.myRankSummary.classCode)}・${esc(board.myRankSummary.nickname)}</span><span>${board.myRankSummary.weeklyPoints>0&&board.myRankSummary.leagueRank?`班級第 <b>${board.myRankSummary.classRank||'-'}</b> 名 · 小聯盟第 <b>${board.myRankSummary.leagueRank}</b> 名（${board.myRankSummary.weeklyPoints} 分）`:'本週尚未上榜（答題或完成快閃即上榜）'}</span></div>`
   :`<div class="rank-summary-bar"><span>尚未登入帳號</span><button type="button" id="rank-quick-login" class="secondary">👤 3 秒登入參加週榜</button></div>`;
  panel('🏆 大溪校園榮譽週榜',`${modeBannerHtml()}<div class="rank-countdown"><span>📅 ${esc(board.weekKey)} 賽季</span><span>⏳ ${esc(board.countdown.label)}</span></div>${summaryHtml}<div class="rank-tabs">${tabs.map(t=>`<button type="button" data-rank-tab="${t.id}" class="${activeTab===t.id?'selected':''}">${t.label}</button>`).join('')}</div><div class="rank-list">${listHtml}</div><div class="button-row" style="margin-top:12px"><button id="rank-go-blitz" class="primary">⚡ 去打每日快閃衝分</button><button id="rank-close" class="secondary">${game?'回到校園':'← 返回首頁'}</button></div>`,{eyebrow:'WEEKLY CLASS & LEAGUE RANKINGS'});
  document.querySelectorAll('[data-rank-tab]').forEach(b=>b.onclick=()=>showLeaderboardModal(b.dataset.rankTab));
@@ -1758,7 +1819,7 @@ function showCreateBattleModal(){
  let selectedHero=prof?.heroId||HEROES[0].id;
  function draw(){
   const modeControls=`<div class="online-field">比賽時間（房主可自由設定 3～60 分鐘）<div class="battle-option-grid">${[5,10,15,20].map(m=>`<button type="button" data-dur-preset="${m}" class="${durationMinutes===m?'selected':''}">${m} 分鐘</button>`).join('')}</div><div class="custom-duration-row"><span>自訂分鐘：</span><input id="battle-custom-min" type="number" min="3" max="60" value="${durationMinutes}"><span>分鐘（3～60）</span></div></div><div class="online-field">房間人數上限<div class="battle-option-grid">${[6,12,20,30].map(n=>`<button type="button" data-max-p="${n}" class="${maxPlayers===n?'selected':''}">最多 ${n} 人</button>`).join('')}</div></div>`;
-  panel('🏟️ 建立網路多人對戰房',`${modeBannerHtml()}<div class="online-form"><div class="mode-banner local">⏱️ 全班同步限時搶地賽（2～30 人）</div>${modeControls}<div class="online-field">6 大校區分散起點（自動輪流分配給每位進房同學）<div class="spawn-preview-grid">${BATTLE_SPAWNS.map(s=>`<div class="spawn-chip">${esc(s.badge)}</div>`).join('')}</div></div><div class="online-field">選擇我的代表英雄<div class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button type="button" id="create-room-submit" class="primary">✨ 建立對戰房並產生房號</button><button type="button" id="create-room-back" class="secondary">← 返回首頁</button></div>`,{eyebrow:'ONLINE BATTLE LOBBY SETUP'});
+  panel('🏟️ 建立網路多人對戰房',`${modeBannerHtml()}<div class="online-form"><div class="mode-banner local">⏱️ 全班同步限時搶地賽（2～30 人）</div>${modeControls}<div class="online-field">6 大校區分散起點（自動輪流分配給每位進房同學）<div class="spawn-preview-grid">${BATTLE_SPAWNS.map(s=>`<div class="spawn-chip">${esc(s.badge)}</div>`).join('')}</div></div><div class="online-field">選擇我的代表英雄<div class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><div id="create-room-error" class="feedback" role="alert" aria-live="polite" hidden></div><button type="button" id="create-room-submit" class="primary">✨ 建立對戰房並產生房號</button><button type="button" id="create-room-back" class="secondary">← 返回首頁</button></div>`,{eyebrow:'ONLINE BATTLE LOBBY SETUP'});
   document.querySelectorAll('[data-dur-preset]').forEach(b=>b.onclick=()=>{durationMinutes=Number(b.dataset.durPreset);draw();});
   if($('battle-custom-min'))$('battle-custom-min').onchange=()=>{durationMinutes=Math.max(3,Math.min(60,Number($('battle-custom-min').value)||10));$('battle-custom-min').value=durationMinutes;document.querySelectorAll('[data-dur-preset]').forEach(x=>x.classList.toggle('selected',Number(x.dataset.durPreset)===durationMinutes));};
   document.querySelectorAll('[data-max-p]').forEach(b=>b.onclick=()=>{maxPlayers=Number(b.dataset.maxP);draw();});
@@ -1772,7 +1833,7 @@ function showCreateBattleModal(){
     await configureBattleDuelTiles(state.room.roomCode,duelTileCandidates()).catch(()=>{});
     state=(await getBattleRoomState(state.room.roomCode).catch(()=>null))||state;
     play('correct',settings);showBattleLobbyModal(state);
-   }catch(err){if($('create-room-submit'))$('create-room-submit').disabled=false;notify(err.message);}
+   }catch(err){if($('create-room-submit'))$('create-room-submit').disabled=false;showModalFormError('create-room-error',err.message);}
   };
  }
  draw();
@@ -1781,17 +1842,20 @@ function showCreateBattleModal(){
 function showJoinBattleModal(prefill=''){
  const prof=getProfile();
  let selectedHero=prof?.heroId||HEROES[0].id;
- panel('🔑 加入網路多人對戰',`${modeBannerHtml()}<div class="online-form"><label class="online-field">輸入 5 碼對戰房號（不分大小寫）<input id="join-room-code" type="text" maxlength="5" style="text-transform:uppercase;letter-spacing:0.18em;font-weight:900;text-align:center;font-size:20px" placeholder="例：8A3K9" value="${esc(normalizeRoomCode(prefill))}"></label><div class="online-field">選擇我的代表英雄<div class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><button type="button" id="join-room-submit" class="primary">🚀 加入房間並分配校園起點</button><button type="button" id="join-room-back" class="secondary">← 返回首頁</button></div>`,{eyebrow:'JOIN MULTIPLAYER BATTLE'});
+ panel('🔑 加入網路多人對戰',`${modeBannerHtml()}<div class="online-form"><label class="online-field">輸入 5 碼對戰房號（不分大小寫）<input id="join-room-code" type="text" maxlength="5" style="text-transform:uppercase;letter-spacing:0.18em;font-weight:900;text-align:center;font-size:20px" placeholder="例：8A3K9" value="${esc(normalizeRoomCode(prefill))}"></label><div class="online-field">選擇我的代表英雄<div class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><div id="join-room-error" class="feedback" role="alert" aria-live="polite" hidden></div><button type="button" id="join-room-submit" class="primary">🚀 加入房間並分配校園起點</button><button type="button" id="join-room-back" class="secondary">← 返回首頁</button></div>`,{eyebrow:'JOIN MULTIPLAYER BATTLE'});
  document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
+ $('join-room-code').oninput=e=>e.target.removeAttribute('aria-invalid');
  $('join-room-back').onclick=closeModalOrHome;
  $('join-room-submit').onclick=async()=>{
+  const codeVal=$('join-room-code').value.trim();
+  if(codeVal.length!==5){showModalFormError('join-room-error','請輸入正確的 5 碼對戰房號（例如 8A3K9）。',$('join-room-code'));return;}
   $('join-room-submit').disabled=true;
   try{
-   const state=await joinBattleRoom($('join-room-code').value,{heroId:selectedHero});
+   const state=await joinBattleRoom(codeVal,{heroId:selectedHero});
    play('correct',settings);
    if(state.room.status==='playing')enterActiveBattle(state);
    else showBattleLobbyModal(state);
-  }catch(err){if($('join-room-submit'))$('join-room-submit').disabled=false;notify(err.message);}
+  }catch(err){if($('join-room-submit'))$('join-room-submit').disabled=false;showModalFormError('join-room-error',err.message,$('join-room-code'));}
  };
 }
 
@@ -1805,7 +1869,7 @@ function showBattleLobbyModal(initialState){
   const modeDesc=room.mode==='realtime'?`⏱️ 全班同步限時搶地（${room.durationMinutes} 分鐘 · 最多 ${room.maxPlayers} 人）`:`🎲 經典輪流擲骰（${room.maxTurns} 輪 · 最多 ${room.maxPlayers} 人）`;
   const rosterHtml=players.map(pl=>{
    const h=HEROES.find(x=>x.id===pl.heroId)||HEROES[0],isMe=pl.userId===me?.userId;
-   return `<div class="lobby-member ${isMe?'is-me':''}"><img src="${import.meta.env.BASE_URL}${h.portrait}" alt="${h.name}"><div class="lobby-member-info"><b>${esc(pl.classCode)}・${esc(pl.nickname)}${pl.userId===room.hostUserId?' 👑 房主':''}${isMe?'（你）':''}</b><small>${esc(h.name)} · 起點：${esc(pl.spawnBadge)} ${esc(pl.spawnName)}</small></div></div>`;
+   return `<div class="lobby-member ${isMe?'is-me':''}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"><div class="lobby-member-info"><b>${esc(pl.classCode)}・${esc(pl.nickname)}${pl.userId===room.hostUserId?' 👑 房主':''}${isMe?'（你）':''}</b><small>${esc(h.name)} · 起點：${esc(pl.spawnBadge)} ${esc(pl.spawnName)}</small></div></div>`;
   }).join('');
   const tileTags=room.duelTiles
    ?`<div class="lobby-duel-pills"><span>⚔️ 不打不相識 · 第 ${room.duelTiles.duel+1} 格</span><span>⚑ 拔河比賽 · 第 ${room.duelTiles.tug+1} 格</span><span>▰ 坦克大戰 · 第 ${room.duelTiles.tank+1} 格</span></div>`:'';
@@ -2009,7 +2073,7 @@ function showBattleStandingsModal(){
  const rows=computeBattleScores(game),meId=game.localIndex??0;
  const listHtml=rows.map(r=>{
   const h=HEROES.find(x=>x.id===r.heroId)||HEROES[0],isMe=r.id===meId;
-  return `<div class="rank-row ${isMe?'is-me':''}"><div class="rank-medal">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</div><img class="rank-avatar" src="${import.meta.env.BASE_URL}${h.portrait}" alt=""><div class="rank-info"><b>${r.classCode?`${esc(r.classCode)}・`:''}${esc(r.name)}${isMe?'（你）':''}</b><small>✦ ${r.stars} 星 · 🏫 ${r.ownedRooms} 間教室 · 🏛️ ${r.landmarkCount} 地標 · 💰 ${r.coins}</small></div><div class="rank-score"><strong>${r.score}</strong><span>對戰分</span></div></div>`;
+  return `<div class="rank-row ${isMe?'is-me':''}"><div class="rank-medal">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</div><img class="rank-avatar" src="${assetUrl(h.portrait)}" alt=""><div class="rank-info"><b>${r.classCode?`${esc(r.classCode)}・`:''}${esc(r.name)}${isMe?'（你）':''}</b><small>✦ ${r.stars} 星 · 🏫 ${r.ownedRooms} 間教室 · 🏛️ ${r.landmarkCount} 地標 · 💰 ${r.coins}</small></div><div class="rank-score"><strong>${r.score}</strong><span>對戰分</span></div></div>`;
  }).join('');
  panel('📊 即時對戰戰況',`<p>房號 <b>${esc(game.roomCode)}</b> · 計分公式：行動星 ×40 ＋ 教室 ×50 ＋ 布置 ×20 ＋ 地標 ×35 ＋ 繞圈 ×45 ＋ 金幣／20。</p><div class="rank-list">${listHtml}</div><div class="button-row" style="margin-top:12px"><button type="button" id="standings-close" class="primary">回到對戰棋盤</button></div>`,{eyebrow:'LIVE BATTLE STANDINGS'});
  $('standings-close').onclick=()=>modal.close();
@@ -2027,14 +2091,14 @@ function showBattleResultsModal(){
  }
  const listHtml=rows.map(r=>{
   const h=HEROES.find(x=>x.id===r.heroId)||HEROES[0],isMe=r.id===meIdx;
-  return `<div class="rank-row ${isMe?'is-me':''}"><div class="rank-medal">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</div><img class="rank-avatar" src="${import.meta.env.BASE_URL}${h.portrait}" alt=""><div class="rank-info"><b>${r.classCode?`${esc(r.classCode)}・`:''}${esc(r.name)}${isMe?'（你）':''}</b><small>✦ ${r.stars} 星 · 🏫 ${r.ownedRooms} 間 · 🏛️ ${r.landmarkCount} 地標 · 繞 ${r.laps} 圈</small></div><div class="rank-score"><strong>${r.score}</strong><span>總分</span></div></div>`;
+  return `<div class="rank-row ${isMe?'is-me':''}"><div class="rank-medal">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</div><img class="rank-avatar" src="${assetUrl(h.portrait)}" alt=""><div class="rank-info"><b>${r.classCode?`${esc(r.classCode)}・`:''}${esc(r.name)}${isMe?'（你）':''}</b><small>✦ ${r.stars} 星 · 🏫 ${r.ownedRooms} 間 · 🏛️ ${r.landmarkCount} 地標 · 繞 ${r.laps} 圈</small></div><div class="rank-score"><strong>${r.score}</strong><span>總分</span></div></div>`;
  }).join('');
  panel('🏆 校園對戰結算頒獎臺',`<div class="blitz-summary"><b>🎉 你獲得第 ${myRank} 名！（本場榮譽加成 ＋${bonusPts} 週榜分）</b><span>房號 ${esc(game.roomCode)} · 感謝全場夥伴一起把校園點亮！</span></div><div class="rank-list">${listHtml}</div><div class="button-row" style="margin-top:12px"><button type="button" id="battle-to-rank" class="primary">🏆 查看全校週榜</button><button type="button" id="battle-back-home" class="secondary">回到大廳首頁</button></div>`,{eyebrow:'BATTLE RESULTS PODIUM',locked:false,close:true});
  $('battle-to-rank').onclick=()=>{stopBattleSession();game=null;render();showLeaderboardModal('class');};
  $('battle-back-home').onclick=()=>{stopBattleSession();game=null;render();setup();};
 }
 
-$('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>showBag('bag');$('build-btn').onclick=()=>{if(!game||animating)return;const pos=game.players[game.current].position,rid=ROUTE[pos]?.roomId;if(rid)showLand(rid);else showBoothModal(pos);};
+$('roll-btn').onclick=takeTurn;$('bag-btn').onclick=()=>{setJourneyOpen(false);showBag('bag');};$('build-btn').onclick=()=>{setJourneyOpen(false);if(!game||animating)return;const pos=game.players[game.current].position,rid=ROUTE[pos]?.roomId;if(rid)showLand(rid);else showBoothModal(pos);};
 $('rescue-btn').onclick=rescueGame;
 $('account-btn').onclick=()=>showAccountModal('pin');
 $('blitz-btn').onclick=()=>showDailyBlitzModal();
@@ -2044,10 +2108,10 @@ $('end-battle-btn').onclick=showEndBattleConfirm;
 $('journey-btn').onclick=()=>setJourneyOpen($('journey-drawer').hidden);$('journey-close').onclick=()=>{setJourneyOpen(false);$('journey-btn').focus();};
 $('board').addEventListener('pointerdown',()=>setJourneyOpen(false));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)setJourneyOpen(false);});
 $('sound-btn').onclick=()=>{settings.muted=!settings.muted;saveSettings();if(settings.muted)duelAudio.cancel();else{startMusic(settings);play('click',settings);}};
-$('zoom-in').onclick=()=>scene?.zoom(.2);$('zoom-out').onclick=()=>scene?.zoom(-.2);$('home-view').onclick=()=>game?scene?.neighborhood():scene?.home();$('focus-btn').onclick=()=>{if(game)scene?.setMode('follow',true);else notify('開始旅程後，就能跟上本回合角色。');};
-$('properties-btn').onclick=showProperties;$('minimap').onclick=()=>scene?.home();$('fullscreen-btn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else fullscreen();};
+$('zoom-in').onclick=()=>{setJourneyOpen(false);scene?.zoom(.2);};$('zoom-out').onclick=()=>{setJourneyOpen(false);scene?.zoom(-.2);};$('home-view').onclick=()=>{setJourneyOpen(false);game?scene?.neighborhood():scene?.home();};$('focus-btn').onclick=()=>{setJourneyOpen(false);if(game)scene?.setMode('follow',true);else notify('開始旅程後，就能跟上本回合角色。');};
+$('properties-btn').onclick=showProperties;$('minimap').onclick=()=>{setJourneyOpen(false);scene?.home();};$('fullscreen-btn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else fullscreen();};
 $('board').addEventListener('viewchange',e=>{$('view-label').textContent=e.detail==='follow'?'第三人稱・跟隨本回合角色':'街區鳥瞰・小地圖查看全校';$('focus-btn').classList.toggle('selected',e.detail==='follow');$('home-view').classList.toggle('selected',e.detail==='bird');});
-document.querySelectorAll('[data-dice-count]').forEach(b=>b.onclick=()=>{if(animating)return;if(!game){notify('選角開始後，可在每回合擲骰前選擇骰子顆數。');return;}try{setDiceCount(game,Number(b.dataset.diceCount));save();render();play('click',settings);}catch(e){notify(e.message);}});
+document.querySelectorAll('[data-dice-count]').forEach(b=>b.onclick=()=>{setJourneyOpen(false);if(animating)return;if(!game){notify('選角開始後，可在每回合擲骰前選擇骰子顆數。');return;}try{setDiceCount(game,Number(b.dataset.diceCount));save();render();play('click',settings);}catch(e){notify(e.message);}});
 document.addEventListener('fullscreenchange',()=>{$('fullscreen-btn').textContent=document.fullscreenElement?'退出全螢幕':'全螢幕';});
 window.addEventListener('pagehide',e=>{save();if(!e.persisted){stopBattleSession();diceStage.dispose();scene?.dispose();}});
 renderOnlineHeader();

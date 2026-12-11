@@ -112,7 +112,7 @@
   padding: 9px;
   gap: 7px;
   border-radius: 29px;
-  pointer-events: auto;
+  pointer-events: none;
 }
 .action-dock .bag-button,
 .action-dock .dice-count-picker {

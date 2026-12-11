@@ -247,6 +247,36 @@ export function clampDailyBoardPoints(
   };
 }
 
+export const TEST_LEADERBOARD_CLASS_CODES = new Set(['888', '988', '997', '998', '999']);
+const TEST_NICKNAME_RE = /(測試|系統驗證|^驗證[0-9]*$|^線上驗證|溪羽驗證|戲中神算|^賽跑[主客][0-9]*$|^\s*test\s*$)/i;
+
+/**
+ * 判斷週榜資料是否屬於測試／無效佔位帳號，避免出現在正式公開榜單。
+ */
+export function isTestLeaderboardEntry(entry) {
+  if (!entry) return true;
+  const cls = String(entry.classCode ?? '').trim();
+  if (!validateClassCode(cls) || TEST_LEADERBOARD_CLASS_CODES.has(cls)) return true;
+  const nick = String(entry.nickname ?? '').trim();
+  if (!nick || !/[\p{L}\p{N}]/u.test(nick)) return true;
+  return TEST_NICKNAME_RE.test(nick);
+}
+
+/**
+ * 依主要指標分數計算同分並列名次（標準競爭排名：1, 1, 1, 4）。
+ */
+export function assignCompetitionRanks(items = [], scoreFn = item => item?.weeklyPoints || 0) {
+  let prevScore = null;
+  let prevRank = 1;
+  return items.map((item, idx) => {
+    const score = Number(scoreFn(item)) || 0;
+    const rank = idx === 0 ? 1 : score === prevScore ? prevRank : idx + 1;
+    prevScore = score;
+    prevRank = rank;
+    return { ...item, rank };
+  });
+}
+
 /**
  * 計算班級榮譽共創榜：
  * 班級分 = round(班級平均週分) + min(30, 活躍人數) * 15 + 班級不重複 3D 地標數 * 20
@@ -254,7 +284,15 @@ export function clampDailyBoardPoints(
 export function computeClassHonorBoard(entries = [], myClassCode = null) {
   const byClass = new Map();
   for (const row of entries) {
-    if (!row?.classCode) continue;
+    if (isTestLeaderboardEntry(row)) continue;
+    const weeklyPts = Math.max(0, Number(row.weeklyPoints) || 0);
+    const helperPts = Math.max(0, Number(row.helperPoints) || 0);
+    const solvedCnt = Math.max(0, Number(row.uniqueCorrectCount) || 0);
+    const lmCount = Array.isArray(row.unlockedLandmarks)
+      ? row.unlockedLandmarks.length
+      : Math.max(0, Number(row.landmarkCount) || 0);
+    if (weeklyPts <= 0 && helperPts <= 0 && solvedCnt <= 0 && lmCount <= 0) continue;
+
     let bucket = byClass.get(row.classCode);
     if (!bucket) {
       bucket = {
@@ -267,14 +305,14 @@ export function computeClassHonorBoard(entries = [], myClassCode = null) {
       byClass.set(row.classCode, bucket);
     }
     bucket.activeCount += 1;
-    bucket.totalWeeklyPts += Math.max(0, Number(row.weeklyPoints) || 0);
-    bucket.totalHelperPts += Math.max(0, Number(row.helperPoints) || 0);
+    bucket.totalWeeklyPts += weeklyPts;
+    bucket.totalHelperPts += helperPts;
     if (Array.isArray(row.unlockedLandmarks)) {
       for (const lm of row.unlockedLandmarks) bucket.landmarks.add(lm);
     }
   }
 
-  return Array.from(byClass.values())
+  const sorted = Array.from(byClass.values())
     .map(b => {
       const avgPoints = Math.round(b.totalWeeklyPts / Math.max(1, b.activeCount));
       const uniqueLandmarks = b.landmarks.size;
@@ -289,19 +327,21 @@ export function computeClassHonorBoard(entries = [], myClassCode = null) {
         isMyClass: Boolean(myClassCode && b.classCode === myClassCode),
       };
     })
-    .sort((a, b) => b.honorScore - a.honorScore || b.activeCount - a.activeCount || a.classCode.localeCompare(b.classCode))
-    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+    .filter(b => b.avgPoints > 0 || b.uniqueLandmarks > 0)
+    .sort((a, b) => b.honorScore - a.honorScore || b.activeCount - a.activeCount || a.classCode.localeCompare(b.classCode));
+  return assignCompetitionRanks(sorted, b => b.honorScore);
 }
 
 /**
- * 計算每週小聯盟排名（每組最多 20 人）。
+ * 計算每週小聯盟排名（每組最多 20 人；僅列有得分紀錄之玩家且同分並列）。
  */
 export function computeWeeklyLeague(entries = [], myUserId = null) {
-  const myEntry = myUserId ? entries.find(e => e.userId === myUserId) : null;
+  const valid = entries.filter(e => !isTestLeaderboardEntry(e) && (Number(e.weeklyPoints) || 0) > 0);
+  const myEntry = myUserId ? valid.find(e => e.userId === myUserId) : null;
   const targetGroup = myEntry?.leagueGroup || 1;
-  const groupRows = entries.filter(e => (e.leagueGroup || 1) === targetGroup);
-  const pool = groupRows.length ? groupRows : entries;
-  return [...pool]
+  const groupRows = valid.filter(e => (e.leagueGroup || 1) === targetGroup);
+  const pool = groupRows.length ? groupRows : valid;
+  const sorted = [...pool]
     .sort(
       (a, b) =>
         (b.weeklyPoints || 0) - (a.weeklyPoints || 0)
@@ -309,18 +349,19 @@ export function computeWeeklyLeague(entries = [], myUserId = null) {
         || String(a.nickname || '').localeCompare(String(b.nickname || ''))
     )
     .slice(0, LEAGUE_GROUP_SIZE)
-    .map((item, idx) => ({
+    .map(item => ({
       ...item,
-      rank: idx + 1,
       isMe: Boolean(myUserId && item.userId === myUserId),
     }));
+  return assignCompetitionRanks(sorted, item => item.weeklyPoints || 0);
 }
 
 /**
- * 計算校園神隊友榜（大聲公加油 ＋ 地標祝福次數）。
+ * 計算校園神隊友榜（大聲公加油 ＋ 地標祝福次數；僅列 > 0 分且同分並列）。
  */
 export function computeHelperBoard(entries = [], myUserId = null) {
-  return [...entries]
+  const valid = entries.filter(e => !isTestLeaderboardEntry(e) && (Number(e.helperPoints) || 0) > 0);
+  const sorted = [...valid]
     .sort(
       (a, b) =>
         (b.helperPoints || 0) - (a.helperPoints || 0)
@@ -328,19 +369,20 @@ export function computeHelperBoard(entries = [], myUserId = null) {
         || String(a.nickname || '').localeCompare(String(b.nickname || ''))
     )
     .slice(0, 20)
-    .map((item, idx) => ({
+    .map(item => ({
       ...item,
-      rank: idx + 1,
       isMe: Boolean(myUserId && item.userId === myUserId),
     }));
+  return assignCompetitionRanks(sorted, item => item.helperPoints || 0);
 }
 
 /**
- * 計算 232 題百景探索榜（不重複新題答對數 ＋ 5 座大溪金品獎地標）。
+ * 計算百景探索榜（不重複新題答對數 ＋ 5 座大溪金品獎地標；僅列有進度者且同分並列）。
  */
 export function computeExplorerBoard(entries = [], totalQuestions = 208, myUserId = null) {
   const denom = Math.max(1, totalQuestions);
-  return [...entries]
+  const sorted = entries
+    .filter(item => !isTestLeaderboardEntry(item))
     .map(item => {
       const solved = Math.max(0, Number(item.uniqueCorrectCount) || 0);
       const landmarks = Array.isArray(item.unlockedLandmarks)
@@ -354,12 +396,13 @@ export function computeExplorerBoard(entries = [], totalQuestions = 208, myUserI
         isMe: Boolean(myUserId && item.userId === myUserId),
       };
     })
+    .filter(item => item.uniqueCorrectCount > 0 || item.landmarkCount > 0)
     .sort(
       (a, b) =>
         b.uniqueCorrectCount - a.uniqueCorrectCount
         || b.landmarkCount - a.landmarkCount
         || (b.weeklyPoints || 0) - (a.weeklyPoints || 0)
     )
-    .slice(0, 20)
-    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+    .slice(0, 20);
+  return assignCompetitionRanks(sorted, item => item.uniqueCorrectCount);
 }

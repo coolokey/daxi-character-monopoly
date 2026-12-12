@@ -585,3 +585,95 @@ test('grantBattlePeerCoins and recordBattleQuestion normalize and route through 
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('joinBattleRoom reports alreadyJoined cleanly and rejects when member list omits joining user', async () => {
+  let includeJoiner = true;
+  let memberPreview = false;
+  const mockSb = {
+    rpc: async (fn, params) => {
+      if (fn === 'preview_battle_room') {
+        return {
+          data: {
+            room_code: params.p_room_code,
+            mode: 'realtime',
+            status: 'lobby',
+            max_players: 12,
+            player_count: 1,
+            duration_minutes: 10,
+            max_turns: 15,
+            is_member: memberPreview,
+          },
+          error: null,
+        };
+      }
+      if (fn === 'join_battle_room') {
+        return { data: { ok: true, already_joined: memberPreview, seat_index: memberPreview ? 0 : 1 }, error: null };
+      }
+      return { data: null, error: null };
+    },
+    from: table => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => {
+          if (table === 'battle_players') {
+            const rows = [
+              { room_code: 'SYNC2', user_id: 'u-host', class_code: '801', nickname: '房主', hero_id: 'basketball-ace', seat_index: 0, spawn_id: 'admin', position: 0, coins: 600, stars: 0, laps: 0, helper_count: 0, unlocked_landmarks: [], is_host: true },
+            ];
+            if (includeJoiner && !memberPreview) {
+              rows.push({ room_code: 'SYNC2', user_id: 'u-joiner', class_code: '802', nickname: '加入者', hero_id: 'code-maker', seat_index: 1, spawn_id: 'art', position: 50, coins: 600, stars: 0, laps: 0, helper_count: 0, unlocked_landmarks: [], is_host: false });
+            }
+            return Promise.resolve({ data: rows, error: null });
+          }
+          return Promise.resolve({ data: [], error: null });
+        },
+        maybeSingle: () => Promise.resolve({
+          data: {
+            room_code: 'SYNC2',
+            host_user_id: 'u-host',
+            mode: 'realtime',
+            status: 'lobby',
+            max_players: 12,
+            max_turns: 15,
+            duration_minutes: 10,
+            current_turn_index: 0,
+            turn_number: 1,
+            properties: {},
+            booths: {},
+            recent_questions: [],
+            minigame_ids: ['duel', 'tug', 'tank'],
+          },
+          error: null,
+        }),
+      };
+      return chain;
+    },
+  };
+
+  let activeUser = { userId: 'u-joiner', classCode: '802', nickname: '加入者', heroId: 'code-maker' };
+  configureBattleClientDeps({
+    getSupabaseClient: () => mockSb,
+    getOnlineMode: () => 'supabase',
+    getProfile: () => activeUser,
+  });
+
+  try {
+    const okState = await joinBattleRoom('sync2', { heroId: 'code-maker' });
+    assert.equal(okState.alreadyJoined, false);
+    assert.equal(okState.joinedSeat, 1);
+    assert.equal(okState.players.length, 2);
+
+    memberPreview = true;
+    activeUser = { userId: 'u-host', classCode: '801', nickname: '房主', heroId: 'basketball-ace' };
+    const reJoined = await joinBattleRoom('sync2', { heroId: 'basketball-ace' });
+    assert.equal(reJoined.alreadyJoined, true);
+    assert.equal(reJoined.joinedSeat, 0);
+
+    memberPreview = false;
+    includeJoiner = false;
+    activeUser = { userId: 'u-joiner', classCode: '802', nickname: '加入者', heroId: 'code-maker' };
+    await assert.rejects(() => joinBattleRoom('sync2'), /成員名單未包含你的帳號/);
+  } finally {
+    configureBattleClientDeps(null);
+  }
+});

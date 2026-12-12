@@ -30,6 +30,7 @@ import {
   signInWithClassPin,
   getProfile,
   getTodayBlitz,
+  getGuestBlitzSummary,
   recordBoardActivity,
   submitDailyBlitz,
 } from '../src/online-client.js';
@@ -232,6 +233,79 @@ test('recordBoardActivity advances streakDays without claiming Daily Blitz or do
 
     const afterBlitz = await getTodayBlitz();
     assert.equal(afterBlitz.canPlay, false);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
+});
+
+test('guest Daily Blitz persists 3/3 completion in localStorage, blocks same-day replay, and advances streak on next day', async () => {
+  const prevStorage = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: key => (mem.has(key) ? mem.get(key) : null),
+    setItem: (key, val) => mem.set(key, String(val)),
+    removeItem: key => mem.delete(key),
+  };
+
+  try {
+    await initOnline();
+    assert.equal(getProfile(), null);
+
+    const todayKey = getTaipeiDateKey();
+    const yesterdayKey = getTaipeiDateKey(new Date(Date.now() - 86400_000));
+
+    // Seed a completed yesterday guest blitz run in localStorage to verify next-day reset + consecutive streak.
+    mem.set('daxi-online-v1', JSON.stringify({
+      activeUserId: null,
+      accounts: {},
+      weeklyRows: {},
+      blitzRuns: {},
+      guestBlitz: {
+        lastBlitzDate: yesterdayKey,
+        streakDays: 1,
+        freezeUsedWeek: null,
+        runs: {
+          [yesterdayKey]: { blitzDate: yesterdayKey, pointsAwarded: 120, streakDays: 1 },
+        },
+      },
+    }));
+
+    const summaryBefore = getGuestBlitzSummary();
+    assert.equal(summaryBefore.doneToday, false);
+    assert.equal(summaryBefore.streakDays, 1);
+
+    const nextDayBlitz = await getTodayBlitz();
+    assert.equal(nextDayBlitz.canPlay, true);
+    assert.equal(nextDayBlitz.completedRun, null);
+
+    const submitRes = await submitDailyBlitz({
+      questionIds: nextDayBlitz.questions.map(q => q.id),
+      firstTryCount: 3,
+      firstTryResults: [true, true, true],
+      totalElapsedMs: 15000,
+    });
+    assert.equal(submitRes.guest, true);
+    assert.equal(submitRes.dateKey, todayKey);
+    assert.equal(submitRes.streakDays, 2);
+
+    const summaryAfter = getGuestBlitzSummary();
+    assert.equal(summaryAfter.doneToday, true);
+    assert.equal(summaryAfter.streakDays, 2);
+
+    const sameDayReload = await getTodayBlitz();
+    assert.equal(sameDayReload.canPlay, false);
+    assert.equal(sameDayReload.dateKey, todayKey);
+    assert.ok(sameDayReload.completedRun);
+    assert.equal(sameDayReload.guestStreakDays, 2);
+
+    await assert.rejects(
+      () => submitDailyBlitz({
+        questionIds: nextDayBlitz.questions.map(q => q.id),
+        firstTryCount: 3,
+        totalElapsedMs: 12000,
+      }),
+      /已經完成每日 3 題快閃/
+    );
   } finally {
     globalThis.localStorage = prevStorage;
   }

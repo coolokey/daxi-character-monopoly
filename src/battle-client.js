@@ -429,7 +429,15 @@ export async function joinBattleRoom(roomCode, { heroId = null } = {}) {
           maxPlayers: rpcData?.max_players,
         }));
       }
-      return getBattleRoomState(code);
+      const joinedState = await getBattleRoomState(code);
+      if (!joinedState || !joinedState.players.some(p => p.userId === profile.userId)) {
+        throw new Error('加入房間未成功（成員名單未包含你的帳號），請重新登入後再加入一次。');
+      }
+      return {
+        ...joinedState,
+        alreadyJoined: Boolean(rpcData?.already_joined),
+        joinedSeat: Number.isInteger(rpcData?.seat_index) ? rpcData.seat_index : null,
+      };
     }
     if (!isMissingRpcError(rpcErr)) throw rpcErr;
   }
@@ -442,9 +450,10 @@ export async function joinBattleRoom(roomCode, { heroId = null } = {}) {
   if (existing) {
     if (heroId && sanitizeHeroId(heroId) !== existing.heroId && room.status === 'lobby') {
       await updateLobbyHero(code, heroId);
-      return getBattleRoomState(code);
+      const refreshed = await getBattleRoomState(code);
+      return { ...refreshed, alreadyJoined: true, joinedSeat: existing.seatIndex };
     }
-    return state;
+    return { ...state, alreadyJoined: true, joinedSeat: existing.seatIndex };
   }
 
   if (room.status === 'finished') {

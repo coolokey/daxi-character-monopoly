@@ -62,6 +62,8 @@ const supabase = SUPABASE_URL && SUPABASE_KEY
 
 let currentProfile = null;
 let activityQueue = Promise.resolve();
+let cloudSaveQueue = Promise.resolve();
+let authListenerBound = false;
 let googleAuthEnabled = !supabase;
 
 async function refreshAuthCapabilities() {
@@ -95,6 +97,15 @@ function sanitizeHeroId(heroId) {
   return VALID_HERO_IDS.has(heroId) ? heroId : HEROES[0].id;
 }
 
+function defaultGuestBlitz() {
+  return {
+    lastBlitzDate: null,
+    streakDays: 0,
+    freezeUsedWeek: null,
+    runs: {},
+  };
+}
+
 function defaultLocalStore() {
   return {
     activeUserId: null,
@@ -102,6 +113,7 @@ function defaultLocalStore() {
     weeklyStats: {},
     blitzRuns: {},
     solvedQuestions: {},
+    guestBlitz: defaultGuestBlitz(),
   };
 }
 
@@ -110,12 +122,19 @@ function readLocalStore() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultLocalStore();
     const parsed = JSON.parse(raw);
+    const gb = parsed.guestBlitz && typeof parsed.guestBlitz === 'object' ? parsed.guestBlitz : {};
     return {
       activeUserId: parsed.activeUserId || null,
       accounts: parsed.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {},
       weeklyStats: parsed.weeklyStats && typeof parsed.weeklyStats === 'object' ? parsed.weeklyStats : {},
       blitzRuns: parsed.blitzRuns && typeof parsed.blitzRuns === 'object' ? parsed.blitzRuns : {},
       solvedQuestions: parsed.solvedQuestions && typeof parsed.solvedQuestions === 'object' ? parsed.solvedQuestions : {},
+      guestBlitz: {
+        lastBlitzDate: typeof gb.lastBlitzDate === 'string' ? gb.lastBlitzDate : null,
+        streakDays: Number(gb.streakDays) || 0,
+        freezeUsedWeek: typeof gb.freezeUsedWeek === 'string' ? gb.freezeUsedWeek : null,
+        runs: gb.runs && typeof gb.runs === 'object' ? gb.runs : {},
+      },
     };
   } catch {
     return defaultLocalStore();
@@ -286,6 +305,20 @@ export async function initOnline() {
       authError = authError || e?.message || '雲端登入驗證失敗';
       currentProfile = null;
     }
+    if (!authListenerBound && typeof supabase.auth?.onAuthStateChange === 'function') {
+      authListenerBound = true;
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || !session?.user) {
+          currentProfile = null;
+          return;
+        }
+        if (currentProfile?.userId !== session.user.id) {
+          void ensureSupabaseProfile(session.user, { authMode: session.user.app_metadata?.provider === 'google' ? 'google' : 'class-pin' })
+            .then(prof => { currentProfile = prof; })
+            .catch(() => null);
+        }
+      });
+    }
     return { mode: 'supabase', profile: getProfile(), authError };
   }
 
@@ -443,6 +476,19 @@ export async function signOut() {
   currentProfile = null;
 }
 
+export function getGuestBlitzSummary(now = new Date()) {
+  const dateKey = getTaipeiDateKey(now);
+  const store = readLocalStore();
+  const g = store.guestBlitz || defaultGuestBlitz();
+  const run = g.runs?.[dateKey] || null;
+  return {
+    dateKey,
+    doneToday: Boolean(run || g.lastBlitzDate === dateKey),
+    run,
+    streakDays: Number(g.streakDays) || 0,
+  };
+}
+
 /**
  * 取得今日 3 題快閃賽題目與當日打卡狀態。
  */
@@ -452,6 +498,7 @@ export async function getTodayBlitz() {
   const weekKey = getTaipeiWeekKey(now);
   const questions = pickDailyBlitzQuestions(dateKey, QUESTION_BANK);
   let completedRun = null;
+  let guestStreakDays = 0;
 
   if (currentProfile) {
     if (supabase) {
@@ -466,6 +513,10 @@ export async function getTodayBlitz() {
       const store = readLocalStore();
       completedRun = store.blitzRuns[`${dateKey}:${currentProfile.userId}`] || null;
     }
+  } else {
+    const guestSummary = getGuestBlitzSummary(now);
+    completedRun = guestSummary.run || (guestSummary.doneToday ? { blitzDate: dateKey, pointsAwarded: 120, streakDays: guestSummary.streakDays } : null);
+    guestStreakDays = guestSummary.streakDays;
   }
 
   return {
@@ -474,6 +525,7 @@ export async function getTodayBlitz() {
     questions,
     completedRun,
     canPlay: !completedRun,
+    guestStreakDays,
   };
 }
 
@@ -487,6 +539,40 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
   const scored = evaluateBlitzRun({ firstTryCount, totalElapsedMs });
 
   if (!currentProfile) {
+    const store = readLocalStore();
+    const g = store.guestBlitz || defaultGuestBlitz();
+    if (g.runs?.[dateKey] || g.lastBlitzDate === dateKey) {
+      throw new Error('今天已經完成每日 3 題快閃挑戰囉！明天再來試試看！');
+    }
+    const streakNext = advanceStreak(
+      {
+        streakDays: g.streakDays || 0,
+        lastBlitzDate: g.lastBlitzDate || null,
+        freezeUsedWeek: g.freezeUsedWeek || null,
+      },
+      dateKey,
+      weekKey
+    );
+    store.guestBlitz = {
+      lastBlitzDate: dateKey,
+      streakDays: streakNext.streakDays,
+      freezeUsedWeek: streakNext.freezeUsedWeek,
+      runs: {
+        ...(g.runs || {}),
+        [dateKey]: {
+          blitzDate: dateKey,
+          blitz_date: dateKey,
+          questionIds,
+          firstTryCorrect: scored.firstTryCount,
+          first_try_correct: scored.firstTryCount,
+          elapsedMs: scored.totalElapsedMs,
+          coinsAwarded: scored.coins,
+          pointsAwarded: scored.points,
+          streakDays: streakNext.streakDays,
+        },
+      },
+    };
+    writeLocalStore(store);
     return {
       guest: true,
       dateKey,
@@ -494,8 +580,8 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
       coinsAwarded: scored.coins,
       pointsAwarded: scored.points,
       firstTryCount: scored.firstTryCount,
-      streakDays: 0,
-      usedFreeze: false,
+      streakDays: streakNext.streakDays,
+      usedFreeze: streakNext.usedFreeze,
     };
   }
 
@@ -804,17 +890,22 @@ export function recordBoardActivity(opts = {}) {
   return activityQueue;
 }
 
-export async function saveCloudGame(gameState) {
-  if (!supabase || !currentProfile || !gameState) return false;
-  try {
-    const { error } = await supabase.from('cloud_saves').upsert(
-      { user_id: currentProfile.userId, save_version: 4, payload: gameState, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' }
-    );
-    return !error;
-  } catch {
-    return false;
-  }
+export function saveCloudGame(gameState) {
+  if (!supabase || !currentProfile || !gameState) return Promise.resolve(false);
+  const snapshot = structuredClone(gameState);
+  const run = async () => {
+    try {
+      const { error } = await supabase.from('cloud_saves').upsert(
+        { user_id: currentProfile.userId, save_version: 4, payload: snapshot, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      );
+      return !error;
+    } catch {
+      return false;
+    }
+  };
+  cloudSaveQueue = cloudSaveQueue.then(run, run);
+  return cloudSaveQueue;
 }
 
 export async function loadCloudGame() {

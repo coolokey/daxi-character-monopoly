@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import LEGACY_ROUTE from '../src/legacy-route-v2.json' with {type:'json'};
-import {createGame,restore} from '../src/engine.js';
-import {ROUTE,TRACK_START,TRACK_END,ZONE_MAP,ROOMS} from '../src/data.js';
+import {createGame,roll,advance,chooseBranch,resolveEvent,answerRoom,endTurn,restore} from '../src/engine.js';
+import {ROUTE,TRACK_START,TRACK_END,ZONE_MAP,ROOMS,JUNCTION_MAP} from '../src/data.js';
 import {migrateV2} from '../src/save-migration.js';
 
 function legacy(){const g=createGame(2);g.version=2;delete g.diceCount;delete g.diceValues;return g;}
@@ -51,4 +51,53 @@ test('malformed old values cannot be hidden by resetting phase, queue or permit'
  const mutations=[g=>g.version=1,g=>g.version=3,g=>g.players[0].position=LEGACY_ROUTE.length,g=>g.players[0].position=-1,g=>g.players[0].name='<script>',g=>g.players[0].coins=-1,g=>g.dice=12,g=>g.remaining=7,g=>{g.phase='moving';g.remaining=0;},g=>{g.phase='event';g.queue=[{kind:'quest',zone:'constructor',id:'bad',eventIndex:0}];},g=>{g.phase='event';g.queue=[];},g=>{g.phase='room';g.players[0].position=0;},g=>g.properties.unknown={owner:0,level:0,style:null},g=>g.properties[ROOMS[0].id]={owner:8,level:0,style:null},g=>g.permit={roomId:ROOMS[0].id,player:0,turn:1},g=>{g.phase='finished';},g=>g.history=[{turn:'one',player:'玩家 1',text:'x'}],g=>g.decks.chance=[99],g=>g.diceCount=2];
  for(const mutate of mutations){const g=legacy();mutate(g);assert.equal(run(g),null,String(mutate));}
  for(const raw of ['{bad','null','[]','{}'])assert.equal(migrateV2(raw),null);
+});
+
+test('restore preserves diceCount, completed rooms/events, turn, and completed branch progress',()=>{
+ const g=createGame(2);
+ g.diceCount=2;
+ const j1Idx=ROUTE.findIndex(t=>t.junction==='junc-courtyard');
+ assert.ok(j1Idx>0);
+ g.players[0].position=j1Idx-1;
+ roll(g,[1,1]);
+ advance(g);
+ advance(g);
+ assert.equal(g.phase,'branch');
+ assert.equal(g.pendingJunction,'junc-courtyard');
+ chooseBranch(g,'front-gym');
+ let steps=0;
+ while(g.phase==='moving'&&steps<20){advance(g);steps++;}
+ // Resolve intermediate landing if needed, then walk front-gym to completion at j1Idx
+ const frontGymEndIdx=ROUTE.findIndex(t=>t.completesBranch?.junction==='junc-courtyard'&&t.completesBranch?.branch==='front-gym');
+ assert.ok(frontGymEndIdx>0);
+ if(g.phase==='event')resolveEvent(g);
+ else if(g.phase==='room')answerRoom(g,true);
+ if(g.phase==='end')endTurn(g);
+
+ g.current=0;
+ g.players[0].position=frontGymEndIdx;
+ roll(g,[1,2]);
+ advance(g);
+ assert.deepEqual(g.players[0].completedBranches['junc-courtyard'],['front-gym']);
+ assert.equal(g.players[0].position,j1Idx);
+ while(g.phase==='moving')advance(g);
+ // Next visit to j1Idx auto-selects remaining 'teaching' branch instead of re-prompting branch choice
+ assert.notEqual(g.phase,'branch');
+ assert.equal(g.players[0].activeBranch?.branchId,'teaching');
+
+ const completedTileId=`tile-${g.players[0].position}`;
+ if(g.phase==='event')resolveEvent(g);
+ else if(g.phase==='room')answerRoom(g,true);
+ const coinsBeforeSave=g.players[0].coins;
+ const turnBeforeSave=g.turn;
+
+ const restored=restore(JSON.stringify(g));
+ assert.ok(restored);
+ assert.equal(restored.diceCount,2);
+ assert.equal(restored.turn,turnBeforeSave);
+ assert.equal(restored.players[0].coins,coinsBeforeSave);
+ assert.deepEqual(restored.players[0].completedBranches['junc-courtyard'],['front-gym']);
+ assert.equal(restored.players[0].activeBranch?.branchId,'teaching');
+ assert.ok(restored.players[0].completed.includes(completedTileId)||restored.phase==='end');
+ assert.equal(JUNCTION_MAP['junc-courtyard'].branches.length,2);
 });

@@ -64,6 +64,7 @@ let currentProfile = null;
 let activityQueue = Promise.resolve();
 let cloudSaveQueue = Promise.resolve();
 let authListenerBound = false;
+let authSignInBusy = false;
 let googleAuthEnabled = !supabase;
 
 async function refreshAuthCapabilities() {
@@ -312,6 +313,7 @@ export async function initOnline() {
           currentProfile = null;
           return;
         }
+        if (authSignInBusy) return;
         if (currentProfile?.userId !== session.user.id) {
           void ensureSupabaseProfile(session.user, { authMode: session.user.app_metadata?.provider === 'google' ? 'google' : 'class-pin' })
             .then(prof => { currentProfile = prof; })
@@ -402,37 +404,42 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
   const cleanHero = sanitizeHeroId(heroId);
 
   if (supabase) {
-    const creds = buildClassPinCredentials(cls, seat, validPin);
-    let authUser = null;
-    const signInRes = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password });
-    if (!signInRes.error && signInRes.data?.user) {
-      authUser = signInRes.data.user;
-    } else {
-      const signUpRes = await supabase.auth.signUp({ email: creds.email, password: creds.password });
-      if (signUpRes.error) {
-        if (signUpRes.error.code === 'user_already_exists') {
-          throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
+    authSignInBusy = true;
+    try {
+      const creds = buildClassPinCredentials(cls, seat, validPin);
+      let authUser = null;
+      const signInRes = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password });
+      if (!signInRes.error && signInRes.data?.user) {
+        authUser = signInRes.data.user;
+      } else {
+        const signUpRes = await supabase.auth.signUp({ email: creds.email, password: creds.password });
+        if (signUpRes.error) {
+          if (signUpRes.error.code === 'user_already_exists') {
+            throw new Error('這個班級座號已註冊，但 PIN 碼不相符（或帳號尚待驗證）。');
+          }
+          if (signUpRes.error.code === 'over_email_send_rate_limit') {
+            throw new Error('Supabase 目前仍開啟寄信驗證且達每小時寄信上限，請管理員到 Dashboard → Auth → Providers → Email 關閉「Confirm email」即可免寄信 3 秒速登！');
+          }
+          throw new Error(`無法建立帳號（${signUpRes.error.code || signUpRes.error.message}）`);
         }
-        if (signUpRes.error.code === 'over_email_send_rate_limit') {
-          throw new Error('Supabase 目前仍開啟寄信驗證且達每小時寄信上限，請管理員到 Dashboard → Auth → Providers → Email 關閉「Confirm email」即可免寄信 3 秒速登！');
+        if (!signUpRes.data?.session) {
+          throw new Error('Supabase 專案預設仍開啟「Confirm email」，請管理員到 Dashboard → Authentication → Providers → Email 關閉「Confirm email」後，即可 3 秒免信箱速登！');
         }
-        throw new Error(`無法建立帳號（${signUpRes.error.code || signUpRes.error.message}）`);
+        authUser = signUpRes.data?.user;
       }
-      if (!signUpRes.data?.session) {
-        throw new Error('Supabase 專案預設仍開啟「Confirm email」，請管理員到 Dashboard → Authentication → Providers → Email 關閉「Confirm email」後，即可 3 秒免信箱速登！');
-      }
-      authUser = signUpRes.data?.user;
+      if (!authUser) throw new Error('無法建立帳號，請稍後再試。');
+      currentProfile = await ensureSupabaseProfile(authUser, {
+        classCode: cls,
+        seatNo: seat,
+        nickname: nick,
+        heroId: cleanHero,
+        explicitUpdate: true,
+        authMode: 'class-pin',
+      });
+      return getProfile();
+    } finally {
+      authSignInBusy = false;
     }
-    if (!authUser) throw new Error('無法建立帳號，請稍後再試。');
-    currentProfile = await ensureSupabaseProfile(authUser, {
-      classCode: cls,
-      seatNo: seat,
-      nickname: nick,
-      heroId: cleanHero,
-      explicitUpdate: true,
-      authMode: 'class-pin',
-    });
-    return getProfile();
   }
 
   const store = readLocalStore();

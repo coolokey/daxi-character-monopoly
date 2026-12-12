@@ -5,7 +5,14 @@ import { DUEL_MODES, modeForMatch, validMode, buildMiniArena, buildSharedStatusB
 import './modes.css';
 import { calculateTankShot, tankDistance } from './tank.js';
 import { createMiniStage2D } from './stage2d.js';
-import { buildDuelFeedback, buildMatchHighlights, computeTugProgress, DUEL_TOTAL_QUESTIONS } from './feedback.js';
+import {
+  buildDuelFeedback,
+  buildMatchHighlights,
+  buildResultSummaryCopy,
+  computeTugProgress,
+  DUEL_TOTAL_QUESTIONS,
+} from './feedback.js';
+import { DUEL_DIFFICULTIES } from './math.js';
 import { createDuelSoundManager } from './sound.js';
 import { recordMinigameCompletion, loadMinigameProgress, DAILY_MINIGAME_GOAL } from './progress.js';
 
@@ -45,6 +52,7 @@ function emptyStats() {
     maxLead: 0,
     directHits: 0,
     bestMiss: null,
+    wrongItems: [],
   };
 }
 
@@ -58,6 +66,7 @@ export function createDuelView({
   onReplay,
   onSwitchMode,
   onHoldChange,
+  onReady = null,
   sound = null,
   onToggleMute = null,
   profileId = 'guest',
@@ -83,6 +92,7 @@ export function createDuelView({
   let soundTimer = null;
   let shakeTimer = null;
   let resultEndTimer = null;
+  let cpuTickTimer = null;
   let aimAngle = 45;
   let aimPower = 48;
   let stage2d = null;
@@ -120,6 +130,8 @@ export function createDuelView({
     clearTimeout(shakeTimer);
     clearTimeout(resultEndTimer);
     resultEndTimer = null;
+    clearInterval(cpuTickTimer);
+    cpuTickTimer = null;
     lastStatus = null;
     stats = emptyStats();
     completionRecord = null;
@@ -213,7 +225,7 @@ export function createDuelView({
     }
   }
 
-  function recordStatsFromEvent(state, event, myUserId, localMode) {
+  function recordStatsFromEvent(state, event, myUserId, localMode, questionObj = null) {
     if (!state || !event) return;
     const challenger = state.challenger;
     const opponent = state.opponent;
@@ -245,15 +257,31 @@ export function createDuelView({
         stats.maxStreak = Math.max(stats.maxStreak, stats.curStreak);
       } else {
         stats.curStreak = 0;
+        const qIdx = Number(event.questionIndex ?? 0);
+        if (questionObj && !stats.wrongItems.some(w => w.questionIndex === qIdx)) {
+          const pickedVal = Number.isInteger(event.answerIndex) && questionObj.choices?.[event.answerIndex] !== undefined
+            ? String(questionObj.choices[event.answerIndex])
+            : null;
+          const correctVal = Number.isInteger(questionObj.answerIndex) && questionObj.choices?.[questionObj.answerIndex] !== undefined
+            ? String(questionObj.choices[questionObj.answerIndex])
+            : '';
+          stats.wrongItems.push({
+            questionIndex: qIdx,
+            prompt: String(questionObj.prompt || ''),
+            yourChoice: pickedVal,
+            correctAnswer: correctVal,
+            explain: questionObj.explain || '',
+          });
+        }
       }
     }
     const leadNow = (state.scores?.[mySeat] || 0) - (state.scores?.[1 - mySeat] || 0);
     stats.maxLead = Math.max(stats.maxLead, leadNow);
   }
 
-  function renderFeedbackBannerHtml(feedback) {
+  function renderFeedbackBannerHtml(feedback, { manualHold = false } = {}) {
     if (!feedback) return '';
-    return `<div class="duel-feedback-banner tone-${escapeHtml(feedback.tone)}" role="status" aria-live="assertive" style="--hold-ms:${feedback.holdMs || 1200}ms">
+    return `<div class="duel-feedback-banner tone-${escapeHtml(feedback.tone)}${manualHold ? ' is-manual-hold' : ''}" role="status" aria-live="assertive" style="--hold-ms:${feedback.holdMs || 1200}ms">
       <div class="feedback-badge" aria-hidden="true">${escapeHtml(feedback.icon)}</div>
       <div class="feedback-copy">
         <div class="feedback-head">
@@ -262,12 +290,13 @@ export function createDuelView({
           ${feedback.correctAnswer && feedback.icon === '✗' ? `<span class="feedback-ans-pill">正確答案：<b>${escapeHtml(feedback.correctAnswer)}</b></span>` : ''}
         </div>
         <p class="feedback-encourage">${escapeHtml(feedback.encourage)}</p>
+        ${feedback.explain && feedback.icon === '✗' ? `<p class="feedback-explain">💡 解析：${escapeHtml(feedback.explain)}</p>` : ''}
         <div class="feedback-delta-row">
           <span class="feedback-delta">${escapeHtml(feedback.statusDelta)}</span>
-          <button type="button" id="duel-feedback-skip" class="feedback-skip-btn">點擊繼續 ⏭</button>
+          <button type="button" id="duel-feedback-skip" class="feedback-skip-btn${manualHold ? ' is-manual-continue' : ''}">${manualHold ? '我看懂了，繼續 ⏭' : '點擊繼續 ⏭'}</button>
         </div>
       </div>
-      <i class="feedback-timer-bar" aria-hidden="true"></i>
+      ${manualHold ? '' : '<i class="feedback-timer-bar" aria-hidden="true"></i>'}
     </div>`;
   }
 
@@ -277,30 +306,8 @@ export function createDuelView({
     const scores = state.scores || [0, 0];
     const myUserId = mySeat === 0 ? challenger?.id : mySeat === 1 ? opponent?.id : challenger?.id;
     const iWon = Boolean(state.winner && state.winner === myUserId);
-    const isDraw = !state.winner && state.status === 'ended';
 
-    let headline = '';
-    let subline = '';
-    if (state.status === 'cancelled') {
-      headline = '對決先結束了';
-      subline = '隨時可以再回來挑戰一場！';
-    } else if (localMode) {
-      headline = state.winner
-        ? `🏆 ${escapeHtml(state.winner === challenger?.id ? challenger?.name : opponent?.name)} 獲勝！`
-        : '🤝 精彩平手！勢均力敵！';
-      subline = state.kind === 'formal' && state.winner ? '🪙 勝者贏得 30 枚金幣，敗者不扣金幣！' : '同場切磋最棒了，一起再挑戰一局吧！';
-    } else if (iWon) {
-      headline = '🏆 太棒了！贏得本場勝利！';
-      subline = state.kind === 'formal' ? '🪙 本場獲得 30 枚金幣獎勵，繼續保持專注！' : '答題節奏很穩喔，表現太精彩了！';
-    } else if (isDraw) {
-      headline = '🤝 勢均力敵・精彩平手！';
-      subline = '雙方實力不相上下，再來一局分高下吧！';
-    } else {
-      headline = '🌟 表現很棒，差一點就贏囉！';
-      subline = state.kind === 'formal'
-        ? '這場不扣金幣，每一次作答都讓你越來越熟悉！'
-        : '每一次思考都在累積實力，穩穩再來一局！';
-    }
+    const { headline, subline } = buildResultSummaryCopy({ state, mode, mySeat, localMode, stats });
 
     if (!resultRecorded && state.status === 'ended') {
       resultRecorded = true;
@@ -346,6 +353,14 @@ export function createDuelView({
       <div class="result-highlights">
         ${highlights.map(h => `<div class="result-highlight-chip"><span>${h.icon} ${escapeHtml(h.label)}</span><strong>${escapeHtml(h.value)}</strong></div>`).join('')}
       </div>
+      ${stats.wrongItems.length > 0 ? `<details class="result-review-card">
+        <summary>📖 錯題回顧（${stats.wrongItems.length} 題）<span>點開複習算式</span></summary>
+        <ul class="result-review-list">${stats.wrongItems.map(item => `<li>
+          <div class="review-q-top"><b>第 ${item.questionIndex + 1} 題</b><span>${escapeHtml(item.prompt)}</span></div>
+          <div class="review-ans-row">${item.yourChoice !== null ? `<span class="review-yours">你選 ${escapeHtml(item.yourChoice)}</span>` : ''}<span class="review-correct">正解 ${escapeHtml(item.correctAnswer)}</span></div>
+          ${item.explain ? `<p class="review-explain">💡 ${escapeHtml(item.explain)}</p>` : ''}
+        </li>`).join('')}</ul>
+      </details>` : ''}
       <div class="result-progress-card">
         <div class="result-progress-top">
           <strong>🌱 今日小行動進度 ${prog.todayPlays}／${goalTarget} 場</strong>
@@ -368,8 +383,10 @@ export function createDuelView({
     </div>`;
   }
 
-  function renderCurrent(state, myUserId, { localMode = false, gameMode = null } = {}, hold = null) {
+  function renderCurrent(state, myUserId, { localMode = false, gameMode = null, readyPending = false, cpuDeadlineAt = 0, cpuDurationMs = 4500, difficulty = 'basic' } = {}, hold = null) {
     if (!state) return;
+    clearInterval(cpuTickTimer);
+    cpuTickTimer = null;
     const mode = validMode(gameMode || state.gameMode || modeForMatch(state.id));
     root.dataset.gameMode = mode;
     root.dataset.ended = String(!hold && (state.status === 'ended' || state.status === 'cancelled'));
@@ -380,6 +397,9 @@ export function createDuelView({
     const mySeat = myUserId === challenger?.id ? 0 : myUserId === opponent?.id ? 1 : -1;
     const active = state.status === 'playing';
     const effect = hold?.effect || null;
+    const diffSpec = DUEL_DIFFICULTIES[difficulty] || DUEL_DIFFICULTIES.basic;
+    const showReady = Boolean(readyPending && active && !hold);
+    const manualHold = Boolean(hold?.manualHold);
     const sceneUrl = new URL(`${base}duel/dd2p/scenes/daxi-gate.webp`, document.baseURI).href;
     const targetDist = tankDistance((hold ? hold.feedback?.questionIndex : state.questionIndex) || 0);
 
@@ -430,20 +450,39 @@ export function createDuelView({
 
     const showFeedbackOnly = Boolean(hold && isShotHold);
     const showQuestionBlock = Boolean(
-      (hold && !isShotHold && displayQuestion)
-      || (!hold && active && displayQuestion && !state.pendingShot)
+      !showReady && (
+        (hold && !isShotHold && displayQuestion)
+        || (!hold && active && displayQuestion && !state.pendingShot)
+      )
     );
+    const cpuRemainingMs = cpuDeadlineAt > Date.now() ? cpuDeadlineAt - Date.now() : 0;
+    const showCpuBar = Boolean(!showReady && !hold && active && opponent?.id === 'cpu' && cpuRemainingMs > 0);
+    const cpuInitSec = (cpuRemainingMs / 1000).toFixed(1);
+    const cpuInitPct = Math.min(100, Math.max(0, Math.round((cpuRemainingMs / Math.max(500, cpuDurationMs)) * 100)));
+    const cpuBarHtml = showCpuBar
+      ? `<div class="cpu-timer-row" aria-live="off"><span>🤖 電腦出手倒數 <b class="cpu-sec">${cpuInitSec}s</b></span><span class="cpu-bar"><i style="width:${cpuInitPct}%"></i></span></div>`
+      : '';
+
+    const readyHtml = showReady
+      ? `<div class="duel-ready-card">
+          <span class="q-index-badge">${escapeHtml(diffSpec.label)} · 5 題小對決</span>
+          <h2>準備好挑戰「${escapeHtml(DUEL_MODES[mode].title)}」了嗎？</h2>
+          <p>${escapeHtml(DUEL_MODES[mode].note)}；按下開始後，電腦才會開始思考計時喔！</p>
+          <button type="button" id="duel-ready-start" class="duel-primary">🚀 準備好了，開始！</button>
+        </div>`
+      : '';
 
     const promptHtml = showFeedbackOnly
-      ? `<div class="duel-question is-holding-feedback">${renderFeedbackBannerHtml(feedback)}</div>`
+      ? `<div class="duel-question is-holding-feedback">${renderFeedbackBannerHtml(feedback, { manualHold })}</div>`
       : showQuestionBlock
         ? `<div class="duel-question${hold ? ' is-holding-feedback' : ''}">
-            ${hold ? renderFeedbackBannerHtml(feedback) : ''}
+            ${hold ? renderFeedbackBannerHtml(feedback, { manualHold }) : ''}
             <div class="question-prompt-row">
               <span class="q-index-badge">第 ${Math.min(DUEL_TOTAL_QUESTIONS, displayQIndex + 1)}／5 題</span>
               <h2>${escapeHtml(displayQuestion.prompt)}</h2>
             </div>
             ${localMode ? `<div class="duel-local-choices">${choicesFor(0, challenger)}${choicesFor(1, opponent)}</div>` : choicesFor(mySeat, mySeat === 0 ? challenger : opponent)}
+            ${cpuBarHtml}
             ${hold ? '' : `<p class="duel-turn-hint">${localMode ? '兩位玩家各按自己的答案；看清楚算式穩穩選！' : eligible ? (mode === 'tug' ? '選出答案，對了就用力往自己方向拉近一步！' : mode === 'tank' ? '答對即可裝填砲彈，準備調角度瞄準！' : '選出正確答案，答對就發動專屬招式！') : '等待夥伴作答或準備下一題……'}</p>`}
           </div>`
         : '';
@@ -499,7 +538,7 @@ export function createDuelView({
     root.innerHTML = `<div class="duel-stage">
       <header>
         <div>
-          <small>大溪校門趣味挑戰 · 5 題小行動</small>
+          <small>大溪校門趣味挑戰 · 5 題小行動${difficulty === 'junior' ? ' · 國中進階' : ''}</small>
           <h1>${DUEL_MODES[mode].icon} ${DUEL_MODES[mode].title}</h1>
           <p>${state.kind === 'formal' ? '同房對決 · 勝者獲得 30 枚金幣' : '趣味練習 · 完成就有徽章與今日累積紀錄'}</p>
         </div>
@@ -510,7 +549,7 @@ export function createDuelView({
       </header>
       ${arena}
       <p class="duel-mode-note">${DUEL_MODES[mode].note}</p>
-      ${waitingHtml}${aimingHtml}${promptHtml}${resultHtml}
+      ${waitingHtml}${readyHtml}${aimingHtml}${promptHtml}${resultHtml}
     </div>`;
 
     if (prevScroll > 0) {
@@ -545,6 +584,31 @@ export function createDuelView({
         });
         if ((effect.damage ?? 0) > 0) triggerArenaShake();
       }
+    }
+
+    root.querySelector('#duel-ready-start')?.addEventListener('click', () => {
+      soundMgr.unlock();
+      soundMgr.play('click', { gesture: true });
+      onReady?.();
+    });
+
+    if (showCpuBar) {
+      const secEl = root.querySelector('.cpu-sec');
+      const fillEl = root.querySelector('.cpu-bar i');
+      cpuTickTimer = setInterval(() => {
+        if (!root.isConnected || !secEl || !fillEl) {
+          clearInterval(cpuTickTimer);
+          cpuTickTimer = null;
+          return;
+        }
+        const rem = Math.max(0, cpuDeadlineAt - Date.now());
+        secEl.textContent = `${(rem / 1000).toFixed(1)}s`;
+        fillEl.style.width = `${Math.min(100, Math.max(0, (rem / Math.max(500, cpuDurationMs)) * 100))}%`;
+        if (rem <= 0) {
+          clearInterval(cpuTickTimer);
+          cpuTickTimer = null;
+        }
+      }, 100);
     }
 
     root.querySelector('#duel-sound-toggle')?.addEventListener('click', () => {
@@ -651,8 +715,17 @@ export function createDuelView({
     }
   }
 
-  function update(state, myUserId, { localMode = false, gameMode = null } = {}) {
+  function update(state, myUserId, opts = {}) {
     if (!state) return;
+    const {
+      localMode = false,
+      gameMode = null,
+      readyPending = false,
+      cpuDeadlineAt = 0,
+      cpuDurationMs = 4500,
+      difficulty = 'basic',
+    } = opts;
+    const renderOpts = { localMode, gameMode, readyPending, cpuDeadlineAt, cpuDurationMs, difficulty };
     const mode = validMode(gameMode || state.gameMode || modeForMatch(state.id));
     const seq = Number(state.eventSeq) || 0;
     const incomingKey = state.id || `${mode}:${state.kind || 'local'}`;
@@ -663,13 +736,13 @@ export function createDuelView({
       matchKey = incomingKey;
     }
 
-    latest = [state, myUserId, { localMode, gameMode }];
+    latest = [state, myUserId, renderOpts];
 
     if (activeHold) {
       if (state.status === 'cancelled') {
         clearHoldAndContinue();
       } else {
-        pendingUpdate = [state, myUserId, { localMode, gameMode }];
+        pendingUpdate = [state, myUserId, renderOpts];
         return;
       }
     }
@@ -701,7 +774,8 @@ export function createDuelView({
       };
       if (lastClickedChoice && lastClickedChoice.questionIndex !== state.questionIndex) lastClickedChoice = null;
 
-      recordStatsFromEvent(state, eventEnriched, myUserId, localMode);
+      const questionAtEvent = prevCommittedState?.question || state.question;
+      recordStatsFromEvent(state, eventEnriched, myUserId, localMode, questionAtEvent);
       const streakNow = stats.curStreak || 1;
       const feedback = buildDuelFeedback({
         mode,
@@ -745,35 +819,54 @@ export function createDuelView({
       }
 
       if (feedback) {
+        const isSoloPractice = !localMode && state.opponent?.id === 'cpu';
+        const mySeatNow = myUserId === state.challenger?.id ? 0 : myUserId === state.opponent?.id ? 1 : 0;
+        const manualHold = Boolean(
+          isSoloPractice
+          && !feedback.correct
+          && feedback.kind !== 'shot'
+          && feedback.actorSeat === mySeatNow
+          && feedback.correctAnswer
+        );
         activeHold = {
           seq,
           feedback,
+          manualHold,
           effect: eventEnriched,
           frozenQuestion: prevCommittedState?.question || state.question,
           chosenIndex: eventEnriched.answerIndex,
           nextState: state,
         };
         onHoldChange?.(true);
-        renderCurrent(state, myUserId, { localMode, gameMode }, activeHold);
+        renderCurrent(state, myUserId, renderOpts, activeHold);
         clearTimeout(holdTimer);
-        holdTimer = setTimeout(clearHoldAndContinue, feedback.holdMs);
+        if (!manualHold) {
+          holdTimer = setTimeout(clearHoldAndContinue, feedback.holdMs);
+        }
         return;
       }
     }
 
     prevCommittedState = state;
-    renderCurrent(state, myUserId, { localMode, gameMode }, null);
+    renderCurrent(state, myUserId, renderOpts, null);
   }
 
   return {
     root,
     update,
+    setPracticeMeta: meta => {
+      if (latest && meta) {
+        latest = [latest[0], latest[1], { ...latest[2], ...meta }];
+      }
+    },
     dispose: () => {
       clearTimeout(holdTimer);
       clearTimeout(impactTimer);
       clearTimeout(soundTimer);
       clearTimeout(shakeTimer);
       clearTimeout(resultEndTimer);
+      clearInterval(cpuTickTimer);
+      cpuTickTimer = null;
       soundMgr.silenceAll();
       onHoldChange?.(false);
       stage2d?.dispose();

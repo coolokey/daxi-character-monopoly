@@ -95,6 +95,20 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   questionState:createQuestionState(),
  };
 }
+export const REALTIME_MIN_ROLL_MS=2600;
+export const BATTLE_SCORE_FORMULA_TEXT='行動星 ×40 ＋ 教室 ×50 ＋ 布置 ×20 ＋ 地標 ×35 ＋ 攤位 ×25 ＋ 攤位等級 ×20 ＋ 互助 ×20 ＋ 繞圈 ×45 ＋ 金幣／20';
+export function getRealtimeRollCooldownMs(nextRollAllowedAt,now=Date.now()){
+ return Math.max(0,Math.ceil((Number(nextRollAllowedAt)||0)-now));
+}
+export function nextRealtimeRollTimestamp(now=Date.now()){
+ return now+REALTIME_MIN_ROLL_MS;
+}
+export function getPlayerAssetCounts(g,playerIndex){
+ if(!g)return {rooms:0,booths:0};
+ const rooms=Object.values(g.properties||{}).filter(pr=>pr&&pr.owner===playerIndex).length;
+ const booths=Object.values(g.booths||{}).filter(b=>b&&b.owner===playerIndex).length;
+ return {rooms,booths};
+}
 export function computeBattleScores(g){
  if(!g||!Array.isArray(g.players))return [];
  const rows=g.players.map((p,idx)=>{
@@ -110,7 +124,7 @@ export function computeBattleScores(g){
   const laps=Number(p.laps)||0;
   const helperCount=Math.max(0,Number(p.helperCount)||0);
   const score=stars*40+ownedRooms*50+decorationLevels*20+landmarkCount*35+ownedBooths*25+boothLevels*20+helperCount*20+Math.floor(coins/20)+laps*45;
-  return {id:idx,userId:p.userId||null,name:p.name,classCode:p.classCode||null,heroId:p.heroId,spawnId:p.spawnId||'admin',stars,ownedRooms,ownedBooths,decorationLevels,landmarkCount,helperCount,coins,laps,score};
+  return {id:idx,userId:p.userId||null,name:p.name,classCode:p.classCode||null,heroId:p.heroId,spawnId:p.spawnId||'admin',stars,ownedRooms,ownedBooths,boothLevels,decorationLevels,landmarkCount,helperCount,coins,laps,score};
  });
  rows.sort((a,b)=>(b.score-a.score)||(b.stars-a.stars)||(b.ownedRooms-a.ownedRooms)||(b.coins-a.coins));
  return rows.map((r,idx)=>({...r,rank:idx+1}));

@@ -39,6 +39,102 @@ export function resolveQuestionAnswer(question) {
 }
 
 /**
+ * Generates a concise 1-line calculation breakdown so students learn immediately after a miss.
+ */
+export function buildMathExplanation(question) {
+  if (!question) return null;
+  if (question.explain) return String(question.explain);
+  const prompt = String(question.prompt || '');
+  const m = prompt.match(/^\s*(\d+)\s*([×＋+*xX])\s*(\d+)\s*[＝=]\s*[？?]\s*$/);
+  if (!m) {
+    const ans = resolveQuestionAnswer(question);
+    return ans !== null ? `正確答案是 ${ans}，核對正負號與計算順序。` : null;
+  }
+  const left = Number(m[1]);
+  const op = m[2];
+  const right = Number(m[3]);
+  if (op === '×' || op === '*' || op === 'x' || op === 'X') {
+    return `${left} × ${right} 代表 ${left} 個 ${right} 相加 ＝ ${left * right}`;
+  }
+  if (left >= 10 && right >= 10) {
+    const tL = Math.floor(left / 10) * 10;
+    const oL = left % 10;
+    const tR = Math.floor(right / 10) * 10;
+    const oR = right % 10;
+    return `十位 ${tL}＋${tR}＝${tL + tR}，個位 ${oL}＋${oR}＝${oL + oR} → ${left + right}`;
+  }
+  return `從 ${left} 往上加 ${right} ＝ ${left + right}`;
+}
+
+/**
+ * Builds performance-tailored end-of-match headline and subline copy.
+ */
+export function buildResultSummaryCopy({ state, mode, mySeat = 0, localMode = false, stats = {} } = {}) {
+  const challenger = state?.challenger;
+  const opponent = state?.opponent;
+  const myUserId = mySeat === 0 ? challenger?.id : mySeat === 1 ? opponent?.id : challenger?.id;
+  const iWon = Boolean(state?.winner && state.winner === myUserId);
+  const isDraw = !state?.winner && state?.status === 'ended';
+
+  if (state?.status === 'cancelled') {
+    return { headline: '對決先結束了', subline: '隨時可以再回來挑戰一場！' };
+  }
+  if (localMode) {
+    const winnerName = state?.winner === challenger?.id ? challenger?.name : opponent?.name;
+    return {
+      headline: state?.winner ? `🏆 ${winnerName} 獲勝！` : '🤝 精彩平手！勢均力敵！',
+      subline: state?.kind === 'formal' && state?.winner
+        ? '🪙 勝者贏得 30 枚金幣，敗者不扣金幣！'
+        : '同場切磋最棒了，一起再挑戰一局吧！',
+    };
+  }
+  if (iWon) {
+    return {
+      headline: '🏆 太棒了！贏得本場勝利！',
+      subline: state?.kind === 'formal'
+        ? '🪙 本場獲得 30 枚金幣獎勵，繼續保持專注！'
+        : '答題節奏很穩喔，表現太精彩了！',
+    };
+  }
+  if (isDraw) {
+    return {
+      headline: '🤝 勢均力敵・精彩平手！',
+      subline: '雙方實力不相上下，再來一局分高下吧！',
+    };
+  }
+
+  const seatIdx = mySeat === 1 ? 1 : 0;
+  const scores = state?.scores || [0, 0];
+  const health = state?.health || [50, 50];
+  const myScore = Math.max(0, Number(stats?.myCorrect ?? scores[seatIdx] ?? 0));
+  const oppScore = Math.max(0, Number(scores[1 - seatIdx] ?? 0));
+  const closeMargin = (oppScore - Number(scores[seatIdx] || 0)) <= 1
+    || (mode === 'duel' && (health[seatIdx] === 0 && (health[1 - seatIdx] || 50) <= 10));
+
+  if (closeMargin) {
+    return {
+      headline: '🌟 就差一點點，下局很有機會！',
+      subline: state?.kind === 'formal'
+        ? `這場答對 ${myScore} 題且不扣金幣，下回再衝一步就能反超！`
+        : `這場答對 ${myScore} 題，只差 1 步就能追平或拿下勝利！`,
+    };
+  }
+  if (myScore === 0) {
+    return {
+      headline: '🌱 完成挑戰！先記住題型與節奏',
+      subline: '看看底下的錯題解析，下一局先挑戰答對 1 題！',
+    };
+  }
+  const nextGoal = Math.min(DUEL_TOTAL_QUESTIONS, myScore + 1);
+  return {
+    headline: `💪 這次答對 ${myScore} 題，下次挑戰 ${nextGoal} 題！`,
+    subline: state?.kind === 'formal'
+      ? '這場不扣金幣，每一次作答都讓你越來越熟悉！'
+      : '每次練習都在累積實力，看懂解析後再來一局吧！',
+  };
+}
+
+/**
  * Computes tug-of-war ruler markers, lead counts, and encouraging progress copy.
  */
 export function computeTugProgress(scores = [0, 0], questionIndex = 0, mySeat = -1) {
@@ -114,6 +210,7 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
   const prevQuestion = prevState?.question || null;
   const revealed = resolveQuestionAnswer(prevQuestion);
   const canRevealAnswer = Boolean(revealed && (advanced || isCpuMatch));
+  const explain = canRevealAnswer ? buildMathExplanation(prevQuestion) : null;
 
   if (event.kind === 'shot') {
     const hpBefore = prevState?.health?.[targetSeat] ?? STARTING_METER;
@@ -258,6 +355,7 @@ export function buildDuelFeedback({ mode, prevState, nextState, event, myUserId,
     correctAnswer: canRevealAnswer ? revealed : null,
     title: isMine ? '✗ 這題還沒答對' : `✗ ${actorName} 這題還沒答對`,
     encourage: wrongEncourage,
+    explain,
     statusDelta,
   };
 }

@@ -205,3 +205,37 @@ test('tug nearWin, combo streak feedback, and tank camera layer behave as expect
   assert.ok(tankMissHtml.includes('is-following-from-left'));
   assert.ok(tankMissHtml.includes('差一點'));
 });
+
+test('setting sound volume to 0 produces true zero gain and prevents oscillator playback', () => {
+  const storage = memoryStorage();
+  const { MockAudioContext, instances } = createMockAudioContextHarness();
+
+  // Case 1: initialVolume === 0 starts completely silent even when unlocked & unmuted
+  const zeroInitMgr = createDuelSoundManager({
+    getAudioContextClass: () => MockAudioContext,
+    storage,
+    initialMuted: false,
+    initialVolume: 0,
+  });
+  assert.equal(zeroInitMgr.getVolume(), 0);
+  assert.equal(zeroInitMgr.play('click', { gesture: true }), false);
+  assert.equal(instances.length, 0);
+
+  // Case 2: lowering active manager volume to 0 silences master gain & rejects cues
+  const mgr = createDuelSoundManager({
+    getAudioContextClass: () => MockAudioContext,
+    storage,
+    initialMuted: false,
+    initialVolume: 0.4,
+  });
+  assert.equal(mgr.play('click', { gesture: true }), true);
+  assert.ok(mgr.getVolume() > 0);
+  assert.equal(mgr.setVolume(0), 0);
+  assert.equal(instances[0].gains[0].gain.value, 0);
+  assert.equal(mgr.play('correct', { streak: 2 }), false);
+
+  // Case 3: raising volume above 0 restores audio cleanly without mute
+  assert.ok(mgr.setVolume(0.5) > 0);
+  assert.ok(mgr.getVolume() <= 0.48);
+  assert.equal(mgr.play('wrong'), true);
+});

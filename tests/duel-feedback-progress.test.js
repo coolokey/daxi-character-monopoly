@@ -4,10 +4,13 @@ import {
   FEEDBACK_HOLD_MS,
   TANK_SHOT_HOLD_MS,
   resolveQuestionAnswer,
+  buildMathExplanation,
+  buildResultSummaryCopy,
   computeTugProgress,
   buildDuelFeedback,
   buildMatchHighlights,
 } from '../src/duel/feedback.js';
+import { createDuelQuestionSet, DUEL_DIFFICULTIES } from '../src/duel/math.js';
 import {
   MINIGAME_PROGRESS_KEY,
   DAILY_MINIGAME_GOAL,
@@ -205,4 +208,54 @@ test('shared HUD matches numbers 1:1, removes ROUND, shows dynamic tank target, 
   const tankArena = buildMiniArena('tank', state, null, './', sampleHeroes, 'https://example.org/bg.webp', { myUserId: 'me' });
   assert.ok(tankArena.includes('🎯 目標 300m'));
   assert.ok(tankArena.includes('30 盾值'));
+});
+
+test('junior-high math set, 1-line explanations, and score-aware result copy work cleanly', () => {
+  assert.ok(DUEL_DIFFICULTIES.basic && DUEL_DIFFICULTIES.junior);
+  const basicSet = createDuelQuestionSet(12345);
+  assert.equal(basicSet.length, 5);
+  assert.ok(basicSet.every(q => typeof q.explain === 'string' && q.explain.length > 0 && q.choices.length === 4));
+
+  const juniorSet = createDuelQuestionSet(54321, { difficulty: 'junior' });
+  assert.equal(juniorSet.length, 5);
+  const kinds = new Set(juniorSet.map(q => q.kind));
+  assert.deepEqual([...kinds].sort(), ['fraction-calc', 'neg-addition', 'neg-multiply', 'neg-subtraction', 'simple-equation']);
+  assert.ok(juniorSet.every(q => typeof q.explain === 'string' && q.explain.length > 0 && q.choices[q.answerIndex] !== undefined));
+
+  assert.ok(buildMathExplanation({ prompt: '24 ＋ 35 ＝ ？' }).includes('59'));
+
+  // Score-aware loss copy avoids saying "差一點" for 1:4 loss
+  const heavyLoss = buildResultSummaryCopy({
+    state: {
+      status: 'ended',
+      kind: 'practice',
+      challenger: { id: 'p1', name: '你' },
+      opponent: { id: 'cpu', name: '電腦' },
+      scores: [1, 4],
+      health: [10, 40],
+      winner: 'cpu',
+    },
+    mode: 'tug',
+    mySeat: 0,
+    stats: { myCorrect: 1 },
+  });
+  assert.ok(!heavyLoss.headline.includes('差一點'));
+  assert.ok(heavyLoss.headline.includes('答對 1 題'));
+  assert.ok(heavyLoss.headline.includes('挑戰 2 題'));
+
+  const closeLoss = buildResultSummaryCopy({
+    state: {
+      status: 'ended',
+      kind: 'practice',
+      challenger: { id: 'p1', name: '你' },
+      opponent: { id: 'cpu', name: '電腦' },
+      scores: [2, 3],
+      health: [20, 30],
+      winner: 'cpu',
+    },
+    mode: 'tug',
+    mySeat: 0,
+    stats: { myCorrect: 2 },
+  });
+  assert.ok(closeLoss.headline.includes('差一點'));
 });

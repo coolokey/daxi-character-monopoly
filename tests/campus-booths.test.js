@@ -17,6 +17,11 @@ import {
   createGame,
   createBattleGame,
   computeBattleScores,
+  BATTLE_SCORE_FORMULA_TEXT,
+  getPlayerAssetCounts,
+  REALTIME_MIN_ROLL_MS,
+  getRealtimeRollCooldownMs,
+  nextRealtimeRollTimestamp,
   roll,
   advance,
   canBuyBooth,
@@ -117,11 +122,21 @@ test('players can buy and upgrade booths on empty plots, boosting battle scores 
   assert.equal(canUpgradeBooth(g, plot.index), false, 'cannot upgrade beyond Lv.3');
 
   g.players[0].helperCount = 1;
+  const assets = getPlayerAssetCounts(g, 0);
+  assert.deepEqual(assets, { rooms: 0, booths: 1 });
+
   const scores = computeBattleScores(g);
   const ownerScore = scores.find(r => r.id === 0);
   assert.equal(ownerScore.ownedBooths, 1);
+  assert.equal(ownerScore.boothLevels, 3);
   assert.equal(ownerScore.helperCount, 1);
+  assert.ok(BATTLE_SCORE_FORMULA_TEXT.includes('攤位') && BATTLE_SCORE_FORMULA_TEXT.includes('互助'));
   assert.ok(ownerScore.score > scores.find(r => r.id === 1).score);
+
+  const nextTs = nextRealtimeRollTimestamp(10_000);
+  assert.equal(nextTs, 10_000 + REALTIME_MIN_ROLL_MS);
+  assert.equal(getRealtimeRollCooldownMs(nextTs, 11_200), REALTIME_MIN_ROLL_MS - 1200);
+  assert.equal(getRealtimeRollCooldownMs(nextTs, 15_000), 0);
 
   // Save/restore roundtrip + legacy save without booths field
   const localSave = createGame(2);

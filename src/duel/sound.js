@@ -63,7 +63,12 @@ export function createDuelSoundManager({
   let masterGain = null;
   let unlocked = false;
   let muted = typeof initialMuted === 'boolean' ? initialMuted : readStoredMute(storage);
-  let volume = Math.max(0.05, Math.min(0.6, Number.isFinite(Number(initialVolume)) ? Number(initialVolume) : DEFAULT_SFX_VOLUME));
+  let volume = (() => {
+    const n = Number(initialVolume);
+    if (!Number.isFinite(n)) return DEFAULT_SFX_VOLUME;
+    if (n <= 0) return 0;
+    return Math.min(0.6, n);
+  })();
   const activeVoices = new Set();
   const lastCueTime = new Map();
 
@@ -82,7 +87,7 @@ export function createDuelSoundManager({
       masterGain.connect(ctx.destination);
     }
     if (masterGain?.gain) {
-      masterGain.gain.value = muted ? 0 : volume;
+      masterGain.gain.value = muted || volume <= 0 ? 0 : volume;
     }
     return ctx;
   }
@@ -178,20 +183,30 @@ export function createDuelSoundManager({
   function syncExternalMute(nextMuted) {
     muted = Boolean(nextMuted);
     if (muted) silenceAll();
-    if (masterGain?.gain) masterGain.gain.value = muted ? 0 : volume;
+    if (masterGain?.gain) masterGain.gain.value = muted || volume <= 0 ? 0 : volume;
   }
 
   function setVolume(nextVol) {
-    if (!Number.isFinite(Number(nextVol))) return volume;
-    // Scale board SFX setting nicely into gentle minigame ceiling
-    volume = Math.max(0.05, Math.min(0.48, Number(nextVol) * 0.65));
-    if (masterGain?.gain && !muted) masterGain.gain.value = volume;
+    const n = Number(nextVol);
+    if (!Number.isFinite(n)) return volume;
+    if (n <= 0) {
+      volume = 0;
+      silenceAll();
+    } else {
+      // Scale board SFX setting nicely into gentle minigame ceiling
+      volume = Math.min(0.48, n * 0.65);
+    }
+    if (masterGain?.gain) masterGain.gain.value = muted || volume <= 0 ? 0 : volume;
+    return volume;
+  }
+
+  function getVolume() {
     return volume;
   }
 
   function play(cue, opts = {}) {
     if (opts.gesture) unlocked = true;
-    if (!unlocked || muted) return false;
+    if (!unlocked || muted || volume <= 0) return false;
 
     const ts = now();
     const prev = lastCueTime.get(cue) || 0;
@@ -306,6 +321,7 @@ export function createDuelSoundManager({
     toggleMuted,
     syncExternalMute,
     setVolume,
+    getVolume,
     silenceAll,
     play,
   };

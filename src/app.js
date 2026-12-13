@@ -1016,8 +1016,12 @@ async function continueMove(token){
   animating=false;render();
   if(penaltyVisit&&!modal.open){
    presentTerritoryPenaltyModal(penaltyVisit);
-  }else{
-   notify('這回合完成了，可以查看土地布置，或換下一位。');
+  }else if(game?.phase==='end'&&!modal.open&&isMyBattleTurn()){
+   const pos=game.players[game.current].position,roomId=ROUTE[pos]?.roomId;
+   const property=game.properties[roomId],booth=game.booths?.[pos];
+   if(property?.owner===game.current&&property.level<3)showLand(roomId);
+   else if(booth?.owner===game.current&&booth.level<3)showBoothModal(pos);
+   else notify('這回合完成了，可以查看土地布置，或換下一位。');
   }
  }
 }
@@ -1223,20 +1227,20 @@ function presentEvent(){
   $('event-continue').innerHTML=`<p class="reflection">想一想：${esc(event.reflection)}</p><div class="reward">${repeat?'<span>再次練習・取得本回合購地資格</span>':`<span>✦ 行動星 ＋1</span><span>● 本題獎勵 ＋${expected.total}${expected.starDome?`（含 🔭 ＋${expected.starDome}）`:''}${tile.type==='coin'?`（含踩格補給合計 ＋${25+expected.total}）`:''}</span>`}</div><button id="collect-reward" class="primary" style="margin-top:18px">領取並繼續</button>`;
   if(!silent&&!repeat){spawnParticles(12,{x:50,y:40,reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});}
   const canOpenPlotAfter=!room&&isOpenBoothPlot(tile,game)&&!(game.booths&&Object.hasOwn(game.booths,String(tile.index)));
-  $('collect-reward').textContent=room?'領獎並查看土地':'領取並繼續';
+  $('collect-reward').textContent=room?'領獎並查看土地':canOpenPlotAfter&&game.queue.length===1?'領獎並查看攤位':'領取並繼續';
   $('collect-reward').onclick=()=>{
    if(game!==ownerGame||game.current!==ownerSeat||game.turn!==ownerTurn||!isMyBattleTurn())return;
    pendingEventDraft=null;
    const pBefore=game.players[game.current],beforeReward=pBefore.coins,prevLm=pBefore.landmarkCards.length,prevDome=pBefore.starDomeBonusEarned;
    log(game,`練習「${event.title}」：${feedback}`);if(room)answerRoom(game,true);else resolveEvent(game);
-   if(!repeat){log(game,`答題入帳 ${beforeReward} ＋ ${pBefore.coins-beforeReward} ＝ ${pBefore.coins} 金幣（擲骰補給另計）`);spawnFloatText(`＋${pBefore.coins-beforeReward} 🪙`,{tone:'gold',reduced:settings.reduced});void recordBoardActivityRanked({pointsDelta:20,solvedQuestionId:event.id,firstTryCorrect:!hadWrong,unlockedLandmarks:pBefore.unlockedLandmarks});}
+   if(!repeat){log(game,`答題入帳 ${beforeReward} ＋ ${pBefore.coins-beforeReward} ＝ ${pBefore.coins} 金幣（擲骰補給另計）`);if(!room&&!canOpenPlotAfter)spawnFloatText(`＋${pBefore.coins-beforeReward} 🪙`,{tone:'gold',reduced:settings.reduced});void recordBoardActivityRanked({pointsDelta:20,solvedQuestionId:event.id,firstTryCorrect:!hadWrong,unlockedLandmarks:pBefore.unlockedLandmarks});}
    save();render();
    if(pBefore.landmarkCards.length>prevLm){const lm=LANDMARK_MAP[pBefore.landmarkCards.at(-1)];notify(`🏆 行動星里程碑達成！獲贈 ${lm.icon} ${lm.cardName}（${lm.name}）！`);spawnFloatText(`🏆 ${lm.icon} ${lm.cardName}！`,{tone:'landmark',y:35,reduced:settings.reduced});spawnParticles(16,{reduced:settings.reduced});}
    else if(pBefore.starDomeBonusEarned>prevDome){notify('🔭 星光觀測儀閃耀！額外獲得 ＋10 探索金幣。');}
    lockedModal=false;modal.close();
    if(game.phase==='event')presentEvent();
    else if(room)showLand(room.id);
-   else if(canOpenPlotAfter&&canBuyBooth(game,tile.index))notify('已領獎，可按「擺攤」或繼續遊戲。');
+   else if(canOpenPlotAfter&&game.phase==='end'&&pBefore.position===tile.index)showBoothModal(tile.index);
    else notify('謝謝你的行動！準備好就換下一位。');
   };
   requestAnimationFrame(()=>modal.scrollTo({top:modal.scrollHeight,behavior:settings.reduced?'auto':'smooth'}));
@@ -1510,13 +1514,16 @@ async function mutateBattleBoothWithSync(tileIndex,applyLocalFn,btn=null){
   if(btn&&btn.isConnected)btn.disabled=false;
  }
 }
+function budgetPreview(coins,cost){
+ return coins>=cost?`剩餘 ${coins-cost} 金幣`:`還差 ${cost-coins} 金幣`;
+}
 function showBoothModal(tileIndex){
  const tile=ROUTE[tileIndex];
  if(!game||!tile||animating)return;
  const p=game.players[game.current],zone=ZONE_MAP[tile.zone],booth=game.booths?.[String(tileIndex)]||null;
  if(booth){
   const spec=CAMPUS_BOOTH_MAP[booth.type],owner=game.players[booth.owner],ownerHero=heroFor(booth.owner);
-  const isOwner=booth.owner===game.current,upCost=getBoothUpgradeCost(booth),canUp=canUpgradeBooth(game,tileIndex);
+  const isOwner=isMyBattleTurn()&&booth.owner===game.current,upCost=getBoothUpgradeCost(booth),canUp=canUpgradeBooth(game,tileIndex);
   panel(`${spec.icon} ${esc(spec.name)} <small class="land-floor">Lv.${booth.level}</small>`,
    `<span class="intro-badge">${esc(zone.name)}・第 ${tileNumber(tileIndex)} 格校慶攤位</span>
     <div class="land-deed" style="--land-color:${spec.color}">
@@ -1527,7 +1534,7 @@ function showBoothModal(tileIndex){
      <div><span>攤主巡攤紅利</span><strong>＋${getBoothOwnerBonus(booth)} 金幣</strong></div>
     </div>
     <p class="story">${esc(spec.summary)}</p>
-    ${isOwner&&booth.level<3?`<button id="upgrade-booth-btn" class="primary" ${canUp?'':'disabled'}>✨ 花費 ${upCost} 金幣升級至 Lv.${booth.level+1}</button>`:''}
+    ${isOwner&&booth.level<3?`<div class="land-choice">持有 ${p.coins} 金幣・${budgetPreview(p.coins,upCost)}</div><button id="upgrade-booth-btn" class="primary" ${canUp?'':'disabled'}>✨ 花費 ${upCost} 金幣升級至 Lv.${booth.level+1}</button>`:''}
     ${isOwner&&booth.level>=3?'<p class="shield-note">🏆 這個攤位已經升到最高級 Lv.3 囉！</p>':''}
     <div class="button-row"><button id="booth-done" class="secondary">回到棋盤</button></div>`,
    {eyebrow:'CAMPUS FAIR BOOTH · INTERACT & UPGRADE'});
@@ -1538,27 +1545,27 @@ function showBoothModal(tileIndex){
     save();render();scene?.celebrateBooth(tileIndex);play('upgrade',settings);say('special');
     spawnConfetti({reduced:settings.reduced});
      spawnFloatText(`${spec.icon} 升級 －${sync.result.cost} 🪙`,{tone:'warn',reduced:settings.reduced});
-    showBoothModal(tileIndex);
+    modal.close();
    }catch(err){notify(err.message);}
   };
   $('booth-done').onclick=()=>modal.close();
   return;
  }
  if(!isOpenBoothPlot(tile,game)){notify('這格無法擺設一般校園攤位。');return;}
- const standingHere=game.phase==='end'&&p.position===tileIndex;
- panel('🏪 買下空地・擺設校慶攤位',
+ const standingHere=isMyBattleTurn()&&game.phase==='end'&&p.position===tileIndex;
+ panel('🏪 選擇校慶攤位',
   `<span class="intro-badge">${esc(zone.name)}・第 ${tileNumber(tileIndex)} 格空地・目前金幣 ${p.coins}</span>
-   <p class="story">這是一塊熱鬧的校園空地！選擇一種你最喜歡的校慶品德攤位擺上去，其他同學經過就會光顧互動，讓你獲得金幣與人氣回饋！</p>
+   <div class="plot-choice"><b>${standingHere?'點選攤位即可開張':'停在這格才能擺攤'}</b><button id="booth-skip" class="secondary">${standingHere?'這次先不擺攤':'回到棋盤'}</button></div>
    <div class="booth-options">${CAMPUS_BOOTHS.map(b=>{
-    const affordable=standingHere&&p.coins>=b.price;
+    const affordable=standingHere&&canBuyBooth(game,tileIndex,b.id);
     return `<button type="button" class="booth-card" data-buy-booth="${b.id}" style="--booth-color:${b.color};--booth-accent:${b.accent}" ${affordable?'':'disabled'}>
      <div class="booth-card-head"><span class="booth-card-icon">${b.icon}</span><b>${esc(b.name)}</b><strong class="booth-card-price">${b.price} 🪙</strong></div>
      <p>${esc(b.summary)}</p>
-     <span class="booth-card-cta">${affordable?'點此買地擺攤 →':standingHere?'金幣不足':'需停在此格才能擺攤'}</span>
+     <span class="booth-card-cta">${standingHere?(affordable?'我要擺攤・':'')+budgetPreview(p.coins,b.price):'需停在此格才能擺攤'}</span>
     </button>`;
-   }).join('')}</div>
-   <div class="button-row"><button id="booth-skip" class="secondary">這次先不擺攤</button></div>`,
-  {eyebrow:'OPEN CAMPUS PLOT · CHOOSE YOUR BOOTH',boardPeek:true});
+   }).join('')}</div>`,
+  {eyebrow:'校園園遊會'});
+ modal.scrollTop=0;
  document.querySelectorAll('[data-buy-booth]').forEach(btn=>btn.onclick=async()=>{
   const type=btn.dataset.buyBooth,spec=CAMPUS_BOOTH_MAP[type];
   try{
@@ -1576,16 +1583,23 @@ function showBoothModal(tileIndex){
 function showLand(id){
  if(!Object.hasOwn(ROOM_MAP,id)||animating)return;const r=ROOM_MAP[id],prop=game?.properties[id],owner=prop?heroFor(prop.owner):null;
  const routeIndex=ROUTE.findIndex(tile=>tile.roomId===id);
- const allowed=game&&canBuy(game,id),isOwner=game&&prop?.owner===game.current,p=game?.players[game.current];
+ const allowed=game&&isMyBattleTurn()&&canBuy(game,id),isOwner=game&&isMyBattleTurn()&&prop?.owner===game.current,p=game?.players[game.current];
+ const offered=game&&isMyBattleTurn()&&!prop&&game.phase==='end'&&p.position===routeIndex&&game.permit?.roomId===id&&game.permit.player===game.current&&game.permit.turn===game.turn;
+ const offer=offered?`<div class="land-choice">
+  <b>持有 ${p.coins} 金幣・${budgetPreview(p.coins,r.price)}</b>
+  <div class="button-row"><button id="purchase-room" class="primary" ${allowed?'':'disabled'}>${r.price} 金幣・購買土地權</button><button id="land-skip" class="secondary">這次先不買</button></div>
+ </div>`:'';
  const cost=game?getDecorateCost(game,id):40,lmSpec=prop?.landmark?LANDMARK_MAP[prop.landmark]:null;
  const hasToolkit=isOwner&&game.phase==='end'&&prop.level<3&&p.items?.includes('toolkit');
  const toolkitHtml=hasToolkit?`<div class="toolkit-land-box"><h4>🧰 背包裡有教室美化工具箱，可免費升 1 級（省 ${cost} 金幣）</h4><div class="toolkit-styles">${DECORATIONS.map(d=>`<button type="button" data-toolkit-decor="${d.id}">${d.name}</button>`).join('')}</div></div>`:'';
  const lmCardsHtml=isOwner&&game.phase==='end'&&p.landmarkCards?.length?`<div class="landmark-apply-box"><h4>🏛️ 套用大溪金品獎地形卡（立體地標登場）</h4><div class="landmark-apply-list">${p.landmarkCards.map((cid,idx)=>{const lm=LANDMARK_MAP[cid];return `<button type="button" data-apply-landmark="${idx}"><b>${lm.icon} ${esc(lm.cardName)} → ${esc(lm.name)}</b><small>${esc(lm.summary)}</small></button>`;}).join('')}</div></div>`:'';
- panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}・第 ${tileNumber(routeIndex)} 格</span><div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div><div><span>金品獎地標</span><strong>${lmSpec?`${lmSpec.icon} ${lmSpec.name}`:'尚未布置'}</strong></div></div>${lmSpec?`<p class="shield-note">${lmSpec.icon} ${esc(lmSpec.name)}：${esc(lmSpec.summary)}</p>`:''}${allowed?`<p>你已在本回合答對情境，可以選擇購買這一格。</p><button id="purchase-room" class="primary">${r.price} 金幣・購買土地權</button>`:!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3><div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||p.coins<cost?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>${cost} 金幣${cost<40?'（涼亭優惠）':''}・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}${lmCardsHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'CLASSROOM PROPERTY · BUILD YOUR CAMPUS'});
- if($('purchase-room'))$('purchase-room').onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>buyRoom(game,id),$('purchase-room'));if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play('purchase',settings);say('good');spawnConfetti({reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});spawnFloatText(`🏫 購買土地 −${r.price} 🪙`,{tone:'gold',reduced:settings.reduced});showLand(id);$('modal-title').insertAdjacentHTML('afterend',`<p role="status">購地前 ${p.coins+r.price} － ${r.price} ＝ 剩餘 ${p.coins} 金幣</p>`);}catch(e){notify(e.message);}};
- document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>decorateRoom(game,id,b.dataset.decor),b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`✨ 布置 －${cost} 🪙`,{tone:'warn',reduced:settings.reduced});showLand(id);}catch(e){notify(e.message);}});
- document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>{const idx=game.players[game.current].items.indexOf('toolkit');return useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});},b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`🧰 免費升至 ${game.properties[id].level} 級！`,{tone:'gold',reduced:settings.reduced});notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);showLand(id);}catch(e){notify(e.message);}});
- document.querySelectorAll('[data-apply-landmark]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>applyLandmarkCard(game,id,Number(b.dataset.applyLandmark)),b);if(!sync.ok){showLand(id);return;}const res=sync.result;save();render();scene?.celebrateProperty(id);play('upgrade',settings);say('special');const lm=LANDMARK_MAP[res.landmarkId];spawnConfetti({reduced:settings.reduced});spawnFloatText(`${lm.icon} ${lm.name}！`,{tone:'landmark',reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});notify(`🏛️ 已在${r.name}布置 ${lm.icon} ${lm.name}！`);showLand(id);}catch(e){notify(e.message);}});
+ panel(`${esc(r.name)} <small class="land-floor">${r.floor}F</small>`,`<span class="intro-badge">${ZONE_MAP[r.zone].name}・${r.code}・第 ${tileNumber(routeIndex)} 格</span>${offer}<div class="land-deed" style="--land-color:${ZONE_MAP[r.zone].color}"><span>校園大富翁・虛擬土地權</span><b>${r.name}</b><div><span>地價</span><strong>${r.price} 金幣</strong></div><div><span>擁有者</span><strong>${owner?`${game.players[prop.owner].name}・${owner.name}`:'尚未購買'}</strong></div><div><span>布置等級</span><strong>${prop?.level||0}／3</strong></div><div><span>金品獎地標</span><strong>${lmSpec?`${lmSpec.icon} ${lmSpec.name}`:'尚未布置'}</strong></div></div>${lmSpec?`<p class="shield-note">${lmSpec.icon} ${esc(lmSpec.name)}：${esc(lmSpec.summary)}</p>`:''}${!offered&&!prop?'<p>輪到你停在這一格，答對生活情境後，就有機會購買。購地資格只在該回合有效。</p>':''}${isOwner?`<h3>選一種布置風格</h3>${prop.level<3?`<div class="land-choice">持有 ${p.coins} 金幣・布置 ${cost} 金幣・${budgetPreview(p.coins,cost)}</div>`:""}<div class="decoration-options">${DECORATIONS.map(d=>`<button data-decor="${d.id}" ${game.phase!=='end'||prop.level>=3||p.coins<cost?'disabled':''} style="border-top-color:${d.color}"><b>${d.name}</b><small>${d.description}</small><span>${cost} 金幣${cost<40?'（涼亭優惠）':''}・${prop.level>=3?'已達最高級':'提升 1 級'}</span></button>`).join('')}</div>${toolkitHtml}${lmCardsHtml}`:''}<div class="button-row"><button id="land-done" class="secondary">回到遊戲</button><button id="land-focus" class="secondary">鳥瞰查看此格</button></div><p class="fineprint">這是遊戲中的土地權與布置，並非真實校園產權或教室使用許可。空間及樓層依來源資料，平面展開位置為遊戲化示意。</p>`,{eyebrow:'校園土地'});
+ modal.scrollTop=0;
+ if($('land-skip'))$('land-skip').onclick=()=>modal.close();
+ if(allowed&&$('purchase-room'))$('purchase-room').onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>buyRoom(game,id),$('purchase-room'));if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play('purchase',settings);say('good');spawnConfetti({reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});spawnFloatText(`🏫 購買土地 −${r.price} 🪙`,{tone:'gold',reduced:settings.reduced});modal.close();notify(`購地前 ${p.coins+r.price} － ${r.price} ＝ 剩餘 ${p.coins} 金幣，可按「布置」繼續。`);}catch(e){notify(e.message);}};
+ document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>decorateRoom(game,id,b.dataset.decor),b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`✨ 布置 －${cost} 🪙`,{tone:'warn',reduced:settings.reduced});modal.close();}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-toolkit-decor]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>{const idx=game.players[game.current].items.indexOf('toolkit');return useItem(game,idx,{roomId:id,style:b.dataset.toolkitDecor});},b);if(!sync.ok){showLand(id);return;}save();render();scene?.celebrateProperty(id);play(game.properties[id].level>1?'upgrade':'build',settings);say('special');spawnConfetti({reduced:settings.reduced});spawnFloatText(`🧰 免費升至 ${game.properties[id].level} 級！`,{tone:'gold',reduced:settings.reduced});notify(`🧰 使用教室美化工具箱將${r.name}免費升至 ${game.properties[id].level} 級！`);modal.close();}catch(e){notify(e.message);}});
+ document.querySelectorAll('[data-apply-landmark]').forEach(b=>b.onclick=async()=>{try{const sync=await mutateBattlePropertyWithSync(id,()=>applyLandmarkCard(game,id,Number(b.dataset.applyLandmark)),b);if(!sync.ok){showLand(id);return;}const res=sync.result;save();render();scene?.celebrateProperty(id);play('upgrade',settings);say('special');const lm=LANDMARK_MAP[res.landmarkId];spawnConfetti({reduced:settings.reduced});spawnFloatText(`${lm.icon} ${lm.name}！`,{tone:'landmark',reduced:settings.reduced});pulseScreen('gold',{reduced:settings.reduced});void recordBoardActivityRanked({unlockedLandmarks:game.players[game.current].unlockedLandmarks});notify(`🏛️ 已在${r.name}布置 ${lm.icon} ${lm.name}！`);modal.close();}catch(e){notify(e.message);}});
  $('land-done').onclick=()=>modal.close();$('land-focus').onclick=()=>{scene?.focus(id);modal.close();};
 }
 function showBag(tab='bag',selectedIdx=null){

@@ -788,3 +788,17 @@
 @media(prefers-reduced-motion:reduce){
   .lm-bag-badge,.fx-float,.fx-particle,.fx-pulse,.fx-gacha-capsule,.fx-gacha-result{animation:none!important}
 }
+
+/* Keep the choice and return action together above the booth list. */
+.plot-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:14px}
+.plot-choice .secondary{flex:none;padding:10px 12px}
+dialog:has(.plot-choice),dialog:has(.land-choice){margin:auto;inset:0;max-height:92dvh}
+.plot-choice + .booth-options .booth-card-cta{font-size:14px;color:#174973}
+.plot-choice + .booth-options .booth-card:disabled{opacity:.82}
+.plot-choice + .booth-options .booth-card:disabled .booth-card-cta{color:#93371d}
+@media(max-width:600px){
+  .plot-choice + .booth-options .booth-card{padding:9px;gap:3px}
+  .plot-choice + .booth-options .booth-card-head{width:100%}
+}
+.land-choice{margin:12px 0;padding:12px;background:#e3f6fa;color:#174973;border-radius:14px;text-align:center}
+.land-choice .button-row{margin-top:10px}

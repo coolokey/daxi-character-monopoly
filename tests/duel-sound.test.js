@@ -218,6 +218,7 @@ test('setting sound volume to 0 produces true zero gain and prevents oscillator 
     initialVolume: 0,
   });
   assert.equal(zeroInitMgr.getVolume(), 0);
+  assert.equal(zeroInitMgr.isSilent(), true);
   assert.equal(zeroInitMgr.play('click', { gesture: true }), false);
   assert.equal(instances.length, 0);
 
@@ -231,11 +232,13 @@ test('setting sound volume to 0 produces true zero gain and prevents oscillator 
   assert.equal(mgr.play('click', { gesture: true }), true);
   assert.ok(mgr.getVolume() > 0);
   assert.equal(mgr.setVolume(0), 0);
+  assert.equal(mgr.isSilent(), true);
   assert.equal(instances[0].gains[0].gain.value, 0);
   assert.equal(mgr.play('correct', { streak: 2 }), false);
 
   // Case 3: raising volume above 0 restores audio cleanly without mute
   assert.ok(mgr.setVolume(0.5) > 0);
+  assert.equal(mgr.isSilent(), false);
   assert.ok(mgr.getVolume() <= 0.48);
   assert.equal(mgr.play('wrong'), true);
 });

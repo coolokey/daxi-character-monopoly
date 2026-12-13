@@ -16,7 +16,7 @@
   @media(prefers-reduced-motion:reduce){#startup-screen .startup-meter::after{animation:none}}
  </style></head>
 <body>
- <div id="startup-screen" role="status" aria-live="polite"><img class="startup-art" src="./art/welcome-banner.png" alt=""><div class="startup-card"><span class="startup-label">✦ 大溪國中・校園桌遊嘉年華</span><h1>擲出好運，<br>走出友善校園！</h1><p id="startup-message">正在準備首頁與校園旅程，請稍候⋯⋯</p><div class="startup-meter" aria-hidden="true"></div></div></div>
+ <div id="startup-screen" role="status" aria-live="polite"><img class="startup-art" data-decorative="true" src="./art/welcome-banner.png" alt=""><div class="startup-card"><span class="startup-label">✦ 大溪國中・校園桌遊嘉年華</span><h1>擲出好運，<br>走出友善校園！</h1><p id="startup-message">正在準備首頁與校園旅程，請稍候⋯⋯</p><div class="startup-meter" aria-hidden="true"></div></div></div>
  <div id="app">
   <header class="topbar">
    <a class="brand" href="./" aria-label="大溪品德奇旅首頁"><span class="brand-seal">溪</span><span><b>大溪品德奇旅</b><small>校園嘉年華 · KINDNESS ADVENTURE</small></span></a>
@@ -50,7 +50,7 @@
     <div class="drawer-section-label">校園探索</div>
     <div class="drawer-tools"><button id="guide-btn" class="tool">怎麼玩</button><button id="atlas-btn" class="tool">校園圖鑑</button><button id="properties-btn" class="tool">教室土地簿</button><button id="summary-btn" class="tool" hidden>旅程總結</button></div>
     <div class="drawer-section-label">遊戲設定</div>
-    <div class="drawer-settings"><button id="sound-btn" class="tool" aria-label="切換音樂">音樂：開</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定與存檔">設定與存檔</button><button id="learning-btn" class="tool">教學與素材來源</button></div>
+    <div class="drawer-settings"><button id="sound-btn" class="tool" aria-label="關閉全站聲音">🔊 聲音：開啟</button><button id="fullscreen-btn" class="tool">全螢幕</button><button id="settings-btn" class="tool" aria-label="開啟設定與存檔">設定與存檔</button><button id="learning-btn" class="tool">教學與素材來源</button></div>
     <div class="shared-goal"><div><span>校園土地開拓紀錄</span><b id="shared-count">0／95</b></div><div class="meter"><i id="shared-meter"></i></div><p>停格答題取得資格，買下土地再自由布置。</p></div>
     <div class="journal-heading"><h2>冒險小記</h2><button id="history-btn">查看紀錄</button></div><div id="recent-log" class="recent-log"></div>
     <div class="panel-footer"><span>一起玩，把友善變成日常。</span><a id="models-link" href="./models.html" target="_blank" rel="noopener">3D 建築展示</a></div>

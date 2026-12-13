@@ -472,7 +472,9 @@ export function createDuelView({
         </div>`
       : '';
 
-    const promptHtml = showFeedbackOnly
+    const promptHtml = active && !localMode && !eligible && !hold && !state.pendingShot
+      ? '<div class="duel-waiting" role="status">等待夥伴作答…</div>'
+      : showFeedbackOnly
       ? `<div class="duel-question is-holding-feedback">${renderFeedbackBannerHtml(feedback, { manualHold })}</div>`
       : showQuestionBlock
         ? `<div class="duel-question${hold ? ' is-holding-feedback' : ''}">
@@ -543,7 +545,7 @@ export function createDuelView({
           <p>${state.kind === 'formal' ? '同房對決 · 勝者獲得 30 枚金幣' : '趣味練習 · 完成就有徽章與今日累積紀錄'}</p>
         </div>
         <div class="duel-header-actions">
-          <button type="button" id="duel-sound-toggle" class="duel-sound-btn" aria-pressed="${soundMgr.isMuted()}" aria-label="${soundMgr.isMuted() ? '開啟小遊戲音效' : '靜音小遊戲音效'}">${soundMgr.isMuted() ? '🔇 靜音' : '🔊 音效'}</button>
+          <button type="button" id="duel-sound-toggle" class="duel-sound-btn" aria-pressed="${soundMgr.isSilent()}" aria-label="${soundMgr.getVolume()<=0?'音效音量為 0，請至設定調整':soundMgr.isMuted()?'開啟小遊戲音效':'靜音小遊戲音效'}" ${soundMgr.getVolume()<=0?'disabled':''}>${soundMgr.getVolume()<=0?'🔇 音量為 0':soundMgr.isMuted()?'🔇 靜音':'🔊 音效'}</button>
           <button type="button" id="duel-leave" aria-label="${active ? '離開對決並返回' : '返回練習區或棋盤'}">${active ? '離開返回' : '返回'}</button>
         </div>
       </header>
@@ -625,7 +627,7 @@ export function createDuelView({
 
     root.querySelectorAll('[data-duel-choice]').forEach(button => button.addEventListener('click', () => {
       const nowMs = Date.now();
-      if (nowMs < choiceCooldownUntil || activeHold) return;
+      if ((!localMode && (!eligible || mySeat < 0)) || nowMs < choiceCooldownUntil || activeHold) return;
       choiceCooldownUntil = nowMs + 260;
       soundMgr.unlock();
       soundMgr.play('click', { gesture: true });

@@ -54,9 +54,17 @@ const SUPABASE_KEY =
   || import.meta.env?.VITE_SUPABASE_ANON_KEY
   || '';
 
+// Isolate the Supabase broadcast channel as well as the stored session.
+function tabAuthKey(){
+ const storage=globalThis.sessionStorage;
+ if(!storage)return undefined;
+ let key=storage.getItem('daxi-auth-channel');
+ if(!key){key='daxi-auth-'+crypto.randomUUID();storage.setItem('daxi-auth-channel',key);}
+ return key;
+}
 const supabase = SUPABASE_URL && SUPABASE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce' },
+      auth: { storage: globalThis.sessionStorage, storageKey: tabAuthKey(), persistSession: true, autoRefreshToken: true, flowType: 'pkce' },
     })
   : null;
 
@@ -289,8 +297,8 @@ export async function initOnline() {
       if (session?.user) {
         let pending = {};
         try {
-          pending = JSON.parse(localStorage.getItem(PENDING_OAUTH_KEY) || '{}');
-          localStorage.removeItem(PENDING_OAUTH_KEY);
+          pending = JSON.parse(sessionStorage.getItem(PENDING_OAUTH_KEY) || '{}');
+          sessionStorage.removeItem(PENDING_OAUTH_KEY);
         } catch {
           pending = {};
         }
@@ -325,8 +333,9 @@ export async function initOnline() {
   }
 
   const store = readLocalStore();
-  currentProfile = store.activeUserId && store.accounts[store.activeUserId]
-    ? { ...store.accounts[store.activeUserId] }
+  const activeId = globalThis.sessionStorage ? sessionStorage.getItem('daxi-local-id') : store.activeUserId;
+  currentProfile = activeId && store.accounts[activeId]
+    ? { ...store.accounts[activeId] }
     : null;
   return { mode: 'local', profile: getProfile(), authError: null };
 }
@@ -348,7 +357,7 @@ export async function signInWithGoogle({ classCode = '803', nickname = '', heroI
       }
     }
     try {
-      localStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify({ classCode: cls, nickname: nick, heroId: cleanHero, authMode: 'google' }));
+      sessionStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify({ classCode: cls, nickname: nick, heroId: cleanHero, authMode: 'google' }));
     } catch {
       // ignore
     }
@@ -381,6 +390,7 @@ export async function signInWithGoogle({ classCode = '803', nickname = '', heroI
         authMode: 'google',
       };
   store.accounts[userId] = account;
+  globalThis.sessionStorage?.setItem('daxi-local-id', userId);
   store.activeUserId = userId;
   ensureLocalWeeklyRow(store, account, getTaipeiWeekKey());
   writeLocalStore(store);
@@ -465,6 +475,7 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
         authMode: 'class-pin',
       };
   store.accounts[userId] = account;
+  globalThis.sessionStorage?.setItem('daxi-local-id', userId);
   store.activeUserId = userId;
   ensureLocalWeeklyRow(store, account, getTaipeiWeekKey());
   writeLocalStore(store);
@@ -473,6 +484,7 @@ export async function signInWithClassPin({ classCode, seatNo, pin, nickname, her
 }
 
 export async function signOut() {
+  globalThis.sessionStorage?.removeItem('daxi-local-id');
   if (supabase) {
     await supabase.auth.signOut();
   } else {

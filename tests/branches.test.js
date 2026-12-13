@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, roll, advance, chooseBranch, getAvailableBranches, answerRoom, resolveEvent, endTurn, restore } from '../src/engine.js';
+import { createGame, roll, advance, chooseBranch, getAvailableBranches, answerRoom, resolveEvent, endTurn, restore, getRouteProgressIndex } from '../src/engine.js';
 import { ROUTE, ROUTE_EDGES, JUNCTIONS, JUNCTION_MAP, ROOMS, ZONES } from '../src/data.js';
 
 function stepLoop(g, pickBranchFn, onWrap) {
@@ -99,5 +99,43 @@ test('both branch orderings (first->second and second->first) auto-route onto th
     }
     assert.equal(branchLog.length, 2, 'Player 0 should choose at both intersections exactly once per lap');
     assert.ok(g.players[0].completed.length >= 10);
+  }
+});
+
+test('route progress counts branch tiles in the order each player actually traverses them', () => {
+  for (const junction of JUNCTIONS) {
+    const segmentLength = branch => {
+      const endIndex = ROUTE.findIndex(tile => tile.completesBranch?.junction === junction.id && tile.completesBranch.branch === branch.id);
+      assert.ok(endIndex >= branch.entryIndex, `${junction.id}/${branch.id} has a completing tile`);
+      return endIndex - branch.entryIndex + 1;
+    };
+
+    for (const [first, second] of [[junction.branches[0], junction.branches[1]], [junction.branches[1], junction.branches[0]]]) {
+      const firstLength = segmentLength(first);
+      const secondLength = segmentLength(second);
+      const onFirst = {
+        position: first.entryIndex,
+        activeBranch: { junctionId: junction.id, branchId: first.id },
+        completedBranches: {},
+      };
+      assert.equal(getRouteProgressIndex(onFirst), junction.tileIndex + 1);
+      onFirst.position += firstLength - 1;
+      assert.equal(getRouteProgressIndex(onFirst), junction.tileIndex + firstLength);
+
+      const backAtJunction = { position: junction.tileIndex, completedBranches: { [junction.id]: [first.id] }, activeBranch: null };
+      assert.equal(getRouteProgressIndex(backAtJunction), junction.tileIndex + firstLength);
+
+      const onSecond = {
+        position: second.entryIndex,
+        activeBranch: { junctionId: junction.id, branchId: second.id },
+        completedBranches: { [junction.id]: [first.id] },
+      };
+      assert.equal(getRouteProgressIndex(onSecond), junction.tileIndex + firstLength + 1);
+      onSecond.position += secondLength - 1;
+      assert.equal(getRouteProgressIndex(onSecond), junction.tileIndex + firstLength + secondLength);
+
+      const merged = { position: junction.exitIndex, completedBranches: { [junction.id]: [first.id, second.id] }, activeBranch: null };
+      assert.equal(getRouteProgressIndex(merged), junction.exitIndex);
+    }
   }
 });

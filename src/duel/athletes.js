@@ -13,6 +13,10 @@ function head(hero) {
       <path d="M9 28Q-18 22 -8 49" fill="none" stroke="${light}" stroke-width="4" stroke-linecap="round"/>
       <path d="M12 24Q21 20 22 33L10 35Z" fill="${hero.color}" stroke="#263449" stroke-width="2.5"/>` : ''}
     ${hasDoubleBun ? `<circle cx="14" cy="14" r="14" fill="${hair}" stroke="#263449" stroke-width="3"/><circle cx="52" cy="12" r="13" fill="${hair}" stroke="#263449" stroke-width="3"/>` : ''}
+    ${style==='cascade'?`<path d="M57 14Q96 0 91 70Q65 58 57 14" fill="${hair}" stroke="#263449" stroke-width="3"/><circle cx="64" cy="21" r="6" fill="${hero.accent}"/>`:''}
+    ${hero.accessory==='sprout'?'<path d="M32 7Q1 -9 9 -12Q30 -15 32 7Q38 -14 56 -8Q53 6 32 7" fill="#70c569" stroke="#245443" stroke-width="2"/>':''}
+    ${hero.accessory==='telescope'?'<path d="M22 5L27 14L38 15L30 23L31 33L22 27L12 32L14 21L7 14L17 14Z" fill="#ffe28a"/>':''}
+    ${hero.accessory==='magnifier'?`<path d="M1 31Q1 -7 43 1L76 21L64 28Z" fill="${hero.color}" stroke="#263449" stroke-width="3"/>`:''}
     ${hasTopknot ? `<ellipse cx="32" cy="-2" rx="13" ry="11" fill="${hair}" stroke="#263449" stroke-width="3"/>` : ''}
     <ellipse cx="36" cy="33" rx="31" ry="31" fill="${hair}" stroke="#263449" stroke-width="3"/>
     <path d="M9 36Q7 76 39 78Q69 72 66 35" fill="#ffdab5" stroke="#995b42" stroke-width="2.2"/>
@@ -25,14 +29,14 @@ function head(hero) {
     <path d="M23 36L36 41M47 36L59 31" stroke="#263449" stroke-width="3.2" stroke-linecap="round"/>
     <path d="M32 63Q44 65 52 59Q53 67 42 68Q33 68 32 63Z" fill="#fff" stroke="#813d39" stroke-width="2"/>
     ${hero.accessory === 'glasses' || hero.accessory === 'goggles' ? '<path d="M20 42H39V55H20ZM44 39H63V52H44ZM39 46H44" stroke="#273d52" fill="rgba(210,245,255,0.28)" stroke-width="3"/>' : ''}
-    ${hero.accessory === 'visor' ? '<path d="M19 37Q41 31 65 39L61 48Q41 44 21 46Z" fill="rgba(93,228,239,0.55)" stroke="#1f587c" stroke-width="2.5"/>' : ''}
+    ${hero.accessory === 'visor' ? '<path d="M19 37Q41 31 65 39L61 48Q41 44 21 46Z" fill="#182c45" stroke="#1f587c" stroke-width="2.5"/>' : ''}
   </g>`;
 }
 
 export function tugAthlete(hero) {
   const jersey = hero.color || '#f47935';
   const trim = hero.accent || '#fff4df';
-  return `<svg class="tug-athlete-svg" viewBox="0 0 220 220" aria-hidden="true">
+  return `<svg class="tug-athlete-svg" viewBox="0 -16 220 236" aria-hidden="true">
     <ellipse cx="102" cy="209" rx="82" ry="8" fill="#17352255"/>
     <g class="athlete-stance">
       <path d="M79 148L50 174L31 199L58 202L89 182L107 159M103 153L133 175L152 201L181 201L152 160L123 137" stroke="#2f3b57" stroke-width="18" fill="none" stroke-linejoin="round" stroke-linecap="round"/>

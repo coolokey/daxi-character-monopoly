@@ -95,7 +95,7 @@ export function createBattleGame({mode='battle-realtime',players=[],maxTurns=15,
   questionState:createQuestionState(),
  };
 }
-export const REALTIME_MIN_ROLL_MS=2600;
+export const REALTIME_MIN_ROLL_MS=2000;
 export const BATTLE_SCORE_FORMULA_TEXT='行動星 ×40 ＋ 教室 ×50 ＋ 布置 ×20 ＋ 地標 ×35 ＋ 攤位 ×25 ＋ 攤位等級 ×20 ＋ 互助 ×20 ＋ 繞圈 ×45 ＋ 金幣／20';
 export function getRealtimeRollCooldownMs(nextRollAllowedAt,now=Date.now()){
  return Math.max(0,Math.ceil((Number(nextRollAllowedAt)||0)-now));
@@ -134,6 +134,26 @@ export function getAvailableBranches(g,playerIndex=g.current){
  if(!tile?.junction)return [];
  const done=p.completedBranches?.[tile.junction]||[];
  return JUNCTION_MAP[tile.junction].branches.filter(b=>!done.includes(b.id));
+}
+/** Map a route tile to the player's actual one-lap traversal order across both branches. */
+export function getRouteProgressIndex(player){
+ const position=Number.isInteger(player?.position)&&player.position>=0&&player.position<ROUTE.length?player.position:0;
+ for(const junction of JUNCTIONS){
+  const segments=junction.branches.map(branch=>{
+   const endIndex=ROUTE.findIndex((tile,index)=>index>=branch.entryIndex&&tile.completesBranch?.junction===junction.id&&tile.completesBranch.branch===branch.id);
+   return {branch,start:branch.entryIndex,end:endIndex,length:endIndex>=branch.entryIndex?endIndex-branch.entryIndex+1:0};
+  });
+  const completed=player?.completedBranches?.[junction.id]||[];
+  const segment=segments.find(item=>position>=item.start&&position<=item.end);
+  if(segment){
+   const completedLength=completed.reduce((sum,id)=>sum+(segments.find(item=>item.branch.id===id)?.length||0),0);
+   return junction.tileIndex+completedLength+(position-segment.start+1);
+  }
+  if(position===junction.tileIndex&&completed.length){
+   return junction.tileIndex+completed.reduce((sum,id)=>sum+(segments.find(item=>item.branch.id===id)?.length||0),0);
+  }
+ }
+ return position;
 }
 export function chooseBranch(g,branchId){
  requirePhase(g,'branch');
@@ -617,7 +637,7 @@ export function resolveDuel(g,{winnerPlayerIndex=null,serverAwarded=false}={}){
  g.phase=g.queue.length?'event':'end';
  return {event:e,winnerPlayerIndex,coins:serverAwarded||g.mode==='practice'||winnerPlayerIndex===null?0:30};
 }
-export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{p.coins=Math.max(0,p.coins+card.coins);log(g,`${card.title}：${card.coins>=0?'+':''}${card.coins} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
+export function drawCard(g,card){const p=g.players[g.current];let shielded=false,coinsDelta=card.coins;if(card.coins<0&&p.effects.shield){p.effects.shield=false;p.coins+=15;shielded=true;coinsDelta=15;log(g,`${card.title}：泡泡晴天傘擋下 ${Math.abs(card.coins)} 枚扣幣並獲 ＋15 禮貌紅利！`);}else{coinsDelta=Math.max(-p.coins,card.coins);p.coins+=coinsDelta;log(g,`${card.title}：${coinsDelta>=0?'+':''}${coinsDelta} 金幣。`);}let itemResult={granted:null,overflowCoins:0},lmResult={granted:null,overflowCoins:0};if(card.bonusItem)itemResult=grantRandomItem(g,p.id);if(card.bonusLandmark)lmResult=grantLandmarkCard(g,p.id);return {coinsDelta,shielded,grantedItem:itemResult.granted,grantedLandmark:lmResult.granted,overflowCoins:itemResult.overflowCoins+lmResult.overflowCoins};}
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
 export function endTurn(g){
  requirePhase(g,'end');

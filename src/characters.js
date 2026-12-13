@@ -333,12 +333,13 @@ function addHair(head,hero,parts){
    strand(ponyGroup,'#b59cff',[[0,0,0],[.20,-.34,-.28],[.44,-1.02,-.24]],.065,.014);
    strand(ponyGroup,'#5496f0',[[0,0,0],[.12,-.36,-.24],[.28,-.92,-.18]],.055,.014);
   }else{
-   // Cascading voluminous berry-rose curls
+   ponyGroup.position.set(.7,.68,-.38);
    ring(ponyGroup,hero.highlight,0,0,0,.24,.065).rotation.x=Math.PI*.35;
    star(ponyGroup,hero.accent,-.18,.12,.14,.15,{emissive:hero.accent,emissiveIntensity:.4});
    for(const [dx,dz,r,len] of [[0,0,.32,-1.84],[.30,-.12,.24,-1.68],[-.28,-.08,.23,-1.58],[.16,-.22,.20,-1.48],[-.12,-.24,.18,-1.35]]){
     strand(ponyGroup,dx!==0?hero.highlight:hero.hair,[[0,0,0],[dx*1.4+.32,-.34,-.48+dz],[dx*1.8+.54,-1.08,-.64+dz],[dx*1.5+.24,len,-.24+dz]],r,.036);
    }
+   const twin=ponyGroup.clone();twin.position.x=-.7;twin.scale.x=-1;head.add(twin);
   }
  }else if(hero.style==='doublebun'){
   const buns=new THREE.Group();head.add(buns);parts.ponytail=buns;
@@ -351,7 +352,7 @@ function addHair(head,hero,parts){
    strand(buns,hero.highlight,[[s*.96,.68,-.18],[s*1.32,.36,-.26],[s*1.24,-.14,-.20]],.11,.02);
   }
  }else if(hero.style==='topknot'){
-  const knot=new THREE.Group();knot.position.set(0,.98,-.44);head.add(knot);parts.ponytail=knot;
+  const knot=new THREE.Group();knot.position.set(0,1.1,-.32);ball(knot,hero.hair,0,.15,0,.34);head.add(knot);parts.ponytail=knot;
   ring(knot,'#2a62d4',0,-.04,0,.22,.055).rotation.x=Math.PI*.38;
   for(const [dx,dy,dz,r] of [[0,.32,-.28,.24],[-.26,.22,-.26,.17],[.26,.22,-.26,.17],[-.12,.38,-.44,.15],[.14,.10,-.32,.17]]){
    strand(knot,dx>0?hero.highlight:hero.hair,[[0,0,0],[dx*1.15,dy,dz],[dx*1.85,dy-.38,dz-.32]],r,.022);
@@ -682,7 +683,7 @@ function addAccessories(head,hero,parts){
   const flameRing=ring(g,'#ffb347',0,0,0,.52,.035,{emissive:'#ff7b1c',emissiveIntensity:.65,opacity:.85});
   flameRing.rotation.set(.7,.3,0);
  }else if(hero.accessory==='visor'){
-  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,.26,22,1,true,-Math.PI*.36,Math.PI*.72),material('#26a8f2',{metalness:.18,roughness:.14,emissive:hero.accent,emissiveIntensity:.32,opacity:.62,side:THREE.DoubleSide}));
+  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,.26,22,1,true,-Math.PI*.36,Math.PI*.72),material('#132239',{metalness:.18,roughness:.14,emissive:hero.accent,emissiveIntensity:.05,opacity:.95,side:THREE.DoubleSide}));
   lens.position.set(0,-.04,.14);head.add(lens);
   const brow=new THREE.Mesh(new THREE.CylinderGeometry(.97,.97,.085,22,1,true,-Math.PI*.37,Math.PI*.74),material('#ffffff',{roughness:.38,side:THREE.DoubleSide}));
   brow.position.set(0,.10,.14);head.add(brow);

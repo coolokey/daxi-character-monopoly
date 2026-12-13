@@ -158,6 +158,10 @@ export function createDuelSoundManager({
     return muted;
   }
 
+  function isSilent() {
+    return muted || volume <= 0;
+  }
+
   function isUnlocked() {
     return unlocked;
   }
@@ -316,6 +320,7 @@ export function createDuelSoundManager({
   return {
     unlock,
     isMuted,
+    isSilent,
     isUnlocked,
     setMuted,
     toggleMuted,

@@ -290,6 +290,7 @@ export const poolAdapter = {
 
     const onKeyDown = ev => {
       if (disposed || sim.finished || sim.phase !== 'aiming') return;
+      if (document.activeElement === powerRange) return;
       const step = ev.shiftKey ? 0.025 : 0.075;
       if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
         ev.preventDefault();

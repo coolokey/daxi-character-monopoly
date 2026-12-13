@@ -16,6 +16,8 @@ const TUG_POSE_HEROES = new Set([
   'kendo-captain',
   'code-maker',
   'math-strategist',
+  'chess-tactician', 'astronomy-observer', 'puzzle-detective',
+  'language-magician', 'nature-researcher',
 ]);
 const LEFT_FACING_IDLE = new Set(['track-sprinter', 'astronomy-observer', 'nature-researcher']);
 
@@ -233,7 +235,7 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
     }
     const hasTugPose = TUG_POSE_HEROES.has(hero.id);
     const poseHtml = hasTugPose
-      ? `<img class="mini-hero-img" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色" onerror="this.hidden=true;this.nextElementSibling.hidden=false;"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
+      ? `<img class="mini-hero-img" data-fallback="tug" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
       : `<div class="tug-svg-wrap">${tugAthlete(hero)}</div>`;
 
     const badgeText = attacking

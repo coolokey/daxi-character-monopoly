@@ -12,11 +12,12 @@ import './race.css';
 import './marble.css';
 import './minigames/host.css';
 import './duel/view.css';
+import './hero-cards.css';
 import {createDiceStage} from './dice-stage.js';
 import {ZONES,ZONE_MAP,ROOMS,ROOM_MAP,DECORATIONS,ROUTE,ROUTE_EDGES,JUNCTIONS,JUNCTION_MAP,AVATARS,TILE_LABELS,TRACK_START,TRACK_END,STADIUM,CAMPUS_LANDMARKS,MAP_SCALE,BATTLE_SPAWNS} from './data.js';
 import {ITEMS,ITEM_MAP,MAX_BAG_SIZE,OVERFLOW_COINS,getItemPrice} from './items.js';
 import {LANDMARKS,LANDMARK_MAP,LANDMARK_GACHA_PRICE,STAR_MILESTONE_STEP,MAX_LANDMARK_CARDS} from './landmarks.js';
-import {createGame,createPracticeGame,createBattleGame,computeBattleScores,BATTLE_SCORE_FORMULA_TEXT,getPlayerAssetCounts,getRouteProgressIndex,getRealtimeRollCooldownMs,nextRealtimeRollTimestamp,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,consumePendingPeerCoins,buyLandmarkGacha,applyLandmarkCard,CAMPUS_BOOTHS,CAMPUS_BOOTH_MAP,isOpenBoothPlot,getBoothFee,getBoothOwnerBonus,getBoothUpgradeCost,canBuyBooth,buyBooth,canUpgradeBooth,upgradeBooth,resolveTerritoryAppeal,counterPenaltyWithUmbrella,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
+import {createGame,createPracticeGame,createBattleGame,computeBattleScores,BATTLE_SCORE_FORMULA_TEXT,getPlayerAssetCounts,getRouteProgressIndex,REALTIME_MIN_ROLL_MS,getRealtimeRollCooldownMs,nextRealtimeRollTimestamp,roll,setDiceCount,advance,getAvailableBranches,chooseBranch,resolveEvent,resolveMarble,resolveMinigame,resolveDuel,endTurn,recoverInterruptedTurn,answerRoom,canBuy,buyRoom,decorateRoom,getDecorateCost,getExpectedQuestionBonus,buyItem,useItem,consumePendingPeerCoins,buyLandmarkGacha,applyLandmarkCard,CAMPUS_BOOTHS,CAMPUS_BOOTH_MAP,isOpenBoothPlot,getBoothFee,getBoothOwnerBonus,getBoothUpgradeCost,canBuyBooth,buyBooth,canUpgradeBooth,upgradeBooth,resolveTerritoryAppeal,counterPenaltyWithUmbrella,restore,drawCard,nextCard,randomInt,SAVE_KEY,log} from './engine.js';
 import {spawnFloatText,spawnParticles,spawnConfetti,pulseScreen,playGachaReveal} from './juice.js';
 import {CHANCE,DESTINY,REFLECTIONS} from './content.js';
 import {play,startMusic,syncMusic,stopMusic} from './audio.js';
@@ -336,7 +337,7 @@ function stopBattleSession(){
  battleTimerHandle=null;
  cachedBattleRoom=null;
  battleFinishing=false;
- realtimeNextRollAt=0;
+ realtimeNextRollAt=0;cooldownTurn=null;clearTimeout(cooldownTimer);
  if($('battle-hud'))$('battle-hud').hidden=true;
 }
 function recordBoardActivityRanked(payload){
@@ -532,12 +533,25 @@ function updateBattleHud(){
  hud.innerHTML=`<span>房號 <b>${esc(game.roomCode||'LOCAL')}</b> · ${game.players.length} 人</span><span class="battle-timer">${timerBadge}</span><span>${duelCountLabel}</span><span>第 ${myRow?.rank||1} 名 · ${myRow?.score||0} 分</span><button type="button" id="battle-standings-btn">📊 戰況</button>`;
  if($('battle-standings-btn'))$('battle-standings-btn').onclick=()=>showBattleStandingsModal();
 }
+let cooldownTurn=null,cooldownTimer;
 function updateRealtimeRollButton(){
  const button=$('roll-btn'),label=$('roll-label'),hint=$('roll-hint');
- if(!button||!label||!hint||game?.mode!=='battle-realtime'||!['roll','end'].includes(game.phase))return;
+ clearTimeout(cooldownTimer);
+ if(!button||!label||!hint)return;
+ button.style.removeProperty('--cooldown');
+ if(game?.mode!=='battle-realtime'||!['roll','end'].includes(game.phase)||cachedBattleRoom?.raceState?.status==='running'||!isMyBattleTurn())return;
+ if(game.phase==='end'&&!animating&&!modal.open&&!game.pendingPenaltyVisit&&!duelView&&!minigameHost&&cooldownTurn!==game.turn){
+  cooldownTurn=game.turn;
+  realtimeNextRollAt=nextRealtimeRollTimestamp();
+ }
+ if(game.pendingPenaltyVisit)return;
  const waitMs=getRealtimeRollCooldownMs(realtimeNextRollAt),seconds=Math.ceil(waitMs/1000);
  const base=game.phase==='end'?'再擲一輪':'擲骰出發';
- label.textContent=waitMs>0?`${base}（${seconds} 秒）`:base;
+ if(waitMs>0){
+  button.style.setProperty('--cooldown', (100*waitMs/REALTIME_MIN_ROLL_MS)+'%');
+  cooldownTimer=setTimeout(updateRealtimeRollButton,Math.min(100,waitMs));
+ }
+ label.textContent=waitMs>0?`冷卻 ${seconds} 秒`:base;
  hint.textContent=waitMs>0?`再等 ${seconds} 秒`:`輪到 ${heroFor(game.current).name}・可擲骰`;
  button.disabled=Boolean(animating||!isMyBattleTurn()||waitMs>0);
  button.setAttribute('aria-label',label.textContent);
@@ -585,7 +599,7 @@ function syncHudActions(){
  }
  if($('summary-btn'))$('summary-btn').hidden=!game;
 }
-modal.addEventListener('close',()=>{lockedModal=false;});
+modal.addEventListener('close',()=>{lockedModal=false;updateRealtimeRollButton();});
 modal.addEventListener('cancel',e=>{if(lockedModal){e.preventDefault();return;}if(!game&&!$('start-game')&&!$('launch-practice')&&!$('launch-game')){e.preventDefault();closeModalOrHome();}});
 modal.addEventListener('click',e=>{if(e.target===modal&&!lockedModal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModalOrHome();}});
 
@@ -669,7 +683,7 @@ function selectPracticeHero(){
  let selectedHero=practiceHero();
  function draw(){
   const hero=HEROES.find(h=>h.id===selectedHero)||HEROES[0];
-  panel('選擇你的單人練習英雄',`<p>從 <b>校門口（行政大樓）</b> 出發，單人練習不會計入班級週榜，可隨時體驗全部 278 題與校園設施！</p><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-practice-hero="${h.id}" style="border-bottom:5px solid ${h.color}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-practice" class="primary">🎓 從校門口開始練習</button><button id="back-practice-setup" class="secondary">返回首頁</button></div>`,{close:true,locked:false,eyebrow:'SOLO PRACTICE · UNRANKED'});
+  panel('選擇你的單人練習英雄',`<p>從 <b>校門口（行政大樓）</b> 出發，單人練習不會計入班級週榜，可隨時體驗全部 278 題與校園設施！</p><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-practice-hero="${h.id}" style="--hero-color:${h.color}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-practice" class="primary">🎓 從校門口開始練習</button><button id="back-practice-setup" class="secondary">返回首頁</button></div>`,{close:true,locked:false,eyebrow:'SOLO PRACTICE · UNRANKED'});
   document.querySelectorAll('[data-practice-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.practiceHero;rememberHero(selectedHero);play('click',settings);speakHero(b.dataset.practiceHero,'turn',settings);draw();});
   $('back-practice-setup').onclick=setup;
   $('launch-practice').onclick=()=>{stopBattleSession();fullscreen();startMusic(settings);runId++;game=createPracticeGame(selectedHero);saved=null;modal.close();save();render();scene?.setMode('follow',true);say('turn');notify('🎓 單人練習開始！從校門口出發，本次練習不計入週榜。');};
@@ -792,7 +806,7 @@ function showJoinPracticeDuel(gameMode='duel'){
 }
 function selectHeroes(count){
  let current=0;const selected=AVATARS.slice(0,count).map(a=>a.heroId);
- function draw(){const hero=HEROES.find(h=>h.id===selected[current]);panel('選擇你的校園社團英雄',`<p>每位玩家選一位不同的角色。人物會以立體 Q 版造型，陪你走過真實校園配置。</p><div class="hero-player-tabs">${selected.map((id,i)=>`<button data-player-tab="${i}" class="${i===current?'selected':''}">玩家 ${i+1}・${HEROES.find(h=>h.id===id).name}</button>`).join('')}</div><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-hero="${h.id}" style="border-bottom:5px solid ${h.color}" class="${h.id===selected[current]?'selected':''}" ${selected.some((id,i)=>i!==current&&id===h.id)?'disabled':''}><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-game" class="primary">一起啟程・全螢幕遊玩</button><button id="back-setup" class="secondary">返回人數</button></div><p class="fineprint">開始時播放原創背景音樂，並向瀏覽器要求全螢幕。可隨時調整音量或退出全螢幕。</p>`,{close:true,locked:false,eyebrow:'12 CAMPUS HEROES · 3D ADVENTURE'});
+ function draw(){const hero=HEROES.find(h=>h.id===selected[current]);panel('選擇你的校園社團英雄',`<p>每位玩家選一位不同的角色。人物會以立體 Q 版造型，陪你走過真實校園配置。</p><div class="hero-player-tabs">${selected.map((id,i)=>`<button data-player-tab="${i}" class="${i===current?'selected':''}">玩家 ${i+1}・${HEROES.find(h=>h.id===id).name}</button>`).join('')}</div><div class="hero-selection"><div class="hero-preview" style="--hero-glow:${hero.color}"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><b>${hero.name}</b><span>${hero.role}</span></div><div class="hero-roster">${HEROES.map(h=>`<button data-hero="${h.id}" style="--hero-color:${h.color}" class="${h.id===selected[current]?'selected':''}" ${selected.some((id,i)=>i!==current&&id===h.id)?'disabled':''}><img src="${assetUrl(h.portrait)}" alt=""><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div></div><div class="button-row"><button id="launch-game" class="primary">一起啟程・全螢幕遊玩</button><button id="back-setup" class="secondary">返回人數</button></div><p class="fineprint">開始時播放原創背景音樂，並向瀏覽器要求全螢幕。可隨時調整音量或退出全螢幕。</p>`,{close:true,locked:false,eyebrow:'12 CAMPUS HEROES · 3D ADVENTURE'});
  document.querySelectorAll('[data-player-tab]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.playerTab);draw();});document.querySelectorAll('[data-hero]').forEach(b=>b.onclick=()=>{selected[current]=b.dataset.hero;play('click',settings);speakHero(b.dataset.hero,'turn',settings);draw();});$('back-setup').onclick=setup;
  $('launch-game').onclick=()=>{pendingEventDraft=null;stopBattleSession();fullscreen();startMusic(settings);runId++;game=createGame(count,selected);saved=null;modal.close();save();render();scene?.setMode('follow',true);say('turn');notify('輪到你時，鏡頭會從角色後方跟隨。可按「鳥瞰地圖」查看全校。');};
  }draw();
@@ -851,7 +865,6 @@ async function takeTurn(){
     render();notify(`已交棒給 ${game.players[game.current].name}！`);
    }
   }else if(game.mode==='battle-realtime'){
-   realtimeNextRollAt=nextRealtimeRollTimestamp();
    roll(game);await presentRollAndMove(runId);
   }else{
    play('turn',settings);say('turn');
@@ -863,7 +876,6 @@ async function takeTurn(){
  if(game.mode==='battle-realtime'){
   const waitMs=getRealtimeRollCooldownMs(realtimeNextRollAt);
   if(waitMs>0){notify(`⏳ 統一行動節奏：請稍候 ${Math.ceil(waitMs/1000)} 秒再擲骰。`);return;}
-  realtimeNextRollAt=nextRealtimeRollTimestamp();
  }
  const token=runId;roll(game);await presentRollAndMove(token);
 }
@@ -1622,6 +1634,7 @@ function showBag(tab='bag',selectedIdx=null){
  document.querySelectorAll('[data-remote-step]').forEach(b=>b.onclick=async()=>{
   const step=Number(b.dataset.remoteStep);
   try{
+   if(game.mode==='battle-realtime'&&getRealtimeRollCooldownMs(realtimeNextRollAt)>0){notify('擲骰冷卻中，請稍候');return;}
    const token=runId;useItem(game,selectedIdx,{step});modal.close();say('special');
    await presentRollAndMove(token,'🎯 遙控小骰子發動！','');
   }catch(err){notify(err.message);}
@@ -1768,7 +1781,7 @@ async function refreshCloudSave(){
  return cloudSaveInfo;
 }
 function heroBadgeOption(selectedHero){
- return HEROES.map(h=>`<button type="button" data-online-hero="${h.id}" style="border-bottom:5px solid ${h.color}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"><span>${h.name}</span></button>`).join('');
+ return HEROES.map(h=>`<button type="button" data-online-hero="${h.id}" style="--hero-color:${h.color}" class="${h.id===selectedHero?'selected':''}"><img src="${assetUrl(h.portrait)}" alt="${h.name}"><span>${h.name}</span></button>`).join('');
 }
 function modeBannerHtml(){
  return getOnlineMode()==='supabase'
@@ -1803,7 +1816,7 @@ function showAccountModal(tab='pin'){
   $('acct-logout').onclick=e=>switchAccount(e.currentTarget);
   return;
  }
- let selectedHero=HEROES[0].id;
+ let selectedHero=practiceHero();
  const googleOn=isGoogleAuthEnabled();
  const activeTab=(tab==='google'&&googleOn)?'google':'pin';
  const tabsHtml=googleOn
@@ -1814,7 +1827,7 @@ function showAccountModal(tab='pin'){
   :`<div class="online-form"><div class="pin-grid"><label class="online-field">班級（3 碼，如 701）<input id="google-class" type="text" inputmode="numeric" maxlength="3" placeholder="例：803"></label><label class="online-field">排行榜暱稱<input id="google-nick" type="text" maxlength="16" placeholder="例：大溪小太陽"></label></div><div class="online-field">選擇代表英雄<div id="online-hero-grid" class="hero-mini-picker">${heroBadgeOption(selectedHero)}</div></div><div id="acct-form-error" class="feedback" role="alert" aria-live="polite" hidden></div><button id="google-submit-btn" class="primary">🔑 使用 Google 帳號一鍵登入</button></div>`;
  panel('加入校園榮譽週榜',`${modeBannerHtml()}${tabsHtml}${formHtml}<p class="privacy-note" style="margin-top:12px">🛡️ 隱私保護：排行榜僅公開「班級代碼＋自訂暱稱」，座號僅本人帳號可見。不登入也能當訪客自由遊玩！</p><button id="acct-guest-close" class="secondary" style="width:100%;margin-top:10px">${game?'訪客先逛逛':'← 返回遊戲首頁'}</button>`,{eyebrow:googleOn?'DUAL-TRACK SIGN IN':'CLASS PIN SIGN IN'});
  document.querySelectorAll('[data-acct-tab]').forEach(b=>b.onclick=()=>showAccountModal(b.dataset.acctTab));
- document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
+ document.querySelectorAll('[data-online-hero]').forEach(b=>b.onclick=()=>{selectedHero=b.dataset.onlineHero;rememberHero(selectedHero);document.querySelectorAll('[data-online-hero]').forEach(x=>x.classList.toggle('selected',x===b));});
  document.querySelectorAll('#pin-class,#pin-seat,#pin-code,#pin-nick,#google-class,#google-nick').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
  if($('pin-submit-btn'))$('pin-submit-btn').onclick=async()=>{
   const clsEl=$('pin-class'),seatEl=$('pin-seat'),codeEl=$('pin-code'),nickEl=$('pin-nick');

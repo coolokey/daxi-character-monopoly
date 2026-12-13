@@ -1,0 +1,29 @@
+#modal-content :is(.hero-roster, .hero-mini-picker) button[style] {
+  position: relative;
+  background: color-mix(in srgb, var(--hero-color) 15%, white);
+  border: 2px solid color-mix(in srgb, var(--hero-color) 45%, white);
+  color: #182c42;
+}
+#modal-content :is(.hero-roster, .hero-mini-picker) button.selected {
+  background: color-mix(in srgb, var(--hero-color) 34%, white);
+  border-color: var(--hero-color);
+  box-shadow: 0 2px 0 var(--hero-color);
+}
+#modal-content :is(.hero-roster, .hero-mini-picker) button.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  font: bold 13px/17px sans-serif;
+  color: white;
+  background: color-mix(in srgb, var(--hero-color) 64%, black);
+}
+
+#roll-btn[style*="--cooldown"] {
+  opacity: 1;
+  background: linear-gradient(to right, #ffd36c var(--cooldown), #ffefbe var(--cooldown));
+  color: #382b13;
+}

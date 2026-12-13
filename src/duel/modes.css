@@ -395,25 +395,23 @@
 .mini-empty small { display: block; font-size: 12px; }
 
 /* 拔河：專屬無道具拉繩選手與明顯旗幟移動 */
+.mini-arena-tug { --rope-y: 60%; }
 .mini-puller {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 5%;
-  height: 70%;
+  inset: var(--rope-y) 0 auto;
+  height: 65%;
   display: flex;
-  align-items: flex-end;
   justify-content: center;
-  transform-origin: 50% 88%;
-  transform: rotate(-4deg);
-  transition: transform 0.25s ease-out;
-  animation: puller-strain-tug-left 1.6s ease-in-out infinite alternate;
+  align-items: flex-start;
+  transform-origin: center top;
+  animation: puller-strain 1.6s ease-in-out infinite alternate;
 }
+.mini-team-right .mini-puller { scale: -1 1; }
 
 .mini-puller:before {
   content: '';
   position: absolute;
-  bottom: 1%;
+  top: 46%;
   width: 48%;
   height: 11%;
   background: rgba(16, 36, 48, 0.48);
@@ -421,31 +419,24 @@
   filter: blur(7px);
 }
 
-.mini-hero-img,
-.tug-svg-wrap,
-.tug-athlete-svg {
+.mini-hero-img, .tug-svg-wrap {
   position: relative;
   z-index: 2;
-  height: 100%;
-  max-width: 94%;
   width: auto;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 8px 6px rgba(14, 32, 52, 0.52));
+  height: auto;
+  max-height: 100%;
+  max-width: 94%;
+  flex: none;
+  transform-origin: var(--grip-x, 75%) var(--grip-y, 54%);
+  transform: translateY(calc(-1 * var(--grip-y, 54%))) rotate(var(--grip-angle, 0deg));
+  filter: drop-shadow(0 6px 4px rgba(14, 32, 52, .42));
 }
-
-.tug-svg-wrap { display: flex; align-items: flex-end; justify-content: center; }
+.tug-svg-wrap { height: 100%; aspect-ratio: 220 / 236; }
+.tug-athlete-svg { display: block; height: 100%; width: 100%; }
 .tug-svg-wrap[hidden], .mini-hero-img[hidden] { display: none; }
 
-.mini-team-right .mini-puller {
-  transform: scaleX(-1) rotate(-4deg);
-  animation-name: puller-strain-tug-right;
-}
-
-.mini-team.is-performing .mini-puller { animation: puller-heave-left 0.72s cubic-bezier(0.22, 0.9, 0.3, 1); }
-.mini-team-right.is-performing .mini-puller { animation-name: puller-heave-right; }
-.mini-team.is-struck .mini-puller { animation: puller-slip-left 0.65s ease-out; }
-.mini-team-right.is-struck .mini-puller { animation-name: puller-slip-right; }
+.mini-team.is-performing .mini-puller { animation: puller-heave .72s ease-out; }
+.mini-team.is-struck .mini-puller { animation: puller-slip .65s ease-out; }
 
 .mini-badge {
   position: absolute;
@@ -470,20 +461,19 @@
 .tug-rope {
   position: absolute;
   z-index: 2;
-  top: 63%;
-  left: calc(22% + var(--pull-visual, 0%));
-  width: 56%;
+  top: var(--rope-y);
+  left: 0;
+  width: 100%;
   height: 22px;
   transform: translateY(-50%);
-  transition: left 0.62s cubic-bezier(0.18, 0.9, 0.3, 1.15);
   filter: drop-shadow(0 4px 3px rgba(24, 32, 42, 0.45));
 }
 
-.tug-rope-svg { display: block; width: 100%; height: 100%; }
+.tug-rope-svg { display: block; margin-inline: auto; width: 60%; height: 100%; }
 
 .tug-flag {
   position: absolute;
-  left: 50%;
+  left: calc(50% + var(--pull-visual, 0%));
   top: -20px;
   transform: translateX(-50%);
   font-size: 42px;
@@ -493,17 +483,18 @@
 }
 
 .tug-rope.is-pulling {
-  animation: rope-shift 0.62s cubic-bezier(0.18, 0.9, 0.3, 1.15);
+
   filter: drop-shadow(0 0 8px rgba(255, 224, 85, 0.92)) drop-shadow(0 4px 3px rgba(24, 32, 42, 0.45));
 }
-.tug-rope.is-slipping { animation: rope-slip 0.58s ease-out; }
+.tug-rope.is-pulling .tug-flag { animation: rope-shift .62s ease-out; }
+.tug-rope.is-slipping .tug-flag { animation: rope-slip 0.58s ease-out; }
 .tug-rope.is-near-win { filter: drop-shadow(0 0 10px rgba(255, 198, 56, 0.85)) drop-shadow(0 4px 3px rgba(24, 32, 42, 0.45)); }
 .tug-steps-pill.is-near-win {
   border-color: #fbbf24;
   box-shadow: 0 0 12px rgba(251, 191, 36, 0.65), 0 3px 0 rgba(8, 24, 32, 0.65);
 }
 .mini-team.is-victory .mini-puller { animation: puller-victory 0.85s ease-in-out infinite alternate; }
-.mini-team-right.is-victory .mini-puller { animation-name: puller-victory-right; }
+
 
 .tank-camera-layer {
   position: relative;
@@ -516,25 +507,17 @@
 .tank-camera-layer.is-following-from-right { animation: tank-cam-follow-right 0.96s ease-in-out both; }
 
 @keyframes rope-shift {
-  from { left: calc(22% + var(--pull-from-visual, 0%)); }
-  to { left: calc(22% + var(--pull-visual, 0%)); }
+  from { left: calc(50% + var(--pull-from-visual, 0%)); }
+  to { left: calc(50% + var(--pull-visual, 0%)); }
 }
 
 @keyframes rope-slip {
-  0% { left: calc(22% + var(--pull-from-visual, 0%)); }
-  45% { left: calc(22% + var(--pull-visual, 0%)); }
-  100% { left: calc(22% + var(--pull-from-visual, 0%)); }
+  0% { left: calc(50% + var(--pull-from-visual, 0%)); }
+  45% { left: calc(50% + var(--pull-visual, 0%)); }
+  100% { left: calc(50% + var(--pull-from-visual, 0%)); }
 }
 
-@keyframes puller-victory {
-  0% { transform: translateY(0) rotate(-3deg); }
-  100% { transform: translateY(-6%) rotate(-7deg) scale(1.04); }
-}
-
-@keyframes puller-victory-right {
-  0% { transform: scaleX(-1) translateY(0) rotate(-3deg); }
-  100% { transform: scaleX(-1) translateY(-6%) rotate(-7deg) scale(1.04); }
-}
+@keyframes puller-victory { to { transform: scaleY(1.04) translateX(-2%); } }
 
 @keyframes tank-cam-follow-left {
   0% { transform: scale(1) translateX(0); }
@@ -855,12 +838,9 @@
 #tank-fire:disabled { opacity: 0.5; }
 
 /* 動畫 */
-@keyframes puller-strain-tug-left { 0% { transform: rotate(-2deg) translateX(0); } 100% { transform: rotate(-6deg) translateX(-2%); } }
-@keyframes puller-strain-tug-right { 0% { transform: scaleX(-1) rotate(-2deg) translateX(0); } 100% { transform: scaleX(-1) rotate(-6deg) translateX(-2%); } }
-@keyframes puller-heave-left { 35% { transform: translateX(-11%) rotate(-10deg) scale(1.05); } 75% { transform: translateX(-5%) rotate(-6deg); } }
-@keyframes puller-heave-right { 35% { transform: scaleX(-1) translateX(-11%) rotate(-10deg) scale(1.05); } 75% { transform: scaleX(-1) translateX(-5%) rotate(-6deg); } }
-@keyframes puller-slip-left { 45% { transform: translateX(8%) rotate(5deg); } }
-@keyframes puller-slip-right { 45% { transform: scaleX(-1) translateX(8%) rotate(5deg); } }
+@keyframes puller-strain { to { transform: scaleY(.975) translateX(-1%); } }
+@keyframes puller-heave { 35% { transform: translateX(-5%) scaleY(.94); } }
+@keyframes puller-slip { 45% { transform: translateX(4%) scaleY(1.03); } }
 @keyframes pilot-aim-bob { 0% { transform: translateX(-50%) rotate(2deg); } 100% { transform: translateX(-48%) rotate(6deg) translateY(2px); } }
 @keyframes pilot-aim-bob-flipped { 0% { transform: translateX(-50%) scaleX(-1) rotate(-2deg); } 100% { transform: translateX(-48%) scaleX(-1) rotate(-6deg) translateY(2px); } }
 @keyframes lever-operate { 0% { transform: rotate(-10deg); } 100% { transform: rotate(12deg); } }
@@ -903,8 +883,8 @@
   .tug-steps-pill { top: 6px; font-size: 11px; padding: 3px 10px; }
   .tug-scale { width: 94%; font-size: 9px; }
   .mini-team { width: 45%; }
-  .mini-puller { height: 64%; bottom: 6%; }
-  .tug-rope { top: 63%; height: 18px; }
+  .mini-puller { height: 64%; }
+  .tug-rope { height: 18px; }
   .tug-flag { font-size: 32px; top: -15px; }
   .mini-tank { width: 44%; bottom: 8%; }
   .tank-lane { padding: 0 8% 3px; }

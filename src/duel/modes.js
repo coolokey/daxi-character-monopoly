@@ -8,17 +8,21 @@ export const DUEL_MODES = Object.freeze({
   tank: { title: '校門坦克大戰', note: '答對裝填砲彈，調角度與火力親手瞄準發射', icon: '▰' },
 });
 const ids = Object.keys(DUEL_MODES);
-const TUG_POSE_HEROES = new Set([
-  'basketball-ace',
-  'track-sprinter',
-  'science-maker',
-  'street-dancer',
-  'kendo-captain',
-  'code-maker',
-  'math-strategist',
-  'chess-tactician', 'astronomy-observer', 'puzzle-detective',
-  'language-magician', 'nature-researcher',
-]);
+// Midpoint between the two fists (% of the cropped sprite) and grip slope correction.
+const TUG_GRIPS = {
+  'basketball-ace': [78, 48, 5],
+  'track-sprinter': [80, 47, 4],
+  'street-dancer': [80, 38, 9],
+  'kendo-captain': [77, 49, 4],
+  'science-maker': [79, 47, -3],
+  'code-maker': [79, 50, 6],
+  'math-strategist': [78, 49, 5],
+  'chess-tactician': [78, 49, 5],
+  'astronomy-observer': [79, 47, 5],
+  'puzzle-detective': [80, 49, 5],
+  'language-magician': [80, 48, 5],
+  'nature-researcher': [79, 46, 8],
+};
 const LEFT_FACING_IDLE = new Set(['track-sprinter', 'astronomy-observer', 'nature-researcher']);
 
 // 只依不可變的對決識別抽選。房主／房客／重連使用同一值，不送客戶端答案或改伺服器判題。
@@ -233,9 +237,10 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
         </div>
       </div>`;
     }
-    const hasTugPose = TUG_POSE_HEROES.has(hero.id);
+    const hasTugPose = Object.hasOwn(TUG_GRIPS, hero.id);
+    const [gripX, gripY, angle] = TUG_GRIPS[hero.id] || [75, 54, 0];
     const poseHtml = hasTugPose
-      ? `<img class="mini-hero-img" data-fallback="tug" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
+      ? `<img class="mini-hero-img" style="--grip-x:${gripX}%;--grip-y:${gripY}%;--grip-angle:${angle}deg" data-fallback="tug" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
       : `<div class="tug-svg-wrap">${tugAthlete(hero)}</div>`;
 
     const badgeText = attacking

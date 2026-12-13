@@ -1,4 +1,5 @@
 import './style.css';
+import {captureBattleTurn,restoreBattleTurn} from './battle-resume.js';
 import './revamp.css';
 import './festival.css';
 import './carnival.css';
@@ -1177,7 +1178,7 @@ function clearOtherPlayerQuestion(){
   pendingEventDraft=null;lockedModal=false;modal.close();notify('等待其他玩家作答');
  }
 }
-function presentEvent(){
+function presentEvent(resumedDraft=null){
  if(!isMyBattleTurn()){notify('等待其他玩家作答');return;}
  if(!game||!['event','room'].includes(game.phase)||duelView||raceView)return;play('card',settings);const tile=ROUTE[game.players[game.current].position],room=game.phase==='room'?ROOM_MAP[tile.roomId]:null;const e=room?{kind:'quest',zone:room.zone,eventIndex:(game.players[game.current].position+game.current+game.turn)%2,id:`room-${room.id}`}:game.queue[0];
  if(e.kind==='marble'){presentMarbleEvent(e);return;}
@@ -1190,8 +1191,17 @@ function presentEvent(){
  const event=isNewDraft?(room?drawRoomQuestion(game,room):drawZoneQuestion(game,e)):pendingEventDraft.event,zone=ZONE_MAP[e.zone];
  if(isNewDraft){
   pendingEventDraft={key:draftKey,event,choicesList:null,solved:false,hadWrong:false,feedback:'',doorForce:70,techStep:0};
+  if(resumedDraft){
+   const {solved,hadWrong,feedback,doorForce,techStep,order}=resumedDraft;
+   Object.assign(pendingEventDraft,{solved:solved===true,hadWrong:hadWrong===true,
+    feedback:typeof feedback==='string'?feedback:'',doorForce:Number(doorForce)||0,techStep:Number(techStep)||0});
+   if(Array.isArray(order)&&order.length===event.options?.length){
+    const choices=order.map(text=>event.options.find(o=>o.text===text));
+    if(choices.every(Boolean)&&new Set(choices).size===choices.length)pendingEventDraft.choicesList=choices;
+   }
+  }
   save();
-  if(isBattleMode()&&game.roomCode&&event?.id)void recordBattleQuestion(game.roomCode,event.id).catch(()=>null);
+  if(!resumedDraft&&isBattleMode()&&game.roomCode&&event?.id)void recordBattleQuestion(game.roomCode,event.id).catch(()=>null);
  }
  const badgeCls=event.funType==='brain-teaser'?'intro-badge is-fun-teaser':event.funType==='riddle'?'intro-badge is-fun-riddle':'intro-badge';
  const badgeText=event.funType==='brain-teaser'
@@ -2183,7 +2193,15 @@ async function finalizeAndShowBattleResults(latestState=null){
  render();
  showBattleResultsModal();
 }
-function enterActiveBattle(state){
+const battleTurnKey='daxi-battle-turn-v1';
+function rememberBattleTurn(){
+ try{
+  const snapshot=captureBattleTurn(game,cachedBattleRoom,pendingEventDraft);
+  if(snapshot)sessionStorage.setItem(battleTurnKey,JSON.stringify(snapshot));
+  else sessionStorage.removeItem(battleTurnKey);
+ }catch{ /* Storage may be unavailable. Server state is still usable. */ }
+}
+function enterActiveBattle(state,{reconnect=false}={}){
  pendingEventDraft=null;stopBattleSession();
  const {room,players}=state,me=getProfile();
  const foundIdx=players.findIndex(p=>p.userId===me?.userId);
@@ -2211,13 +2229,25 @@ function enterActiveBattle(state){
  if(engineMode==='battle-turn')game.current=Math.max(0,Math.min(room.currentTurnIndex||0,game.players.length-1));
  applyRemoteBattleProperties(room.properties);
  applyRemoteBattleBooths(room.booths);
+ let checkpoint=null;
+ try{
+  const raw=sessionStorage.getItem(battleTurnKey);
+  sessionStorage.removeItem(battleTurnKey);
+  if(reconnect&&raw){
+   const saved=JSON.parse(raw);
+   if(restoreBattleTurn(game,room,saved))checkpoint=saved;
+  }
+ }catch{ /* Ignore an unreadable tab checkpoint. */ }
  mergeSharedRecentQuestions(game,room.recentQuestions);
  fullscreen();startMusic(settings);runId++;modal.close();render();scene?.setMode('follow',true);say('turn');
  scene?.setDuelTiles?.(game.duelTiles);
  handleRaceState(room,players);
  checkRoomDuel(room);
  const mySpawn=BATTLE_SPAWNS.find(s=>s.id===game.players[myIdx]?.spawnId);
- notify(`🚀 對戰開始！你的起點在「${mySpawn?.name||'校園大門'}」！`);
+ if(reconnect){
+  notify(`已回到對戰・第 ${tileNumber(game.players[myIdx].position)} 格`);
+  if(checkpoint&&['room','event'].includes(game.phase)&&!raceView&&!duelMatchId)presentEvent(checkpoint.draft);
+ }else notify(`🚀 對戰開始！你的起點在「${mySpawn?.name||'校園大門'}」！`);
 
  activeBattleSub=subscribeBattleRoom(room.roomCode,{
   onRoomUpdate:nextRoom=>{
@@ -2343,7 +2373,7 @@ $('properties-btn').onclick=showProperties;$('minimap').onclick=()=>{setJourneyO
 $('board').addEventListener('viewchange',e=>{$('view-label').textContent=e.detail==='follow'?'第三人稱・跟隨本回合角色':'街區鳥瞰・小地圖查看全校';$('focus-btn').classList.toggle('selected',e.detail==='follow');$('home-view').classList.toggle('selected',e.detail==='bird');});
 document.querySelectorAll('[data-dice-count]').forEach(b=>b.onclick=()=>{setJourneyOpen(false);if(animating)return;if(!game){notify('選角開始後，可在每回合擲骰前選擇骰子顆數。');return;}try{setDiceCount(game,Number(b.dataset.diceCount));save();render();play('click',settings);}catch(e){notify(e.message);}});
 document.addEventListener('fullscreenchange',()=>{$('fullscreen-btn').textContent=document.fullscreenElement?'退出全螢幕':'全螢幕';});
-window.addEventListener('pagehide',e=>{save();if(!e.persisted){stopBattleSession();diceStage.dispose();scene?.dispose();}});
+window.addEventListener('pagehide',e=>{if(!e.persisted)rememberBattleTurn();save();if(!e.persisted){stopBattleSession();diceStage.dispose();scene?.dispose();}});
 renderOnlineHeader();
 const inviteRoomCode=normalizeRoomCode(new URLSearchParams(window.location.search).get('room')||'');
 void initOnline().then(async res=>{
@@ -2353,7 +2383,7 @@ void initOnline().then(async res=>{
   try{
    const st=await getBattleRoomState(code);
    if(!game&&$('start-game')&&getProfile()?.userId===uid&&st?.room.status==='playing'&&st.players.some(p=>p.userId===uid)){
-    renderOnlineHeader();enterActiveBattle(st);return;
+    renderOnlineHeader();enterActiveBattle(st,{reconnect:true});return;
    }
    if(st?.room.status!=='playing')sessionStorage.removeItem(key);
   }catch{notify('對戰重連失敗，請重新輸入房號。');}

@@ -753,7 +753,9 @@ export function createDuelView({
     lastStatus = state.status;
 
     const newEvent = seq > lastEventSeq && lastEventSeq >= 0 ? state.lastEvent : null;
-    if (state.pendingShot && seq === lastEventSeq && active) return;
+    // A poll queued during answer feedback still needs its first panel render.
+    // Only preserve an existing panel when the player is already interacting.
+    if (state.pendingShot && seq === lastEventSeq && active && root.querySelector('.tank-aim-panel')) return;
     lastEventSeq = seq;
 
     if (newEvent && root.isConnected) {

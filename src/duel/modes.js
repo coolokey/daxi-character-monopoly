@@ -8,20 +8,21 @@ export const DUEL_MODES = Object.freeze({
   tank: { title: '校門坦克大戰', note: '答對裝填砲彈，調角度與火力親手瞄準發射', icon: '▰' },
 });
 const ids = Object.keys(DUEL_MODES);
-// Midpoint between the two fists (% of the cropped sprite) and grip slope correction.
+// Pivot (%), rotation, source width at 512px height, then exposed rope
+// between the inner edges of the fists (% of the leveled pose).
 const TUG_GRIPS = {
-  'basketball-ace': [78, 48, 5],
-  'track-sprinter': [80, 47, 4],
-  'street-dancer': [80, 38, 9],
-  'kendo-captain': [77, 49, 4],
-  'science-maker': [79, 47, -3],
-  'code-maker': [79, 50, 6],
-  'math-strategist': [78, 49, 5],
-  'chess-tactician': [78, 49, 5],
-  'astronomy-observer': [79, 47, 5],
-  'puzzle-detective': [80, 49, 5],
-  'language-magician': [80, 48, 5],
-  'nature-researcher': [79, 46, 8],
+  'basketball-ace': [78, 49, 11, 385, 74, 83],
+  'track-sprinter': [80, 49, 11, 378, 73, 82],
+  'street-dancer': [80, 37.5, 13, 333, 0, 0], // fists touch
+  'kendo-captain': [77, 50.5, 12, 356, 72, 83],
+  'science-maker': [79, 46.5, 15, 376, 75, 77],
+  'code-maker': [79, 50, 13, 368, 75, 82],
+  'math-strategist': [78, 49, 12, 385, 74, 82],
+  'chess-tactician': [78, 49.5, 8, 437, 73, 82],
+  'astronomy-observer': [79, 47.5, 12, 402, 73, 79],
+  'puzzle-detective': [80, 49.5, 9, 427, 76, 85],
+  'language-magician': [80, 48, 10, 385, 77, 83],
+  'nature-researcher': [79, 46, 13, 461, 74, 82],
 };
 const LEFT_FACING_IDLE = new Set(['track-sprinter', 'astronomy-observer', 'nature-researcher']);
 
@@ -238,9 +239,9 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
       </div>`;
     }
     const hasTugPose = Object.hasOwn(TUG_GRIPS, hero.id);
-    const [gripX, gripY, angle] = TUG_GRIPS[hero.id] || [75, 54, 0];
+    const [gripX, gripY, angle, width, start, end] = TUG_GRIPS[hero.id] || [75, 54, 0];
     const poseHtml = hasTugPose
-      ? `<img class="mini-hero-img" style="--grip-x:${gripX}%;--grip-y:${gripY}%;--grip-angle:${angle}deg" data-fallback="tug" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div>`
+      ? `<div class="grip-frame" style="aspect-ratio:${width}/512;--gap-left:${start}%;--gap-width:${end-start}%"><img class="mini-hero-img" style="--grip-x:${gripX}%;--grip-y:${gripY}%;--grip-angle:${angle}deg" data-fallback="tug" src="${escape(`${base}duel/dd2p/campus-heroes/${hero.id}/tug.webp`)}" alt="${escape(hero.name)}角色"><div class="tug-svg-wrap" hidden>${tugAthlete(hero)}</div></div>`
       : `<div class="tug-svg-wrap">${tugAthlete(hero)}</div>`;
 
     const badgeText = attacking
@@ -264,8 +265,10 @@ export function buildMiniArena(mode, state, effect, base, heroes, sceneUrl, opti
   const beforeProg = computeTugProgress(before, state.questionIndex, mySeat);
   const isWrongSlip = mode === 'tug' && Boolean(effect && !effect.correct && effect.player);
   const slipOffset = isWrongSlip ? (playingActor === 'left' ? 5.5 : -5.5) : 0;
-  const targetOffset = tugProg.visualOffsetPct + slipOffset;
-  const fromOffset = beforeProg.visualOffsetPct;
+  // Reserve the ends for the athletes even at the winning score.
+  const flagOffset = pct => Math.max(-10, Math.min(10, pct * 0.45));
+  const targetOffset = flagOffset(tugProg.visualOffsetPct + slipOffset);
+  const fromOffset = flagOffset(beforeProg.visualOffsetPct);
 
   const tug = `<div class="tug-steps-pill${tugProg.nearWin ? ' is-near-win' : ''}" aria-live="polite">${escape(tugProg.stepsText)}</div>
     <div class="tug-lane" aria-hidden="true">

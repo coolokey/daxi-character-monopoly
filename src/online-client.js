@@ -771,6 +771,8 @@ export async function submitDailyBlitz({ questionIds = [], firstTryCount = 0, fi
  * 記錄主棋盤學習與互助事件（以佇列序列化避免並行競爭；訪客自動跳過）。
  */
 export function recordBoardActivity(opts = {}) {
+  const userId = currentProfile?.userId;
+  if (!userId) return Promise.resolve(null);
   const run = async () => {
     const {
       pointsDelta = 0,
@@ -779,7 +781,7 @@ export function recordBoardActivity(opts = {}) {
       firstTryCorrect = true,
       unlockedLandmarks = null,
     } = opts;
-    if (!currentProfile) return null;
+    if (currentProfile?.userId !== userId) return null;
     const now = new Date();
     const dateKey = getTaipeiDateKey(now);
     const weekKey = getTaipeiWeekKey(now);
@@ -796,22 +798,25 @@ export function recordBoardActivity(opts = {}) {
           const { error: lmErr } = await supabase
             .from('public_profiles')
             .update({ unlocked_landmarks: merged, updated_at: new Date().toISOString() })
-            .eq('user_id', currentProfile.userId);
+            .eq('user_id', userId);
+          if (currentProfile?.userId !== userId) return null;
           if (!lmErr) currentProfile.unlockedLandmarks = merged;
         }
         if (solvedQuestionId) {
           await supabase.from('solved_questions').upsert(
-            { user_id: currentProfile.userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
+            { user_id: userId, question_id: solvedQuestionId, first_try_correct: Boolean(firstTryCorrect) },
             { onConflict: 'user_id,question_id' }
           );
         }
+        if (currentProfile?.userId !== userId) return null;
         const { data: existing } = await supabase
           .from('weekly_stats')
           .select('*')
           .eq('week_key', weekKey)
-          .eq('user_id', currentProfile.userId)
+          .eq('user_id', userId)
           .maybeSingle();
 
+        if (currentProfile?.userId !== userId) return null;
         const prevActiveDate = maxDateKey(currentProfile.lastBlitzDate, existing?.daily_board_date);
         if (hadActivity && (prevActiveDate !== dateKey || (currentProfile.streakDays || 0) === 0)) {
           const streakInputDate = prevActiveDate === dateKey && (currentProfile.streakDays || 0) === 0 ? null : prevActiveDate;
@@ -827,7 +832,8 @@ export function recordBoardActivity(opts = {}) {
               freeze_used_week: streakNext.freezeUsedWeek,
               updated_at: new Date().toISOString(),
             })
-            .eq('user_id', currentProfile.userId);
+            .eq('user_id', userId);
+          if (currentProfile?.userId !== userId) return null;
           if (!sErr) {
             currentProfile = {
               ...currentProfile,
@@ -845,12 +851,13 @@ export function recordBoardActivity(opts = {}) {
         const { count: solvedTotal } = await supabase
           .from('solved_questions')
           .select('*', { count: 'exact', head: true })
-          .eq('user_id', currentProfile.userId);
+          .eq('user_id', userId);
 
+        if (currentProfile?.userId !== userId) return null;
         const { error: wErr } = await supabase.from('weekly_stats').upsert(
           {
             week_key: weekKey,
-            user_id: currentProfile.userId,
+            user_id: userId,
             class_code: currentProfile.classCode,
             league_group: existing?.league_group || 1,
             weekly_points: (existing?.weekly_points || 0) + capped.granted,
@@ -870,15 +877,15 @@ export function recordBoardActivity(opts = {}) {
     }
 
     const store = readLocalStore();
-    const acct = store.accounts[currentProfile.userId];
+    const acct = store.accounts[userId];
     if (!acct) return null;
 
     if (Array.isArray(unlockedLandmarks) && unlockedLandmarks.length) {
       acct.unlockedLandmarks = Array.from(new Set([...(acct.unlockedLandmarks || []), ...unlockedLandmarks]));
     }
-    const solved = new Set(store.solvedQuestions[currentProfile.userId] || []);
+    const solved = new Set(store.solvedQuestions[userId] || []);
     if (solvedQuestionId) solved.add(solvedQuestionId);
-    store.solvedQuestions[currentProfile.userId] = Array.from(solved);
+    store.solvedQuestions[userId] = Array.from(solved);
 
     const w = ensureLocalWeeklyRow(store, acct, weekKey);
     const prevActiveDate = maxDateKey(acct.lastBlitzDate, maxDateKey(acct.lastActiveDate, w.dailyBoardDate));
@@ -911,11 +918,13 @@ export function recordBoardActivity(opts = {}) {
 
 export function saveCloudGame(gameState) {
   if (!supabase || !currentProfile || !gameState) return Promise.resolve(false);
+  const userId = currentProfile.userId;
   const snapshot = structuredClone(gameState);
   const run = async () => {
     try {
+      if (currentProfile?.userId !== userId) return false;
       const { error } = await supabase.from('cloud_saves').upsert(
-        { user_id: currentProfile.userId, save_version: 4, payload: snapshot, updated_at: new Date().toISOString() },
+        { user_id: userId, save_version: 4, payload: snapshot, updated_at: new Date().toISOString() },
         { onConflict: 'user_id' }
       );
       return !error;
@@ -929,13 +938,16 @@ export function saveCloudGame(gameState) {
 
 export async function loadCloudGame() {
   if (!supabase || !currentProfile) return null;
+  const userId = currentProfile.userId;
   try {
+    await cloudSaveQueue;
+    if (currentProfile?.userId !== userId) return null;
     const { data, error } = await supabase
       .from('cloud_saves')
       .select('payload, updated_at')
       .eq('user_id', currentProfile.userId)
       .maybeSingle();
-    if (error || !data?.payload) return null;
+    if (currentProfile?.userId !== userId || error || !data?.payload) return null;
     return { payload: data.payload, updatedAt: data.updated_at || null };
   } catch {
     return null;

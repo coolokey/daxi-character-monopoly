@@ -167,7 +167,7 @@ function renderDuelState(state){
     const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
     try{const next=await duelClient.fire(id,angle,power);if(duelMatchId===id)renderDuelState(next);}
     catch(err){notify(err.message);await refreshDuelState();}
-    finally{duelBusy=false;const fireButton=duelView?.root.querySelector('#tank-fire');if(fireButton)fireButton.disabled=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+    finally{duelBusy=false;const fireButton=duelView?.root.querySelector('#tank-fire');if(fireButton)fireButton.disabled=false;scheduleDuelPoll(id,duelSyncEpoch);}
    },
    onAnswer:async(index,choice)=>{
     if(!me||me!==getProfile()?.userId||!duelLatest?.eligible?.includes(me)||duelLatest.questionIndex!==index)return;
@@ -175,14 +175,14 @@ function renderDuelState(state){
     const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
     try{const next=await duelClient.answer(id,index,choice);if(duelMatchId===id)renderDuelState(next);}
     catch(err){notify(err.message);await refreshDuelState();}
-    finally{duelBusy=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+    finally{duelBusy=false;scheduleDuelPoll(id,duelSyncEpoch);}
    },
    onAccept:async()=>{
     if(duelBusy||!duelMatchId)return;
     const id=duelMatchId;duelBusy=true;duelSyncEpoch++;clearTimeout(duelPollTimer);duelPollTimer=null;
     try{const next=await duelClient.acceptFormal(id);if(duelMatchId===id)renderDuelState(next);}
     catch(err){notify(err.message);}
-    finally{duelBusy=false;if(duelMatchId===id&&!duelPollTimer)duelPollTimer=setTimeout(refreshDuelState,600);}
+    finally{duelBusy=false;scheduleDuelPoll(id,duelSyncEpoch);}
    },
    onReplay:async mode=>{
     if(duelBusy)return;
@@ -213,18 +213,25 @@ function renderDuelState(state){
   showSpeechBubble(speaker,event.correct?'漂亮！再接再厲！':'穩住腳步，繼續加油！');
  }
 }
+function scheduleDuelPoll(id,epoch){
+ if(id!==duelMatchId||epoch!==duelSyncEpoch||duelPollTimer||duelBusy)return;
+ duelPollTimer=setTimeout(()=>{
+  duelPollTimer=null;
+  if(id===duelMatchId&&epoch===duelSyncEpoch&&!duelBusy)void refreshDuelState();
+ },600);
+}
 async function refreshDuelState(){
  const id=duelMatchId;if(!id)return;
  const epoch=duelSyncEpoch;
  try{const state=await duelClient.getState(id);if(duelMatchId===id&&epoch===duelSyncEpoch&&!duelBusy)renderDuelState(state);}
- catch(err){if(duelMatchId===id)notify(`對決同步中：${err.message}`);}
- if(duelMatchId===id)duelPollTimer=setTimeout(refreshDuelState,600);
+ catch(err){if(duelMatchId===id&&epoch===duelSyncEpoch)notify(`對決同步中：${err.message}`);}
+ scheduleDuelPoll(id,epoch);
 }
 async function openOnlineDuel(id){
  if(!id||duelDismissedIds.has(id)||duelMatchId===id)return;
  if(duelMatchId)disposeDuel();
- duelMatchId=id;duelSeenSeq=0;duelSyncEpoch++;
- try{const state=await duelClient.getState(id);if(duelMatchId!==id)return;renderDuelState(state);duelPollTimer=setTimeout(refreshDuelState,600);}
+ duelMatchId=id;duelSeenSeq=0;const epoch=++duelSyncEpoch;
+ try{const state=await duelClient.getState(id);if(duelMatchId!==id||epoch!==duelSyncEpoch)return;renderDuelState(state);scheduleDuelPoll(id,epoch);}
  catch(err){
   if(duelMatchId===id){
    if(game)duelDismissedIds.add(id);
@@ -557,12 +564,13 @@ function updateRealtimeRollButton(){
  button.setAttribute('aria-label',label.textContent);
 }
 function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200);}
+let cloudRevision=0;
 function save(){
  if(isBattleMode()){syncLocalBattlePlayer();return;}
  if(game&&!putStored(SAVE_KEY,JSON.stringify(game)))notify('本機儲存空間無法使用，這次遊戲仍可繼續；離開頁面前請匯出紀錄。');
  if(game&&game.mode!=='practice'&&getProfile()&&getOnlineMode()==='supabase'){
-  const snapshot=structuredClone(game);
-  void saveCloudGame(snapshot).then(ok=>{if(ok)cloudSaveInfo={game:snapshot,updatedAt:new Date().toISOString()};}).catch(()=>null);
+  const snapshot=structuredClone(game),userId=getProfile().userId,revision=++cloudRevision;
+  void saveCloudGame(snapshot).then(ok=>{if(ok&&revision===cloudRevision&&getProfile()?.userId===userId)cloudSaveInfo={userId,game:snapshot,updatedAt:new Date().toISOString()};}).catch(()=>null);
  }
 }
 function saveSettings(){putStored('daxi-settings',JSON.stringify({muted:settings.muted,reduced:settings.reduced,volume:settings.volume,musicVolume:settings.musicVolume}));document.body.classList.toggle('reduce-motion',settings.reduced);const muteLabel=settings.muted?'🔇 全站靜音':!settings.volume&&!settings.musicVolume?'🔇 音量為 0':!settings.volume?'🎵 僅音樂':!settings.musicVolume?'🔊 僅音效':'🔊 聲音：開啟';$('sound-btn').textContent=muteLabel;$('sound-btn').setAttribute('aria-label',settings.muted?'開啟全站聲音':'關閉全站聲音');syncMusic(settings);duelSound.syncExternalMute(settings.muted);duelSound.setVolume(settings.volume);const dBtn=duelView?.root?.querySelector('#duel-sound-toggle');if(dBtn){const silent=duelSound.isSilent(),zero=duelSound.getVolume()<=0;dBtn.disabled=zero;dBtn.setAttribute('aria-pressed',String(silent));dBtn.setAttribute('aria-label',zero?'音效音量為 0，請至設定調整':silent?'開啟小遊戲音效':'靜音小遊戲音效');dBtn.textContent=zero?'🔇 音量為 0':silent?'🔇 靜音':'🔊 音效';}}
@@ -677,7 +685,7 @@ function render(){
 
 function startResumedGame(candidate){
  pendingEventDraft=null;stopBattleSession();setJourneyOpen(false);clearSpeechBubble();fullscreen();startMusic(settings);runId++;game=candidate;save();modal.close();render();scene?.setMode('follow',true);
- if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();
+ if(game.phase==='moving')continueMove(runId);else if(game.phase==='branch')presentBranchChoice();else if(game.phase==='event'||game.phase==='room')presentEvent();else if(game.phase==='finished')showConclusion();else if(game.phase==='end'&&game.pendingPenaltyVisit)presentTerritoryPenaltyModal(game.pendingPenaltyVisit);
 }
 function selectPracticeHero(){
  let selectedHero=practiceHero();
@@ -729,7 +737,7 @@ function setup(){
   ?(()=>{const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0];return `<div class="welcome-auth-card signed-in"><div class="welcome-auth-user"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><div><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name} · 累計快閃 ${profile.gachaCoins||0} 金幣 · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><button type="button" id="welcome-switch-account" class="welcome-switch-account" aria-label="登出目前帳號並切換帳號">⇄ 登出／切換帳號</button><div class="welcome-quick-row is-signed"><button type="button" id="welcome-blitz-btn" class="${doneToday?'secondary':'primary'}">${doneToday?'✅ 查看今日快閃戰績':'⚡ 打今日 3 題快閃（領 120 週分）'}</button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button><button type="button" id="welcome-account-btn" class="secondary">🪪 我的名片</button></div></div>`;})()
   :`<div class="welcome-auth-card"><div class="welcome-auth-head"><span class="welcome-status-pill">訪客模式・尚未登入</span><span class="welcome-time-pill">⏱️ 只需 3 秒</span></div><b>🏫 學生雲端通行證（週榜＋多人對戰入場券）</b><p>免填信箱！輸入「班級＋座號＋自訂 4 碼 PIN」就能加入週榜、開多人對戰與雲端接續。</p><button type="button" id="welcome-login-btn" class="welcome-login-cta">🎓 立即登入／建檔（班級＋座號＋PIN）</button><div class="welcome-quick-row"><button type="button" id="welcome-blitz-btn" class="secondary">⚡ 每日快閃 <em class="pill-badge">${doneToday?'3/3':'0/3'}</em></button><button type="button" id="welcome-rank-btn" class="secondary">🏆 班級週榜</button></div></div>`;
  const modeCardsHtml=`<div class="welcome-mode-cards"><article class="mode-card is-practice"><b>🎓 單機單人練習版</b><small>預設從校門口出發，練習全校 278 題與路線（不計入週榜）。</small><button type="button" id="start-practice-btn" class="secondary">校門口出發練習</button></article><article class="mode-card is-battle"><b>🌐 網路多人對戰版</b><small>全班同步限時搶地，2～30 人、3～60 分鐘，分散 6 大起點！</small><div class="mode-card-actions"><button type="button" id="open-create-room-btn" class="primary">🏟️ 建立對戰房</button><button type="button" id="open-join-room-btn" class="secondary">🔑 輸入房號</button></div></article></div>`;
- const cloudBtn=cloudSaveInfo?.game?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
+ const cloudBtn=cloudSaveInfo?.game&&cloudSaveInfo.userId===getProfile()?.userId?`<button id="resume-cloud-game" class="secondary" style="width:100%;margin-top:10px">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
  panel('校園品德大冒險！',`<div class="welcome-banner"><img src="${assetUrl('art/welcome-banner.png')}" alt="大溪品德奇旅校園嘉年華全景插圖"><span class="welcome-banner-chip">✦ 大溪國中・校園嘉年華</span></div>${authCardHtml}${modeCardsHtml}<div class="welcome-board-section"><div class="welcome-board-head"><b>👥 同機 2～4 人共玩（教室投影）</b><span>適合小組共用一台螢幕</span></div><div class="player-picker">${[2,3,4].map(n=>`<button data-count="${n}" class="${n===2?'selected':''}" aria-pressed="${n===2}">${n} 位玩家</button>`).join('')}</div><button id="start-game" class="primary">同機多人啟程</button>${saved?'<button id="resume-game" class="secondary" style="width:100%;margin-top:10px">繼續上次的校園旅程</button>':''}${cloudBtn}</div><p class="fineprint">每人初始 600 金幣；金幣是遊戲資源，不代表品德高低。排行榜僅公開「班級代碼＋自訂暱稱」，絕不顯示姓名與座號。${wasMigrated?'<br>已找到上一版旅程；繼續後會保留土地與學習紀錄，從對應街區重新擲骰。':''}${storedRaw&&!saved?'<br>先前存檔無法讀取；開始新局即可重新出發。':''}</p>`,{close:true,locked:false});
  modal.classList.add('home-dialog');
  const homeBanner=document.querySelector('.welcome-banner');
@@ -782,7 +790,7 @@ function setup(){
  $('open-join-room-btn').onclick=()=>requireBattleAuth(()=>showJoinBattleModal());
  $('start-game').onclick=()=>selectHeroes(count);
  if($('resume-game'))$('resume-game').onclick=()=>startResumedGame(saved);
- if($('resume-cloud-game'))$('resume-cloud-game').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
+ if($('resume-cloud-game'))$('resume-cloud-game').onclick=()=>{resumeCloudGame();};
 }
 async function createPracticeDuel(gameMode='duel'){
  const profile=getProfile();if(!profile){requireBattleAuth(()=>{void createPracticeDuel(gameMode);});return;}
@@ -1103,7 +1111,7 @@ function presentTerritoryPenaltyModal(visit){
     drawModal(`<div class="penalty-outcome is-win"><b>☂️ 泡泡晴天傘緊急反制成功！</b><p>全額退回過路費 <b>＋${res.refunded} 金幣</b>，再獲 <b>＋${res.bonus} 禮貌紅利</b>！</p></div>`);
    }catch(err){notify(err.message);}
   };
-  $('penalty-close-btn').onclick=()=>{if(game)game.pendingPenaltyVisit=null;modal.close();};
+  $('penalty-close-btn').onclick=()=>{if(game?.pendingPenaltyVisit===visit){game.pendingPenaltyVisit=null;save();}modal.close();};
  };
  drawModal();
 }
@@ -1769,7 +1777,7 @@ function showGuide(){
 }
 function showSettings(){
  if(animating)return;
- const cloudBtn=cloudSaveInfo?.game?`<button id="settings-load-cloud" class="secondary">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
+ const cloudBtn=cloudSaveInfo?.game&&cloudSaveInfo.userId===getProfile()?.userId?`<button id="settings-load-cloud" class="secondary">☁️ 載入雲端旅程（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
  const activeBattle=isBattleMode()&&game.phase!=='finished';
  const hostEndBtn=canHostFinishBattle()?'<button type="button" id="settings-end-battle" class="end-battle-action">房主結束本場</button>':'';
  const soloFinishBtn=game&&!isBattleMode()?'<button type="button" id="settings-finish-journey" class="secondary">🏁 查看旅程總結／匯出</button>':'';
@@ -1777,7 +1785,7 @@ function showSettings(){
  const settingsNote=activeBattle?'離開畫面不會結束線上房間；房主可用「結束本場」讓所有玩家立即結算。':'本模式可持續繞行校舍與操場接續新圈；隨時可點「查看旅程總結／匯出」保存學習紀錄。';
  panel('讓旅程適合你。',`<label class="settings-row">全站靜音（背景音樂與音效）<input id="mute-setting" type="checkbox" ${settings.muted?'checked':''}></label><label class="settings-row">減少動畫<input id="motion-setting" type="checkbox" ${settings.reduced?'checked':''}></label><label class="settings-row">背景音樂音量<input id="music-volume-setting" type="range" min="0" max="1" step=".05" value="${settings.musicVolume}" aria-label="背景音樂音量"></label><label class="settings-row">遊戲音效音量<input id="volume-setting" type="range" min="0" max="1" step=".05" value="${settings.volume}" aria-label="遊戲音效音量"></label><p class="fineprint">音樂與音效音量分開調整；任一音量設為 0 時，該類聲音會停止播放。遊戲會自動存到此瀏覽器；若已於上方「👤 登入」連線 Supabase 雲端帳號，進度也會同步備份至雲端。</p><div class="button-row"><button id="export-save" class="secondary">匯出遊戲備份</button><label class="secondary" style="cursor:pointer">匯入備份<input id="import-save" type="file" accept="application/json,.json" hidden></label>${cloudBtn}${soloFinishBtn}${hostEndBtn}<button id="restart-btn" class="secondary">${restartLabel}</button></div><div id="import-status" role="status" class="fineprint"></div><p class="fineprint">${settingsNote}</p>`);
  $('mute-setting').onchange=e=>{settings.muted=e.target.checked;saveSettings();if(settings.muted)duelAudio.cancel();else startMusic(settings);};$('music-volume-setting').oninput=e=>{settings.musicVolume=Number(e.target.value);saveSettings();};$('motion-setting').onchange=e=>{settings.reduced=e.target.checked;saveSettings();};$('volume-setting').oninput=e=>{settings.volume=Number(e.target.value);saveSettings();syncHeroVoiceVolume(settings);};
- if($('settings-load-cloud'))$('settings-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
+ if($('settings-load-cloud'))$('settings-load-cloud').onclick=()=>{resumeCloudGame();};
  if($('settings-finish-journey'))$('settings-finish-journey').onclick=()=>showConclusion();
  if($('settings-end-battle'))$('settings-end-battle').onclick=showEndBattleConfirm;
  $('export-save').onclick=()=>{if(!game){notify('開始遊戲後就能匯出備份。');return;}download('大溪品德奇旅_遊戲備份.json',JSON.stringify(game,null,2),'application/json');};
@@ -1812,11 +1820,18 @@ function renderOnlineHeader(){
   acctBtn.textContent=profile?`🔥${profile.streakDays||0} ${profile.classCode}・${profile.nickname}`:'👤 登入';
  }
 }
+function resumeCloudGame(){
+ if(!cloudSaveInfo?.game||cloudSaveInfo.userId!==getProfile()?.userId){notify('請重新確認登入帳號及雲端進度。');return;}
+ startResumedGame(structuredClone(cloudSaveInfo.game));
+ notify('☁️ 已載入雲端儲存的校園旅程！');
+}
 async function refreshCloudSave(){
  if(!getProfile()||getOnlineMode()!=='supabase'){cloudSaveInfo=null;return null;}
+ const userId=getProfile().userId,revision=++cloudRevision;
  const res=await loadCloudGame();
+ if(revision!==cloudRevision||getProfile()?.userId!==userId)return null;
  const restored=res?.payload?restore(JSON.stringify(res.payload)):null;
- cloudSaveInfo=restored?{game:restored,updatedAt:res.updatedAt}:null;
+ cloudSaveInfo=restored?{userId,game:restored,updatedAt:res.updatedAt}:null;
  return cloudSaveInfo;
 }
 function heroBadgeOption(selectedHero){
@@ -1845,11 +1860,11 @@ function showAccountModal(tab='pin'){
  const profile=getProfile();
  if(profile){
   const hero=HEROES.find(h=>h.id===profile.heroId)||HEROES[0],doneToday=profile.lastBlitzDate===getTaipeiDateKey();
-  const cloudBtn=cloudSaveInfo?.game?`<button id="acct-load-cloud" class="secondary">☁️ 載入雲端棋盤進度（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
+  const cloudBtn=cloudSaveInfo?.game&&cloudSaveInfo.userId===getProfile()?.userId?`<button id="acct-load-cloud" class="secondary">☁️ 載入雲端棋盤進度（第 ${cloudSaveInfo.game.turn} 回合）</button>`:'';
   const backHomeBtn=!game?'<button id="acct-back-home" class="secondary">🎲 回到首頁開局</button>':'';
   panel('校園探險家名片',`${modeBannerHtml()}<div class="profile-switch-top"><button type="button" id="acct-logout" class="secondary">⇄ 登出／切換帳號</button></div><div class="profile-card"><img src="${assetUrl(hero.portrait)}" alt="${hero.name}"><div class="profile-meta"><b>${esc(profile.classCode)} 班・${esc(profile.nickname)}</b><small>${hero.name}（${hero.role}） · 累計快閃金幣 ${profile.gachaCoins||0} · 地標 ${profile.unlockedLandmarks?.length||0}／5</small></div><span class="streak-chip">🔥 連勝 ${profile.streakDays||0} 天</span></div><p class="privacy-note">☂️ 晴天傘補簽保護中（每週一自動補 1 次，漏簽 1 天不歸零）。排行榜僅顯示班級與自訂暱稱，絕不公開真實姓名與座號。</p><div class="button-row" style="margin-top:14px"><button id="acct-go-blitz" class="primary">${doneToday?'✅ 查看今日快閃成果':'⚡ 立即挑戰今日 3 題快閃'}</button>${cloudBtn}<button id="acct-go-rank" class="secondary">🏆 查看校園榮譽榜</button>${backHomeBtn}</div>`,{eyebrow:'STUDENT HONOR CARD'});
   $('acct-go-blitz').onclick=()=>showDailyBlitzModal();
-  if($('acct-load-cloud'))$('acct-load-cloud').onclick=()=>{startResumedGame(cloudSaveInfo.game);notify('☁️ 已載入雲端儲存的校園旅程！');};
+  if($('acct-load-cloud'))$('acct-load-cloud').onclick=()=>{resumeCloudGame();};
   $('acct-go-rank').onclick=()=>showLeaderboardModal('class');
   if($('acct-back-home'))$('acct-back-home').onclick=setup;
   $('acct-logout').onclick=e=>switchAccount(e.currentTarget);

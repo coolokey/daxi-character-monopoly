@@ -641,6 +641,8 @@ export function drawCard(g,card){const p=g.players[g.current];let shielded=false
 export function nextCard(g,type,cards){const deck=g.decks[type];if(!deck.length){deck.push(...cards.map((_,i)=>i));for(let i=deck.length-1;i>0;i--){const j=randomInt(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}}return cards[deck.pop()];}
 export function endTurn(g){
  requirePhase(g,'end');
+ g.pendingPenaltyVisit=null;
+ delete g.lastPenaltyVisit;
  g.permit=null;
  if(g.mode==='battle-realtime'){
   g.turn++;
@@ -753,7 +755,22 @@ export function restore(raw){
   if(!Object.hasOwn(g,'booths'))g.booths={};
   else if(!g.booths||typeof g.booths!=='object'||Array.isArray(g.booths)||Object.entries(g.booths).some(([k,b])=>{const idx=Number(k);return String(idx)!==k||!Number.isInteger(idx)||idx<=0||idx>=ROUTE.length-1||!isOpenBoothPlot(ROUTE[idx],g)||!b||!Number.isInteger(b.owner)||b.owner<0||b.owner>=g.players.length||!CAMPUS_BOOTH_IDS.includes(b.type)||!Number.isInteger(b.level)||b.level<1||b.level>3;}))return null;
   delete g.lastBoothVisit;
+  // The movement save precedes the dialog. Restore the decision, never the charge.
+  const visit=g.pendingPenaltyVisit??g.lastPenaltyVisit;
   delete g.lastPenaltyVisit;
+  delete g.pendingPenaltyVisit;
+  if(g.phase==='end'&&visit&&visit.tileIndex===g.players[g.current].position){
+   const roomId=ROUTE[visit.tileIndex].roomId;
+   const booth=g.booths[visit.tileIndex];
+   const asset=roomId?g.properties[roomId]:booth;
+   const matches=roomId?visit.kind==='room'&&visit.roomId===roomId:visit.kind==='booth'&&visit.boothType===booth?.type;
+   const maxFee=roomId?10+5*(asset?.level||0):getBoothFee(booth);
+   if(asset&&matches&&asset.owner===visit.owner&&visit.owner!==g.current&&visit.level===asset.level&&
+      !visit.appealed&&Number.isInteger(visit.feePaid)&&visit.feePaid>=0&&visit.feePaid<=maxFee&&
+      typeof visit.title==='string'&&Array.isArray(visit.extraLines)&&visit.extraLines.every(line=>typeof line==='string')){
+    g.pendingPenaltyVisit={...visit,canAppeal:!visit.shielded&&visit.feePaid>0};
+   }
+  }
   if(g.permit!==null&&(!g.permit||g.phase!=='end'||!Object.hasOwn(ROOM_MAP,g.permit.roomId)||g.permit.player!==g.current||g.permit.turn!==g.turn||ROUTE[g.players[g.current].position].roomId!==g.permit.roomId||!g.players[g.current].completed.includes(`room-${g.permit.roomId}`)))return null;
   if(!g.decks||['chance','destiny'].some(k=>!Array.isArray(g.decks[k])||g.decks[k].length>8||g.decks[k].some(v=>!Number.isInteger(v)||v<0||v>7)))return null;
   if(!Array.isArray(g.history)||g.history.length>1500||g.history.some(h=>!h||typeof h.text!=='string'||typeof h.player!=='string'||!Number.isInteger(h.turn)))return null;

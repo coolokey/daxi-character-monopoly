@@ -638,6 +638,8 @@ export async function startBattleRoom(roomCode) {
   return getBattleRoomState(code);
 }
 
+const pendingPlayerWrites = new Map();
+
 export async function syncMyBattlePlayer(roomCode, {
   position,
   coins,
@@ -665,12 +667,23 @@ export async function syncMyBattlePlayer(roomCode, {
 
   const supabase = deps.getSupabaseClient();
   if (supabase && deps.getOnlineMode() === 'supabase') {
-    const { error } = await supabase
-      .from('battle_players')
-      .update(patch)
-      .eq('room_code', code)
-      .eq('user_id', profile.userId);
-    if (error) console.warn('syncMyBattlePlayer error:', error.message);
+    // Movement saves can arrive faster than a network round trip.
+    const userId = profile.userId;
+    const key = `${code}:${userId}`;
+    const write = async () => {
+      if (deps.getProfile()?.userId !== userId) return;
+      const { error } = await supabase.from('battle_players').update(patch)
+        .eq('room_code', code).eq('user_id', userId);
+      if (error) console.warn('syncMyBattlePlayer error:', error.message);
+    };
+    const prior = pendingPlayerWrites.get(key);
+    const pending = prior ? prior.then(write, write) : write();
+    pendingPlayerWrites.set(key, pending);
+    try {
+      await pending;
+    } finally {
+      if (pendingPlayerWrites.get(key) === pending) pendingPlayerWrites.delete(key);
+    }
     return;
   }
 
